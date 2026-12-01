@@ -46,5 +46,4 @@ Each app runs from its own folder. Local services need Docker.
 
 ## License
 
-Proprietary, all rights reserved; see [LICENSE](LICENSE). Imported word lists keep their own license,
-recorded with each source.
+MIT; see [LICENSE](LICENSE). Imported word lists keep their own license, recorded with each source.
