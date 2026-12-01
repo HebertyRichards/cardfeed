@@ -123,7 +123,9 @@ implements the rule checks the path and removes the mark in the same change.
 - **Decisions:** an open exam attempt, in any language, blocks the pause with `409 EXAM_ATTEMPT_OPEN`. The
   frozen time is the exact duration from `paused_at` to the resume. `max_resume_at` is 6 calendar months in the
   user's time zone, with the day clamped to the month's end (Aug 31 → Feb 28). A new pause needs at least 30
-  days since the last resume; before that, and on the Free plan, the server answers `403 PAUSE_NOT_ALLOWED`.
+  days since the last resume; before that, on the Free plan and on a canceled VIP, the server answers
+  `403 PAUSE_NOT_ALLOWED`. The pause doesn't use up the paid period: on resume, `current_period_end` moves
+  forward by the frozen time too, and a paused subscription never expires.
 - **Auto-resume:** when `max_resume_at` passes, the account resumes as of `max_resume_at` (not the moment it
   runs), on the spot at the next study request or `GET /billing/status`, or in the daily job, whichever comes
   first. Both paths lock the open pause and re-check it in the transaction that shifts `due_at`, so a pause is
@@ -133,7 +135,8 @@ implements the rule checks the path and removes the mark in the same change.
   and the 7-day and 24-hour notices by email through `app/core/email.py`; a notice that fails stays unmarked
   and the next run tries again); `due_at` moves through
   `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
-  pause per user. Every pause and resume deletes the Redis key `user:{id}:entitlement`.
+  pause per user. Pause and resume set the subscription status to `paused` and back to `active` in the same
+  transaction, and delete the Redis key `user:{id}:entitlement`.
 
 ### BR-011: 7-day right of withdrawal
 
@@ -150,8 +153,12 @@ implements the rule checks the path and removes the mark in the same change.
   reset. Canceling keeps VIP until `current_period_end`. Refund, chargeback or overdue payment revoke VIP
   immediately.
 - **Why:** owner's decision. Switching plans can't become a way to get extra quota.
-- **Enforced in:** `apps/api/app/modules/billing/` (todo); the change deletes the Redis key
-  `user:{id}:entitlement` in the same operation.
+- **Enforced in:** `apps/api/app/modules/billing/service.py`: `grant_vip` (Free, canceled or expired to
+  VIP, or a renewal), `cancel` (VIP until `current_period_end`; with no period end it ends now), `revoke`
+  (VIP ends at once and an open pause ends with it) and the daily job, which turns a VIP whose period ran
+  out into Free `expired`. Each change deletes the Redis key `user:{id}:entitlement` after its commit. The
+  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. No
+  route calls these yet: the admin courtesy (step 3.4) and the payment gateway will.
 
 ### BR-013: AI and plans only with a verified email
 
@@ -175,8 +182,11 @@ implements the rule checks the path and removes the mark in the same change.
 - **Rule:** there is no payment gateway in this phase. Even so, `plan_tier` (`free`, `vip`) and
   `subscription_status` (`active`, `paused`, `canceled`, `expired`) exist in the DB and every limit reads them.
 - **Why:** owner's decision. Personal use now, paid product later, without rewriting quota and pause rules.
-- **Enforced in:** `apps/api/app/modules/billing/` (todo); both fields are DB enums and only the server changes
-  them.
+- **Enforced in:** `apps/api/app/modules/billing/models.py` (`billing_subscriptions`: `plan_tier`, `status`,
+  `current_period_end`; no row means Free and active) and `billing.service.entitlement`, which every limit,
+  `/auth/me` and the pause read. A VIP period that ended counts as Free at once, even before the daily job
+  writes it. The entitlement is cached in Redis for at most 5 minutes and never past `current_period_end`.
+  Only `billing` writes the table; no route takes a plan or status from the client.
 
 ### BR-016: User decks, private or public
 
@@ -294,6 +304,9 @@ _Avoid_: "AI audio" (ambiguous: catalog audio also comes from AI).
 
 **Quota**: how many dynamic audios the user can still generate in the current cycle (day on VIP, week on Free).
 _Avoid_: credits (credits are only the promotional ones).
+
+**Subscription**: a user's plan tier (`free` or `vip`), its status (`active`, `paused`, `canceled`,
+`expired`) and the end of the paid period (BR-015). No subscription means Free. _Avoid_: membership.
 
 **Pause**: the `paused` state of a VIP subscription, with the account frozen (BR-010). _Avoid_: suspension
 (suspension would be a penalty).

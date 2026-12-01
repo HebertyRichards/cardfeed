@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
-from app.modules.billing.service import ActiveUser, ActiveVerifiedUser
+from app.modules.billing.service import ActiveUser, ActiveVerifiedUser, entitlement
 from app.modules.feed import service
 from app.modules.feed.schemas import ExchangeOut, MessageIn, ThreadOut, UsagesOut
 
@@ -37,7 +37,8 @@ async def messages(card_id: uuid.UUID, user: ActiveUser, db: Db) -> ThreadOut:
 async def send(
     card_id: uuid.UUID, body: MessageIn, user: ActiveVerifiedUser, db: Db, redis: RedisDep, chat: ChatDep
 ) -> ExchangeOut:
-    return await service.send(db, redis, chat, user.id, user.plan, user.time_zone, card_id, body.text)
+    plan = (await entitlement(db, redis, user.id)).plan.value
+    return await service.send(db, redis, chat, user.id, plan, user.time_zone, card_id, body.text)
 
 
 @router.get(
@@ -46,5 +47,6 @@ async def send(
     description="Tutor messages and personal words used today, the plan limits and when they reset (00:00 in "
     "the profile time zone, BR-019).",
 )
-async def usage(user: ActiveUser, redis: RedisDep) -> UsagesOut:
-    return await service.usage(redis, user.id, user.plan, user.time_zone)
+async def usage(user: ActiveUser, db: Db, redis: RedisDep) -> UsagesOut:
+    plan = (await entitlement(db, redis, user.id)).plan.value
+    return await service.usage(redis, user.id, plan, user.time_zone)

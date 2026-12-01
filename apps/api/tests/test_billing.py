@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -11,14 +12,16 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.modules.billing.service
 import app.modules.srs.service
-from app.modules.auth.models import Plan, User
+from app.core.errors import AppError
+from app.modules.auth.models import User
 from app.modules.billing import service as billing
-from app.modules.billing.models import Pause
+from app.modules.billing.models import Pause, PlanTier, Subscription, SubscriptionStatus
 from app.modules.curriculum.models import Level
 from app.modules.exams.models import Attempt
 from app.modules.srs.models import CardState
 from tests.test_auth import auth, signup, sync_db
-from tests.test_curriculum import add_published
+from tests.test_curriculum import add_published, use_chat
+from tests.test_feed import add_word, usage, word_reply
 
 START = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 12:00 in America/Sao_Paulo
 TERMS = {"accept_terms": True}
@@ -41,12 +44,24 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 def member(
-    api: TestClient, db_url: str, email: str = "ana@example.com", plan: Plan = Plan.vip
+    api: TestClient, db_url: str, email: str = "ana@example.com", plan: PlanTier = PlanTier.vip
 ) -> dict[str, str]:
+    """A verified learner; on VIP, with a subscription that has no end."""
     token = signup(api, email=email, ip=email).json()["session_token"]
     engine = sync_db(db_url)
     with engine.begin() as conn:
-        conn.execute(update(User).where(User.email == email).values(email_verified_at=START, plan=plan))
+        conn.execute(update(User).where(User.email == email).values(email_verified_at=START))
+        if plan == PlanTier.vip:
+            user_id = conn.execute(select(User.id).where(User.email == email)).scalar_one()
+            conn.execute(
+                insert(Subscription).values(
+                    user_id=user_id,
+                    plan_tier=PlanTier.vip,
+                    status=SubscriptionStatus.active,
+                    created_at=START,
+                    updated_at=START,
+                )
+            )
     engine.dispose()
     return auth(token)
 
@@ -74,7 +89,7 @@ def as_utc(moment: datetime) -> datetime:
 
 
 def test_free_account_cannot_pause(api: TestClient, db_url: str, clock: Clock) -> None:
-    headers = member(api, db_url, plan=Plan.free)
+    headers = member(api, db_url, plan=PlanTier.free)
     assert api.get("/billing/status", headers=headers).json()["can_pause"] is False
     r = api.post("/billing/pause", json=TERMS, headers=headers)
     assert (r.status_code, r.json()["error"]["code"]) == (403, "PAUSE_NOT_ALLOWED")
@@ -212,21 +227,31 @@ class FakeMailer:
         return self.ok
 
 
-def run_daily(db_url: str, mailer: FakeMailer, now: datetime) -> None:
-    async def go() -> None:
+def call(
+    db_url: str, redis_server: fakeredis.FakeServer, fn: Callable[..., Awaitable[Any]], *args: Any
+) -> Any:
+    """Runs a billing service function with its own session, on the same Redis as the API."""
+
+    async def go() -> Any:
         engine = create_async_engine(db_url)
-        redis = fakeredis.FakeAsyncRedis()
+        redis = fakeredis.FakeAsyncRedis(server=redis_server)
         try:
             async with async_sessionmaker(engine, expire_on_commit=False)() as db:
-                await billing.run_daily(db, redis, mailer, now)  # type: ignore[arg-type]
+                return await fn(db, redis, *args)
         finally:
             await redis.aclose()
             await engine.dispose()
 
-    asyncio.run(go())
+    return asyncio.run(go())
 
 
-def test_daily_job_sends_each_notice_once_then_resumes(api: TestClient, db_url: str, clock: Clock) -> None:
+def run_daily(db_url: str, redis_server: fakeredis.FakeServer, mailer: FakeMailer, now: datetime) -> None:
+    call(db_url, redis_server, billing.run_daily, mailer, now)
+
+
+def test_daily_job_sends_each_notice_once_then_resumes(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
     add_published(db_url, Level.A1, 6)
     headers = member(api, db_url)
     api.get("/srs/en-US/today", headers=headers)
@@ -235,20 +260,20 @@ def test_daily_job_sends_each_notice_once_then_resumes(api: TestClient, db_url: 
     end = datetime(2027, 6, 1, 15, 0, tzinfo=UTC)
     mailer = FakeMailer()
 
-    run_daily(db_url, mailer, end - timedelta(days=8))
+    run_daily(db_url, redis_server, mailer, end - timedelta(days=8))
     assert mailer.sent == []
-    run_daily(db_url, mailer, end - timedelta(days=6))
-    run_daily(db_url, mailer, end - timedelta(days=5))
+    run_daily(db_url, redis_server, mailer, end - timedelta(days=6))
+    run_daily(db_url, redis_server, mailer, end - timedelta(days=5))
     assert [(to, subject) for to, subject, _ in mailer.sent] == [
         ("ana@example.com", "Your pause ends in 7 days")
     ]
     assert "2027-06-01 12:00 (America/Sao_Paulo)" in mailer.sent[0][2]
 
-    run_daily(db_url, mailer, end - timedelta(hours=12))
-    run_daily(db_url, mailer, end - timedelta(hours=6))
+    run_daily(db_url, redis_server, mailer, end - timedelta(hours=12))
+    run_daily(db_url, redis_server, mailer, end - timedelta(hours=6))
     assert [subject for _, subject, _ in mailer.sent][1:] == ["Your pause ends in 24 hours"]
 
-    run_daily(db_url, mailer, end + timedelta(days=2))
+    run_daily(db_url, redis_server, mailer, end + timedelta(days=2))
     (pause,) = pauses(db_url)
     assert as_utc(pause.resumed_at) == end
     assert due_dates(db_url) == {c: d + (end - START) for c, d in before.items()}
@@ -257,16 +282,175 @@ def test_daily_job_sends_each_notice_once_then_resumes(api: TestClient, db_url: 
     assert len(mailer.sent) == 2
 
 
-def test_failed_notice_is_sent_again_by_the_next_run(api: TestClient, db_url: str, clock: Clock) -> None:
+def test_failed_notice_is_sent_again_by_the_next_run(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
     headers = member(api, db_url)
     api.post("/billing/pause", json=TERMS, headers=headers)
     end = datetime(2027, 6, 1, 15, 0, tzinfo=UTC)
     down = FakeMailer(ok=False)
-    run_daily(db_url, down, end - timedelta(days=6))
+    run_daily(db_url, redis_server, down, end - timedelta(days=6))
     (pause,) = pauses(db_url)
     assert pause.notice_7d_sent_at is None
     up = FakeMailer()
-    run_daily(db_url, up, end - timedelta(days=5))
+    run_daily(db_url, redis_server, up, end - timedelta(days=5))
     assert len(up.sent) == 1
     (pause,) = pauses(db_url)
     assert pause.notice_7d_sent_at is not None
+
+
+# ---------- plans and transitions (3.1) ----------
+
+
+def user_id(db_url: str, email: str = "ana@example.com") -> uuid.UUID:
+    engine = sync_db(db_url)
+    with engine.connect() as conn:
+        found: uuid.UUID = conn.execute(select(User.id).where(User.email == email)).scalar_one()
+    engine.dispose()
+    return found
+
+
+def subscription(db_url: str) -> Any:
+    engine = sync_db(db_url)
+    with engine.connect() as conn:
+        row = conn.execute(select(Subscription)).one_or_none()
+    engine.dispose()
+    return row
+
+
+def plan_of(api: TestClient, headers: dict[str, str]) -> str:
+    plan: str = api.get("/auth/me", headers=headers).json()["plan"]
+    return plan
+
+
+def test_a_new_account_is_free_without_a_subscription(api: TestClient, db_url: str, clock: Clock) -> None:
+    headers = member(api, db_url, plan=PlanTier.free)
+    assert plan_of(api, headers) == "free"
+    assert api.get("/billing/status", headers=headers).json()["plan"] == "free"
+    assert subscription(db_url) is None
+
+
+def test_free_to_vip_applies_at_once_and_keeps_todays_usage(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    add_published(db_url, Level.A1, 6)
+    headers = member(api, db_url, plan=PlanTier.free)
+    words = ["apple", "river", "window", "garden"]
+    use_chat(api, *[word_reply(w) for w in words])
+    assert [add_word(api, headers, w).status_code for w in words] == [201, 201, 201, 429]
+
+    granted = call(db_url, redis_server, billing.grant_vip, user_id(db_url), START + timedelta(days=30))
+    assert granted == (PlanTier.vip, SubscriptionStatus.active)
+    assert plan_of(api, headers) == "vip"
+    words_today = usage(api, headers)["words"]
+    assert (words_today["used"], words_today["limit"]) == (3, 20)
+    use_chat(api, word_reply("garden"))
+    assert add_word(api, headers, "garden").status_code == 201
+
+
+def test_vip_ends_with_its_period(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    headers = member(api, db_url, plan=PlanTier.free)
+    end = START + timedelta(days=30)
+    call(db_url, redis_server, billing.grant_vip, user_id(db_url), end)
+    assert plan_of(api, headers) == "vip"
+
+    run_daily(db_url, redis_server, FakeMailer(), end - timedelta(seconds=1))
+    assert plan_of(api, headers) == "vip"
+    run_daily(db_url, redis_server, FakeMailer(), end)
+    assert plan_of(api, headers) == "free"
+    sub = subscription(db_url)
+    assert (sub.plan_tier, sub.status) == (PlanTier.free, SubscriptionStatus.expired)
+
+
+def test_an_ended_period_counts_as_free_before_the_job_runs() -> None:
+    end = START + timedelta(days=30)
+    sub = Subscription(plan_tier=PlanTier.vip, status=SubscriptionStatus.canceled, current_period_end=end)
+    assert billing._effective(sub, end - timedelta(seconds=1)) == (PlanTier.vip, SubscriptionStatus.canceled)
+    assert billing._effective(sub, end) == (PlanTier.free, SubscriptionStatus.expired)
+    sub.status = SubscriptionStatus.paused  # a paused period never runs out
+    assert billing._effective(sub, end + timedelta(days=90)) == (PlanTier.vip, SubscriptionStatus.paused)
+
+
+def test_cancel_keeps_vip_until_the_period_ends(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    headers = member(api, db_url, plan=PlanTier.free)
+    end = START + timedelta(days=30)
+    call(db_url, redis_server, billing.grant_vip, user_id(db_url), end)
+    canceled = call(db_url, redis_server, billing.cancel, user_id(db_url))
+    assert canceled == (PlanTier.vip, SubscriptionStatus.canceled)
+    assert plan_of(api, headers) == "vip"
+    r = api.post("/billing/pause", json=TERMS, headers=headers)
+    assert (r.status_code, r.json()["error"]["code"]) == (403, "PAUSE_NOT_ALLOWED")
+
+    run_daily(db_url, redis_server, FakeMailer(), end)
+    assert plan_of(api, headers) == "free"
+
+
+def test_cancel_without_a_period_end_ends_now(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    headers = member(api, db_url)
+    assert call(db_url, redis_server, billing.cancel, user_id(db_url)) == (
+        PlanTier.free,
+        SubscriptionStatus.expired,
+    )
+    assert plan_of(api, headers) == "free"
+
+
+def test_refused_transitions(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    headers = member(api, db_url, plan=PlanTier.free)
+    uid = user_id(db_url)
+
+    def refused(fn: Callable[..., Awaitable[Any]], *args: Any) -> None:
+        with pytest.raises(AppError) as err:
+            call(db_url, redis_server, fn, uid, *args)
+        assert err.value.code == "PLAN_CHANGE_NOT_ALLOWED"
+
+    refused(billing.cancel)
+    refused(billing.revoke)
+    refused(billing.grant_vip, START)  # a period that already ended
+
+    call(db_url, redis_server, billing.grant_vip, uid, None)
+    api.post("/billing/pause", json=TERMS, headers=headers)
+    refused(billing.grant_vip, None)
+    refused(billing.cancel)
+    assert subscription(db_url).status == SubscriptionStatus.paused
+
+
+def test_resume_moves_the_paid_period_by_the_paused_time(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    headers = member(api, db_url, plan=PlanTier.free)
+    call(db_url, redis_server, billing.grant_vip, user_id(db_url), START + timedelta(days=60))
+    api.post("/billing/pause", json=TERMS, headers=headers)
+    assert subscription(db_url).status == SubscriptionStatus.paused
+
+    clock.now = START + timedelta(days=20)
+    assert api.post("/billing/resume", headers=headers).status_code == 200
+    sub = subscription(db_url)
+    assert sub.status == SubscriptionStatus.active
+    assert as_utc(sub.current_period_end) == START + timedelta(days=80)
+
+
+def test_revoke_ends_vip_and_an_open_pause_at_once(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    add_published(db_url, Level.A1, 6)
+    headers = member(api, db_url)
+    api.get("/srs/en-US/today", headers=headers)
+    before = due_dates(db_url)
+    api.post("/billing/pause", json=TERMS, headers=headers)
+
+    clock.now = START + timedelta(days=3)  # before the 15 days a learner must wait
+    revoked = call(db_url, redis_server, billing.revoke, user_id(db_url))
+    assert revoked == (PlanTier.free, SubscriptionStatus.expired)
+    (pause,) = pauses(db_url)
+    assert as_utc(pause.resumed_at) == clock.now
+    assert due_dates(db_url) == {c: d + timedelta(days=3) for c, d in before.items()}
+    assert plan_of(api, headers) == "free"
+    assert api.get("/srs/en-US/today", headers=headers).status_code == 200

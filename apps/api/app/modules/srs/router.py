@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
-from app.modules.billing.service import ActiveUser, ActiveVerifiedUser
+from app.modules.billing.service import ActiveUser, ActiveVerifiedUser, entitlement
 from app.modules.curriculum.schemas import LanguageCode
 from app.modules.srs import service
 from app.modules.srs.schemas import ReviewIn, ReviewOut, StudyCardOut, TodayOut, WordIn, WordsOut
@@ -51,7 +51,8 @@ async def review(card_id: uuid.UUID, body: ReviewIn, user: ActiveUser, db: Db) -
 async def add_word(
     language: LanguageCode, body: WordIn, user: ActiveVerifiedUser, db: Db, redis: RedisDep, chat: ChatDep
 ) -> StudyCardOut:
-    return await service.add_word(db, redis, chat, user.id, user.plan, user.time_zone, language, body.word)
+    plan = (await entitlement(db, redis, user.id)).plan.value
+    return await service.add_word(db, redis, chat, user.id, plan, user.time_zone, language, body.word)
 
 
 @router.get(

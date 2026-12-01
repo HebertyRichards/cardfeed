@@ -1,8 +1,9 @@
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
-from app.modules.auth.models import Plan, Role
+from app.modules.auth.models import Role
 
 
 class In(BaseModel):
@@ -59,7 +60,7 @@ class UserOut(BaseModel):
     email_verified: bool
     has_password: bool
     role: Role
-    plan: Plan
+    plan: Literal["free", "vip"]
     time_zone: str
 
 

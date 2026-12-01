@@ -55,6 +55,7 @@ class ErrorCode(StrEnum):
     NOT_PAUSED = "NOT_PAUSED"
     PAUSE_MIN_DURATION_NOT_REACHED = "PAUSE_MIN_DURATION_NOT_REACHED"
     EXAM_ATTEMPT_OPEN = "EXAM_ATTEMPT_OPEN"
+    PLAN_CHANGE_NOT_ALLOWED = "PLAN_CHANGE_NOT_ALLOWED"
 
 
 class ErrorSpec(NamedTuple):
@@ -107,6 +108,7 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.NOT_PAUSED: ErrorSpec(409, T.CONFLICT, "This account is not paused"),
     E.PAUSE_MIN_DURATION_NOT_REACHED: ErrorSpec(409, T.CONFLICT, "A pause can only end after 15 days"),
     E.EXAM_ATTEMPT_OPEN: ErrorSpec(409, T.CONFLICT, "Finish the open exam before pausing"),
+    E.PLAN_CHANGE_NOT_ALLOWED: ErrorSpec(409, T.CONFLICT, "This plan change isn't allowed now"),
 }
 
 GENERIC_BY_STATUS = {

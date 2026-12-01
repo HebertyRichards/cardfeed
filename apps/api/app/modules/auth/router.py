@@ -25,6 +25,7 @@ from app.modules.auth.schemas import (
     UserOut,
 )
 from app.modules.auth.service import CurrentUser
+from app.modules.billing.service import entitlement
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -32,9 +33,20 @@ Db = Annotated[AsyncSession, Depends(get_session)]
 HOUR, DAY, QUARTER = 3600, 86400, 900
 
 
-async def _session_out(redis: Redis, user: User) -> SessionOut:
+async def _user_out(db: AsyncSession, redis: Redis, user: User) -> UserOut:
+    return UserOut(
+        email=user.email,
+        email_verified=user.email_verified,
+        has_password=user.has_password,
+        role=user.role,
+        plan=(await entitlement(db, redis, user.id)).plan.value,
+        time_zone=user.time_zone,
+    )
+
+
+async def _session_out(db: AsyncSession, redis: Redis, user: User) -> SessionOut:
     token, expires_at = await service.create_session(redis, user)
-    return SessionOut(session_token=token, expires_at=expires_at, user=UserOut.model_validate(user))
+    return SessionOut(session_token=token, expires_at=expires_at, user=await _user_out(db, redis, user))
 
 
 @router.post(
@@ -50,7 +62,7 @@ async def signup(body: SignupIn, request: Request, db: Db, redis: RedisDep, outb
     await enforce(redis, [(f"signup:h:{ip}", 3, HOUR), (f"signup:d:{ip}", 5, DAY)])
     user = await service.signup(db, body.email, body.password, body.time_zone)
     await service.send_email_verification(redis, request.app.state.settings, outbox, user)
-    return await _session_out(redis, user)
+    return await _session_out(db, redis, user)
 
 
 @router.post(
@@ -64,7 +76,7 @@ async def login(body: LoginIn, request: Request, db: Db, redis: RedisDep) -> Ses
     account = service.canonical_email(body.email)
     await enforce(redis, [(f"login:ip:{ip}", 30, QUARTER), (f"login:acct:{account}", 10, QUARTER)])
     user = await service.authenticate(db, body.email, body.password)
-    return await _session_out(redis, user)
+    return await _session_out(db, redis, user)
 
 
 @router.post(
@@ -79,8 +91,8 @@ async def logout(token: Annotated[str, Depends(service.session_token)], redis: R
 
 
 @router.get("/me", summary="Current user", description="Profile of the signed-in user.")
-async def me(user: CurrentUser) -> UserOut:
-    return UserOut.model_validate(user)
+async def me(user: CurrentUser, db: Db, redis: RedisDep) -> UserOut:
+    return await _user_out(db, redis, user)
 
 
 @router.patch(
@@ -89,8 +101,8 @@ async def me(user: CurrentUser) -> UserOut:
     description="Accepts an IANA name from the server list. Allowed once every 30 days; earlier answers 409 "
     "TIME_ZONE_CHANGE_LOCKED (BR-009).",
 )
-async def change_time_zone(body: TimeZoneIn, user: CurrentUser, db: Db) -> UserOut:
-    return UserOut.model_validate(await service.change_time_zone(db, user, body.time_zone))
+async def change_time_zone(body: TimeZoneIn, user: CurrentUser, db: Db, redis: RedisDep) -> UserOut:
+    return await _user_out(db, redis, await service.change_time_zone(db, user, body.time_zone))
 
 
 @router.post(
@@ -224,4 +236,4 @@ async def google_callback(body: GoogleCallbackIn, request: Request, db: Db, redi
     await enforce(redis, [(f"google:{service.client_ip(request)}", 20, HOUR)])
     state = request.app.state
     user = await service.google_finish(db, redis, state.settings, state.http, body.code, body.state)
-    return await _session_out(redis, user)
+    return await _session_out(db, redis, user)

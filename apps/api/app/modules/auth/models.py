@@ -13,11 +13,6 @@ class Role(enum.StrEnum):
     admin = "admin"
 
 
-class Plan(enum.StrEnum):
-    free = "free"
-    vip = "vip"
-
-
 class User(Base):
     __tablename__ = "users"
 
@@ -29,9 +24,6 @@ class User(Base):
     email_verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     role: Mapped[Role] = mapped_column(
         Enum(Role, name="user_role", values_callable=lambda e: [m.value for m in e]), default=Role.user
-    )
-    plan: Mapped[Plan] = mapped_column(
-        Enum(Plan, name="user_plan", values_callable=lambda e: [m.value for m in e]), default=Plan.free
     )
     time_zone: Mapped[str] = mapped_column(String(64))
     time_zone_changed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
