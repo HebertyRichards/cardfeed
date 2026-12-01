@@ -32,6 +32,8 @@ in your final message. Start a step only when every step it depends on is `done`
 - User-facing text goes through i18n (pt-BR first). Code, comments and docs in English. Don't mention other
   projects or repositories in this repo's docs.
 - Backend modules you own follow ADR 0002: own tables, public `service.py`, no JOIN into other modules' tables.
+  Every route has a `summary` and a `description`, raises `AppError` for expected errors and passes
+  `make check` in `apps/api`.
 - One commit per step, Conventional Commits, no `Co-Authored-By` line. Set the step to `done` in the README
   roadmap in the same commit.
 

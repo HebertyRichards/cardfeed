@@ -20,12 +20,17 @@ All three are decided only on the server and fail closed.
 - `apps/api/app/modules/<module>/`: one module per domain (ADR 0002). Only `service.py` is public; other modules never
   import its `models` or JOIN its tables.
 
+Commands are in the README table. Run `make check` from `apps/api` with the virtualenv active.
+
 ## Rules the code won't tell you
 
 - Read CONTEXT.md before changing behavior it covers; update it in the same change when a rule changes. Don't
   undo a decision without a new ADR that replaces it.
 - **The server decides.** Exam score and key, level, quota, plan, status, `due_at`, `role` and pause dates are
   computed on the server. Input DTOs use `extra="forbid"` with an explicit field list.
+- **API docs:** every route has a `summary` and a `description` (a test fails otherwise); bump `API_VERSION` in
+  `app/main.py` when the contract changes. Errors always use the envelope in `app/core/errors.py`.
+- **CORS** stays off while the web goes through the BFF. Enable it only with explicit `CORS_ORIGINS`, never `*`.
 - **Dates** come from the server clock in the profile time zone, never from the request.
 - **Ownership:** every query on private data filters by the session user; another user's record returns 404.
 - **Fail closed** on login, session, permission, CSRF, quota, pause, exam and prompt guard. Only cached catalog
