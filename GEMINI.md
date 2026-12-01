@@ -26,6 +26,7 @@ app/
     loading.tsx           skeleton
   api/trpc/[trpc]/route.ts
 server/trpc/              tRPC init, root router, one router per backend module
+schema/<module>.ts        Zod schemas mirroring that backend module's schemas.py, plus their z.infer types
 lib/api.ts                server-only FastAPI client (timeout, Zod on every response)
 components/ui/            shadcn/ui components (+ our own when the registry has none), with *.stories.tsx
 components/features/      domain compositions (CardPost, StoryReviewDeck...), with *.stories.tsx
@@ -52,6 +53,10 @@ e2e/                      Playwright (apps/web/e2e)
   in `Suspense`).
 - i18n strings live in JSON files (`src/messages/<locale>.json`), loaded on the server; never TS objects bundled
   into the client.
+- **Schemas mirror the backend:** each FastAPI module has `src/schema/<module>.ts` with one Zod schema per DTO
+  (`CardSchema`) and its type right below it (`export type Card = z.infer<typeof CardSchema>`). tRPC
+  procedures, `lib/api.ts` and components import the schema or the type from there; no hand-written
+  interfaces for API data and no schema defined inline in a procedure.
 - Keep types light: infer from Zod schemas and component props; no interfaces or prop types that only forward
   values, and no prop drilling (fetch on the server where the data is used).
 - Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of the `*PageClient.tsx` files;
@@ -128,22 +133,6 @@ Read GEMINI.md and ADR 0004, ADR 0005.
 5. /login and /signup screens with the generic error "incorrect email or password" and a "Sign in with Google"
    button that starts the flow on the server.
 Done when pnpm check passes, login/logout work against the local API, release plan marks 1.2 done.
-```
-
-### 1.3 Curriculum module, backend (after 1.1)
-
-```text
-Read GEMINI.md, CONTEXT.md (BR-001, BR-007) and ADR 0002.
-Create apps/api/app/modules/curriculum/.
-1. Table curriculum_cards (UUID id, language_code enum, cefr_level enum, sequence_order, front_text, back_text,
-   example_text, nullable audio_asset_id), UNIQUE(language_code, cefr_level, sequence_order). Reviewed Alembic
-   migration.
-2. service.py with the public functions srs needs (list a level's cards in order, fetch by ids with WHERE id IN).
-3. Read routes cached in Redis at catalog:{lang}:{level} (fall back to the DB if Redis fails); write routes
-   admin-only.
-4. en-US A1 and A2 seed (at least 20 cards each) as a script, never run at startup.
-5. Tests: read, write denied for a regular user, cache falling back to the DB.
-Done when make check passes in apps/api and release plan marks 1.3 done.
 ```
 
 ### 1.5 Daily feed and story review (after 1.0, 1.2, 1.4)

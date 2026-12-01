@@ -17,8 +17,9 @@ implements the rule checks the path and removes the mark in the same change.
   Every user on a level studies the same cards in the same order. Only an admin creates or edits cards.
 - **Why:** owner's decision. Catalog audio is generated once and served to everyone, keeping AI cost per user near
   zero, and the level exam is only fair if everyone studied the same content.
-- **Enforced in:** `apps/api/app/modules/curriculum/` (todo); `language_code` and `cefr_level` are DB enums;
-  writes require the `admin` role.
+- **Enforced in:** `apps/api/app/modules/curriculum/`; `language_code` and `cefr_level` are DB enums, the
+  server appends each new card at the end of its level, and every curriculum route requires the `admin` role.
+  Learners get cards only through the daily feed (BR-002), never a whole level.
 
 ### BR-002: 5 new cards per calendar day
 

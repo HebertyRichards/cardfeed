@@ -90,7 +90,7 @@ Steps in order. A step is set to `done` in the same commit that finishes it.
 | 1.0 | Visual identity, tokens and `components/ui/` primitives | — | done |
 | 1.1 | `auth`: sign-up, password login, Google login, opaque session, email verification, rate limit | BR-009, BR-013, BR-014, ADR 0005 | done |
 | 1.2 | Session BFF in web: `HttpOnly` cookie, CSRF, per-request `QueryClient` | ADR 0004 | todo |
-| 1.3 | `curriculum`: tables, `en-US` A1 and A2 seed, cached reads, admin-only writes | BR-001 | todo |
+| 1.3 | `curriculum`: tables, `en-US` A1 and A2 seed, cached reads, admin-only writes | BR-001 | done |
 | 1.4 | `srs`: per-card state, 5 new per day, review queue | BR-002, BR-003 | todo |
 | 1.5 | Screens: daily feed, story review, global audio player | BR-002, BR-003 | todo |
 | 1.6 | `exams`: attempt snapshot, server grading, 75%, 12h cooldown, promotion | BR-004 to BR-006 | todo |

@@ -52,6 +52,7 @@ app/
     loading.tsx           skeleton
   api/trpc/[trpc]/route.ts
 server/trpc/              tRPC init, root router, one router per backend module
+schema/<module>.ts        Zod schemas mirroring that backend module's schemas.py, plus their z.infer types
 lib/api.ts                server-only FastAPI client (timeout, Zod on every response)
 components/ui/            shadcn/ui components (+ our own when the registry has none), with *.stories.tsx
 components/features/      domain compositions (CardPost, StoryReviewDeck...), with *.stories.tsx
@@ -71,7 +72,11 @@ e2e/                      Playwright (apps/web/e2e)
   stripped on the server and never reaches the client.
 - Tailwind only; no CSS modules. Use the shadcn/ui component when it exists.
 - Every page has `metadata`; every async section has a skeleton.
-- Types come from Zod and tRPC; no interfaces that only forward props, no prop drilling.
+- **Schemas mirror the backend:** each FastAPI module has `src/schema/<module>.ts` with one Zod schema per DTO
+  (`CardSchema`) and its type right below it (`export type Card = z.infer<typeof CardSchema>`). tRPC
+  procedures, `lib/api.ts` and components import the schema or the type from there; no hand-written
+  interfaces for API data and no schema defined inline in a procedure.
+- No interfaces that only forward props, no prop drilling.
 - Tests: Vitest for logic, Storybook for components, Playwright for flows. No markup tests of the `*PageClient.tsx` files.
 - Done when `pnpm check` and `pnpm e2e` pass in `apps/web`.
 
