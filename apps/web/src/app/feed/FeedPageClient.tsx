@@ -110,7 +110,7 @@ export function FeedPageClient({ language }: { language: Language }) {
             {tApp("name")}
           </Link>
 
-          <nav aria-label={tApp("name")} className="flex items-center gap-1.5">
+          <nav aria-label={tApp("name")} className="flex items-center gap-1">
             <Link
               href="/feed"
               aria-current="page"
@@ -123,6 +123,12 @@ export function FeedPageClient({ language }: { language: Language }) {
               className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {tNav("review")}
+            </Link>
+            <Link
+              href="/exam"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            >
+              {tNav("exam")}
             </Link>
           </nav>
         </div>

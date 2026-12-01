@@ -35,6 +35,10 @@ export const ErrorCodeSchema = z.enum([
   "GOOGLE_LOGIN_DISABLED",
   "GOOGLE_LOGIN_FAILED",
   "CARD_NOT_DUE",
+  "EXAM_LOCKED",
+  "EXAM_COOLDOWN",
+  "EXAM_EXPIRED",
+  "EXAM_ALREADY_SUBMITTED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 

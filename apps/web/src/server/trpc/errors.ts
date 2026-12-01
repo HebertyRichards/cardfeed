@@ -2,10 +2,11 @@ import "server-only";
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
 import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { ExamErrorCode } from "@/lib/exam-errors";
 import type { SrsErrorCode } from "@/lib/srs-errors";
 import type { ErrorCode } from "@/schema/errors";
 
-type AppErrorCode = AuthErrorCode | SrsErrorCode;
+type AppErrorCode = AuthErrorCode | SrsErrorCode | ExamErrorCode;
 
 const FASTAPI_TO_TRPC: Record<
   ErrorCode,
@@ -59,6 +60,13 @@ const FASTAPI_TO_TRPC: Record<
     appCode: "GOOGLE_LOGIN_FAILED",
   },
   CARD_NOT_DUE: { trpcCode: "CONFLICT", appCode: "CARD_NOT_DUE" },
+  EXAM_LOCKED: { trpcCode: "CONFLICT", appCode: "EXAM_LOCKED" },
+  EXAM_COOLDOWN: { trpcCode: "CONFLICT", appCode: "EXAM_COOLDOWN" },
+  EXAM_EXPIRED: { trpcCode: "CONFLICT", appCode: "EXAM_EXPIRED" },
+  EXAM_ALREADY_SUBMITTED: {
+    trpcCode: "CONFLICT",
+    appCode: "EXAM_ALREADY_SUBMITTED",
+  },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.
