@@ -9,24 +9,18 @@ import {
   SESSION_COOKIE_NAME,
 } from "@/lib/auth-cookies";
 import type { GoogleCallbackErrorCode } from "@/lib/auth-errors";
-import { getSiteUrl } from "@/lib/site-url";
 import {
   buildApiForwardHeaders,
   extractClientIp,
 } from "@/server/trpc/context";
 
-function buildInternalRedirectUrl(request: NextRequest, path: string): URL {
-  const base = getSiteUrl() ?? request.url;
-  return new URL(path, base);
+// A relative Location keeps the redirect on this site without trusting the Host header.
+function redirectTo(path: string): NextResponse {
+  return new NextResponse(null, { status: 303, headers: { Location: path } });
 }
 
-function redirectToLoginError(
-  request: NextRequest,
-  code: GoogleCallbackErrorCode,
-): NextResponse {
-  const response = NextResponse.redirect(
-    buildInternalRedirectUrl(request, `/login?error=${code}`),
-  );
+function redirectToLoginError(code: GoogleCallbackErrorCode): NextResponse {
+  const response = redirectTo(`/login?error=${code}`);
   response.cookies.set(
     GOOGLE_STATE_COOKIE_NAME,
     "",
@@ -74,7 +68,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
   if (providerError) {
     return redirectToLoginError(
-      request,
       providerError === "access_denied" ? "cancelled" : "google_failed",
     );
   }
@@ -91,7 +84,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     state.length > 128 ||
     !constantTimeEqual(state, cookieState)
   ) {
-    return redirectToLoginError(request, "invalid_state");
+    return redirectToLoginError("invalid_state");
   }
 
   try {
@@ -109,9 +102,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     );
 
-    const response = NextResponse.redirect(
-      buildInternalRedirectUrl(request, "/"),
-    );
+    const response = redirectTo("/");
     response.cookies.set(
       GOOGLE_STATE_COOKIE_NAME,
       "",
@@ -124,6 +115,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
     return response;
   } catch (error: unknown) {
-    return redirectToLoginError(request, mapCallbackError(error));
+    return redirectToLoginError(mapCallbackError(error));
   }
 }

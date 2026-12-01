@@ -454,8 +454,8 @@ describe("GET /auth/google/callback", () => {
     );
 
     const res = await googleCallbackGet(req);
-    expect(res.status).toBe(307);
-    expect(res.headers.get("location")).toBe(`${SITE_URL}/`);
+    expect(res.status).toBe(303);
+    expect(res.headers.get("location")).toBe("/");
 
     const setCookies = res.headers.getSetCookie();
     expect(
@@ -490,9 +490,9 @@ describe("GET /auth/google/callback", () => {
     );
 
     const res = await googleCallbackGet(req);
-    expect(res.status).toBe(307);
+    expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(
-      `${SITE_URL}/login?error=invalid_state`,
+      "/login?error=invalid_state",
     );
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(
@@ -527,9 +527,9 @@ describe("GET /auth/google/callback", () => {
     );
 
     const res = await googleCallbackGet(req);
-    expect(res.status).toBe(307);
+    expect(res.status).toBe(303);
     expect(res.headers.get("location")).toBe(
-      `${SITE_URL}/login?error=account_exists`,
+      "/login?error=account_exists",
     );
   });
 });
