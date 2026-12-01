@@ -176,6 +176,9 @@ export function HomePageClient({
                 <Link href="/review">{tStudyNav("review")}</Link>
               </Button>
               <Button asChild variant="outline" size="sm">
+                <Link href="/words">{tStudyNav("words")}</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
                 <Link href="/exam">{tStudyNav("exam")}</Link>
               </Button>
               <Button asChild variant="outline" size="sm">

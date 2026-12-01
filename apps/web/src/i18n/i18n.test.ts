@@ -15,6 +15,7 @@ import {
 import {
   formatApiDate,
   formatApiDateTime,
+  formatApiTime,
   parseApiDate,
   parseApiDateTime,
   resolveSafeTimeZone,
@@ -245,7 +246,23 @@ describe("API date and time zone formatters", () => {
       },
     );
 
+    expect(
+      formatApiTime(
+        { dateTime: mockDateTime },
+        "2026-12-02T03:00:00Z",
+        "America/Sao_Paulo",
+      ),
+    ).toBe("formatted-date");
+    expect(mockDateTime).toHaveBeenLastCalledWith(
+      new Date("2026-12-02T03:00:00.000Z"),
+      {
+        timeStyle: "short",
+        timeZone: "America/Sao_Paulo",
+      },
+    );
+
     expect(formatApiDate({ dateTime: mockDateTime }, "invalid")).toBeNull();
     expect(formatApiDateTime({ dateTime: mockDateTime }, "invalid")).toBeNull();
+    expect(formatApiTime({ dateTime: mockDateTime }, "invalid")).toBeNull();
   });
 });

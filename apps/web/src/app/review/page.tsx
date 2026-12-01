@@ -30,6 +30,8 @@ async function ReviewSection() {
 
   const clientMessages = {
     study: {
+      personalTag: allMessages.study.personalTag,
+      tutor: allMessages.study.tutor,
       review: allMessages.study.review,
       report: allMessages.study.report,
       errors: allMessages.study.errors,

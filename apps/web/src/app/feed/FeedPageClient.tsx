@@ -6,15 +6,24 @@ import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
+import { AddWordForm } from "@/components/features/AddWordForm";
+import { AiUsageBadge } from "@/components/features/AiUsageBadge";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
+import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
+import { formatApiTime } from "@/i18n/format";
+import {
+  extractSafeFeedErrorCode,
+  type FeedErrorCode,
+} from "@/lib/feed-errors";
 import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
 } from "@/lib/srs-errors";
+import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
@@ -25,8 +34,13 @@ export function FeedPageClient({ language }: { language: Language }) {
   const trpc = useTRPC();
 
   const format = useFormatter();
+  const localTimeZone = useLocalTimeZone();
   const tApp = useTranslations("app");
   const tNav = useTranslations("study.nav");
+  const tStudy = useTranslations("study");
+  const tUsage = useTranslations("study.usage");
+  const tTutor = useTranslations("study.tutor");
+  const tWords = useTranslations("study.words");
   const tProgress = useTranslations("study.progress");
   const tFeed = useTranslations("study.feed");
   const tReport = useTranslations("study.report");
@@ -49,6 +63,14 @@ export function FeedPageClient({ language }: { language: Language }) {
   const [reportErrorCode, setReportErrorCode] = useState<SrsErrorCode | null>(
     null,
   );
+  const [activeTutorCardId, setActiveTutorCardId] = useState<string | null>(
+    null,
+  );
+  const [tutorSendErrorCode, setTutorSendErrorCode] =
+    useState<FeedErrorCode | null>(null);
+  const [addWordErrorCode, setAddWordErrorCode] = useState<SrsErrorCode | null>(
+    null,
+  );
   const [toast, setToast] = useState<{
     id: number;
     tone: "success" | "error" | "info";
@@ -60,8 +82,31 @@ export function FeedPageClient({ language }: { language: Language }) {
     retry: false,
   });
 
+  const usageQuery = useQuery({
+    ...trpc.feed.usage.queryOptions(),
+    retry: false,
+  });
+
+  const activeTutorCard =
+    activeTutorCardId !== null
+      ? (todayQuery.data?.new.find((c) => c.card_id === activeTutorCardId) ??
+        null)
+      : null;
+
+  const threadQuery = useQuery({
+    ...trpc.feed.messages.queryOptions({
+      card_id: activeTutorCardId ?? "00000000-0000-4000-8000-000000000000",
+    }),
+    enabled: activeTutorCard !== null,
+    retry: false,
+  });
+
   const reviewMutation = useMutation(trpc.srs.review.mutationOptions());
   const reportMutation = useMutation(trpc.curriculum.report.mutationOptions());
+  const sendMessageMutation = useMutation(
+    trpc.feed.sendMessage.mutationOptions(),
+  );
+  const addWordMutation = useMutation(trpc.srs.addWord.mutationOptions());
 
   useEffect(() => {
     if (!todayQuery.isError) return;
@@ -142,15 +187,132 @@ export function FeedPageClient({ language }: { language: Language }) {
     }
   }
 
+  function handleOpenTutor(cardId: string) {
+    setTutorSendErrorCode(null);
+    setActiveTutorCardId(cardId);
+  }
+
+  async function handleSendTutorMessage(messageText: string): Promise<boolean> {
+    if (!activeTutorCard || sendMessageMutation.isPending) return false;
+    setTutorSendErrorCode(null);
+
+    try {
+      const exchange = await sendMessageMutation.mutateAsync({
+        card_id: activeTutorCard.card_id,
+        text: messageText,
+      });
+
+      queryClient.setQueryData(
+        trpc.feed.messages.queryKey({ card_id: activeTutorCard.card_id }),
+        (prev) => ({
+          messages: [
+            ...(prev?.messages ?? []),
+            exchange.question,
+            exchange.reply,
+          ],
+        }),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: trpc.feed.usage.queryKey(),
+      });
+      return true;
+    } catch (error: unknown) {
+      const code = extractSafeFeedErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace("/login?next=/feed");
+        return false;
+      }
+      setTutorSendErrorCode(code);
+      if (code === "AI_LIMIT_REACHED") {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.feed.usage.queryKey(),
+        });
+      }
+      return false;
+    }
+  }
+
+  async function handleAddWord(word: string): Promise<boolean> {
+    if (addWordMutation.isPending) return false;
+    setAddWordErrorCode(null);
+
+    try {
+      await addWordMutation.mutateAsync({ language, word });
+      setToast({
+        id: Date.now(),
+        tone: "success",
+        message: tWords("addedToast"),
+      });
+      await Promise.all([
+        todayQuery.refetch(),
+        queryClient.invalidateQueries({
+          queryKey: trpc.srs.words.queryKey({ language }),
+        }),
+        queryClient.invalidateQueries({
+          queryKey: trpc.feed.usage.queryKey(),
+        }),
+      ]);
+      return true;
+    } catch (error: unknown) {
+      const code = extractSafeSrsErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace("/login?next=/feed");
+        return false;
+      }
+      setAddWordErrorCode(code);
+      if (code === "AI_LIMIT_REACHED") {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.feed.usage.queryKey(),
+        });
+      }
+      return false;
+    }
+  }
+
   function formatReportError(code: SrsErrorCode): string {
     if (code === "TOO_MANY_REQUESTS") return tReport("rateLimited");
     if (code === "NOT_FOUND") return tReport("notFound");
     return tErrors(code);
   }
 
+  function formatTutorSendError(code: FeedErrorCode): string {
+    if (code === "AI_LIMIT_REACHED") {
+      const resetTime = usageQuery.data
+        ? formatApiTime(format, usageQuery.data.chat.resets_at, localTimeZone)
+        : null;
+      return resetTime
+        ? tTutor("limitReachedWithReset", { time: resetTime })
+        : tErrors("AI_LIMIT_REACHED");
+    }
+    if (code === "TEMPORARILY_UNAVAILABLE") {
+      return tErrors("AI_UNAVAILABLE");
+    }
+    return tErrors(code);
+  }
+
+  function formatAddWordError(code: SrsErrorCode): string {
+    if (code === "AI_LIMIT_REACHED") {
+      const resetTime = usageQuery.data
+        ? formatApiTime(format, usageQuery.data.words.resets_at, localTimeZone)
+        : null;
+      return resetTime
+        ? tWords("limitReachedWithReset", { time: resetTime })
+        : tErrors("AI_LIMIT_REACHED");
+    }
+    if (code === "TEMPORARILY_UNAVAILABLE") {
+      return tErrors("AI_UNAVAILABLE");
+    }
+    return tErrors(code);
+  }
+
   const today = todayQuery.data;
   const errorMessage = todayQuery.isError
     ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
+    : null;
+  const threadLoadError = threadQuery.isError
+    ? tErrors(extractSafeFeedErrorCode(threadQuery.error))
     : null;
 
   const audioLabels = {
@@ -165,7 +327,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-2 px-4">
+        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
           <Link
             href="/"
             className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
@@ -175,7 +337,7 @@ export function FeedPageClient({ language }: { language: Language }) {
 
           <nav
             aria-label={tApp("name")}
-            className="flex items-center gap-0.5 sm:gap-1"
+            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
           >
             <Link
               href="/feed"
@@ -189,6 +351,12 @@ export function FeedPageClient({ language }: { language: Language }) {
               className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
               {tNav("review")}
+            </Link>
+            <Link
+              href="/words"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+            >
+              {tNav("words")}
             </Link>
             <Link
               href="/exam"
@@ -207,27 +375,67 @@ export function FeedPageClient({ language }: { language: Language }) {
       </header>
 
       <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
-        <DailyProgressHeader
-          date={today?.date}
-          level={today?.level}
-          language={language}
-          releasedToday={today?.released_today ?? 0}
-          newLimit={today?.new_limit ?? 5}
-          reviewsTotal={today?.reviews_total ?? 0}
-          loading={todayQuery.isPending}
-          error={errorMessage}
-          onRetry={() => {
-            void todayQuery.refetch();
-          }}
+        <div className="space-y-2.5">
+          <DailyProgressHeader
+            date={today?.date}
+            level={today?.level}
+            language={language}
+            releasedToday={today?.released_today ?? 0}
+            newLimit={today?.new_limit ?? 5}
+            reviewsTotal={today?.reviews_total ?? 0}
+            loading={todayQuery.isPending}
+            error={errorMessage}
+            onRetry={() => {
+              void todayQuery.refetch();
+            }}
+            labels={{
+              eyebrow: tProgress("eyebrow"),
+              newCardsLabel: tProgress("newCardsLabel"),
+              reviewsLabel: tProgress("reviewsLabel"),
+              reviewsEmpty: tProgress("reviewsEmpty"),
+              startReviews: tProgress("startReviews"),
+              loading: tProgress("loading"),
+              retry: tProgress("retry"),
+              levelPrefix: tUi("levelPrefix"),
+            }}
+          />
+
+          <AiUsageBadge
+            usage={usageQuery.data ?? null}
+            loading={usageQuery.isPending}
+            unavailable={usageQuery.isError}
+            labels={{
+              label: tUsage("label"),
+              loading: tUsage("loading"),
+              unavailable: tUsage("unavailable"),
+              formatChatLeft: (remaining, limit) =>
+                tUsage("chatLeft", { remaining, limit }),
+              formatWordsLeft: (remaining, limit) =>
+                tUsage("wordsLeft", { remaining, limit }),
+              formatResetsAt: (time) => tUsage("resetsAt", { time }),
+            }}
+          />
+        </div>
+
+        <AddWordForm
+          submitting={addWordMutation.isPending}
+          error={addWordErrorCode ? formatAddWordError(addWordErrorCode) : null}
+          showVerifyEmailLink={addWordErrorCode === "EMAIL_NOT_VERIFIED"}
+          verifyEmailHref="/account"
+          viewAllHref="/words"
+          onAdd={handleAddWord}
+          onClearError={() => setAddWordErrorCode(null)}
           labels={{
-            eyebrow: tProgress("eyebrow"),
-            newCardsLabel: tProgress("newCardsLabel"),
-            reviewsLabel: tProgress("reviewsLabel"),
-            reviewsEmpty: tProgress("reviewsEmpty"),
-            startReviews: tProgress("startReviews"),
-            loading: tProgress("loading"),
-            retry: tProgress("retry"),
-            levelPrefix: tUi("levelPrefix"),
+            title: tWords("addTitle"),
+            description: tWords("addDescription"),
+            inputLabel: tWords("inputLabel"),
+            inputPlaceholder: tWords("inputPlaceholder"),
+            submit: tWords("submit"),
+            submitting: tWords("submitting"),
+            wordRequired: tWords("wordRequired"),
+            wordTooLong: tWords("wordTooLong"),
+            viewAllLink: tWords("viewAllLink"),
+            verifyEmailLink: tTutor("verifyEmailLink"),
           }}
         />
 
@@ -265,6 +473,7 @@ export function FeedPageClient({ language }: { language: Language }) {
             <div className="mt-5">
               <Button
                 type="button"
+                className="min-h-12"
                 onClick={() => {
                   void todayQuery.refetch();
                 }}
@@ -292,7 +501,7 @@ export function FeedPageClient({ language }: { language: Language }) {
             </p>
             {today.reviews_total > 0 ? (
               <div className="mt-5">
-                <Button asChild>
+                <Button asChild className="min-h-12">
                   <Link href="/review">{tFeed("goToReviews")}</Link>
                 </Button>
               </div>
@@ -327,9 +536,11 @@ export function FeedPageClient({ language }: { language: Language }) {
                   onGrade={(cardId, grade) => {
                     void handleGradeCard(cardId, grade);
                   }}
+                  onOpenTutor={handleOpenTutor}
                   onReport={handleOpenReport}
                   labels={{
                     newCardBadge: tFeed("newCardBadge"),
+                    personalTag: tStudy("personalTag"),
                     levelPrefix: tUi("levelPrefix"),
                     showTranslation: tReveal("show"),
                     hideTranslation: tReveal("hide"),
@@ -339,6 +550,7 @@ export function FeedPageClient({ language }: { language: Language }) {
                     gradeAgain: tFeed("gradeAgain"),
                     gradeGood: tFeed("gradeGood"),
                     submitting: tFeed("submitting"),
+                    tutorAction: tTutor("openAction"),
                     reportAction: tReport("action"),
                     reportedAction: tReport("reported"),
                     reportingAction: tReport("submitting"),
@@ -350,6 +562,51 @@ export function FeedPageClient({ language }: { language: Language }) {
           </div>
         ) : null}
       </main>
+
+      <TutorThreadDrawer
+        open={activeTutorCard !== null}
+        card={activeTutorCard}
+        language={language}
+        messages={threadQuery.data?.messages ?? []}
+        loading={threadQuery.isPending}
+        error={threadLoadError}
+        sending={sendMessageMutation.isPending}
+        sendError={
+          tutorSendErrorCode ? formatTutorSendError(tutorSendErrorCode) : null
+        }
+        showVerifyEmailLink={tutorSendErrorCode === "EMAIL_NOT_VERIFIED"}
+        verifyEmailHref="/account"
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveTutorCardId(null);
+            setTutorSendErrorCode(null);
+          }
+        }}
+        onRetry={() => {
+          void threadQuery.refetch();
+        }}
+        onSend={handleSendTutorMessage}
+        onClearSendError={() => setTutorSendErrorCode(null)}
+        labels={{
+          title: tTutor("title"),
+          subtitle: tTutor("subtitle"),
+          close: tUi("close"),
+          levelPrefix: tUi("levelPrefix"),
+          personalTag: tStudy("personalTag"),
+          loading: tTutor("loading"),
+          errorTitle: tTutor("errorTitle"),
+          retry: tTutor("retry"),
+          emptyTitle: tTutor("emptyTitle"),
+          emptyDescription: tTutor("emptyDescription"),
+          roleLearner: tTutor("roleLearner"),
+          roleTutor: tTutor("roleTutor"),
+          inputLabel: tTutor("inputLabel"),
+          inputPlaceholder: tTutor("inputPlaceholder"),
+          send: tTutor("send"),
+          sending: tTutor("sending"),
+          verifyEmailLink: tTutor("verifyEmailLink"),
+        }}
+      />
 
       <ReportCardDialog
         open={pendingReportCardId !== null}

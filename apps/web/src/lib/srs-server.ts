@@ -14,11 +14,12 @@ export async function loadTodayQueueOnServer(nextPath: "/feed" | "/review") {
     redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   }
 
+  const ctx = await createTRPCContext();
+  const caller = createCaller(ctx);
+  const queryClient = getQueryClient();
+
   try {
-    const ctx = await createTRPCContext();
-    const caller = createCaller(ctx);
     const data = await caller.srs.today({ language: DEFAULT_STUDY_LANGUAGE });
-    const queryClient = getQueryClient();
     queryClient.setQueryData(
       trpc.srs.today.queryKey({ language: DEFAULT_STUDY_LANGUAGE }),
       data,
@@ -28,5 +29,43 @@ export async function loadTodayQueueOnServer(nextPath: "/feed" | "/review") {
       redirect(`/login?next=${encodeURIComponent(nextPath)}`);
     }
     // Leave query unseeded on transient API errors so the client renders a clean error state with retry.
+  }
+
+  if (nextPath === "/feed") {
+    try {
+      const usage = await caller.feed.usage();
+      queryClient.setQueryData(trpc.feed.usage.queryKey(), usage);
+    } catch {
+      // Usage is non-blocking; feed study keeps working when AI/usage is unavailable.
+    }
+  }
+}
+
+export async function loadPersonalWordsOnServer() {
+  if (!(await hasSessionCookie())) {
+    redirect(`/login?next=${encodeURIComponent("/words")}`);
+  }
+
+  const ctx = await createTRPCContext();
+  const caller = createCaller(ctx);
+  const queryClient = getQueryClient();
+
+  try {
+    const data = await caller.srs.words({ language: DEFAULT_STUDY_LANGUAGE });
+    queryClient.setQueryData(
+      trpc.srs.words.queryKey({ language: DEFAULT_STUDY_LANGUAGE }),
+      data,
+    );
+  } catch (error: unknown) {
+    if (error instanceof TRPCError && error.code === "UNAUTHORIZED") {
+      redirect(`/login?next=${encodeURIComponent("/words")}`);
+    }
+  }
+
+  try {
+    const usage = await caller.feed.usage();
+    queryClient.setQueryData(trpc.feed.usage.queryKey(), usage);
+  } catch {
+    // Usage is non-blocking; personal word list keeps working when AI/usage is unavailable.
   }
 }

@@ -32,6 +32,10 @@ async function FeedSection() {
     app: { name: allMessages.app.name },
     study: {
       nav: allMessages.study.nav,
+      personalTag: allMessages.study.personalTag,
+      usage: allMessages.study.usage,
+      tutor: allMessages.study.tutor,
+      words: allMessages.study.words,
       progress: allMessages.study.progress,
       feed: allMessages.study.feed,
       report: allMessages.study.report,

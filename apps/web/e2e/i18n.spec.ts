@@ -8,6 +8,7 @@ const SAMPLE_TODAY_QUEUE = {
   new: [
     {
       card_id: "11111111-1111-4111-8111-111111111111",
+      source: "official",
       level: "A1",
       front: "coffee",
       back: "café",
@@ -19,6 +20,7 @@ const SAMPLE_TODAY_QUEUE = {
   reviews: [
     {
       card_id: "33333333-3333-4333-8333-333333333333",
+      source: "official",
       level: "A1",
       front: "morning",
       back: "manhã",
@@ -28,6 +30,11 @@ const SAMPLE_TODAY_QUEUE = {
     },
   ],
   reviews_total: 1,
+};
+
+const SAMPLE_USAGE = {
+  chat: { used: 1, limit: 20, resets_at: "2026-12-02T03:00:00Z" },
+  words: { used: 0, limit: 3, resets_at: "2026-12-02T03:00:00Z" },
 };
 
 const LOCALE_EXPECTATIONS = {
@@ -237,12 +244,30 @@ test.describe("i18n with next-intl (pt-BR, en, es)", () => {
 
       await page.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
-        if (url.includes("srs.today")) {
-          requestedStudyUrls.push(decodeURIComponent(url));
+        const pathname = new URL(url).pathname;
+        const prefix = "/api/trpc/";
+        const idx = pathname.indexOf(prefix);
+        const procedures =
+          idx === -1
+            ? []
+            : pathname.slice(idx + prefix.length).split(",").filter(Boolean);
+
+        if (
+          procedures.length > 0 &&
+          procedures.every((p) => p === "srs.today" || p === "feed.usage")
+        ) {
+          if (procedures.includes("srs.today")) {
+            requestedStudyUrls.push(decodeURIComponent(url));
+          }
+          const items = procedures.map((proc) => ({
+            result: {
+              data: proc === "srs.today" ? SAMPLE_TODAY_QUEUE : SAMPLE_USAGE,
+            },
+          }));
           await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: JSON.stringify([{ result: { data: SAMPLE_TODAY_QUEUE } }]),
+            body: JSON.stringify(items),
           });
           return;
         }

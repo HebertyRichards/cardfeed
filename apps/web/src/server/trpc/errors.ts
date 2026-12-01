@@ -3,10 +3,15 @@ import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
 import type { AuthErrorCode } from "@/lib/auth-errors";
 import type { ExamErrorCode } from "@/lib/exam-errors";
+import type { FeedErrorCode } from "@/lib/feed-errors";
 import type { SrsErrorCode } from "@/lib/srs-errors";
 import type { ErrorCode } from "@/schema/errors";
 
-type AppErrorCode = AuthErrorCode | SrsErrorCode | ExamErrorCode;
+type AppErrorCode =
+  | AuthErrorCode
+  | SrsErrorCode
+  | ExamErrorCode
+  | FeedErrorCode;
 
 const FASTAPI_TO_TRPC: Record<
   ErrorCode,
@@ -68,6 +73,22 @@ const FASTAPI_TO_TRPC: Record<
   EXAM_ALREADY_SUBMITTED: {
     trpcCode: "CONFLICT",
     appCode: "EXAM_ALREADY_SUBMITTED",
+  },
+  PROMPT_REJECTED: {
+    trpcCode: "UNPROCESSABLE_CONTENT",
+    appCode: "PROMPT_REJECTED",
+  },
+  AI_LIMIT_REACHED: {
+    trpcCode: "TOO_MANY_REQUESTS",
+    appCode: "AI_LIMIT_REACHED",
+  },
+  AI_UNAVAILABLE: {
+    trpcCode: "SERVICE_UNAVAILABLE",
+    appCode: "AI_UNAVAILABLE",
+  },
+  WORD_EXISTS: {
+    trpcCode: "CONFLICT",
+    appCode: "WORD_EXISTS",
   },
 };
 

@@ -3,17 +3,24 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
 import {
   StoryReviewDeck,
   type StoryGradeResult,
 } from "@/components/features/StoryReviewDeck";
+import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
 import { Toast } from "@/components/ui/Toast";
+import { formatApiTime } from "@/i18n/format";
+import {
+  extractSafeFeedErrorCode,
+  type FeedErrorCode,
+} from "@/lib/feed-errors";
 import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
 } from "@/lib/srs-errors";
+import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
@@ -23,6 +30,10 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const format = useFormatter();
+  const localTimeZone = useLocalTimeZone();
+  const tStudy = useTranslations("study");
+  const tTutor = useTranslations("study.tutor");
   const tReview = useTranslations("study.review");
   const tReport = useTranslations("study.report");
   const tErrors = useTranslations("study.errors");
@@ -42,6 +53,11 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const [reportErrorCode, setReportErrorCode] = useState<SrsErrorCode | null>(
     null,
   );
+  const [activeTutorCardId, setActiveTutorCardId] = useState<string | null>(
+    null,
+  );
+  const [tutorSendErrorCode, setTutorSendErrorCode] =
+    useState<FeedErrorCode | null>(null);
   const [toast, setToast] = useState<{
     id: number;
     tone: "success" | "error" | "info";
@@ -53,8 +69,31 @@ export function ReviewPageClient({ language }: { language: Language }) {
     retry: false,
   });
 
+  const cards = todayQuery.data?.reviews ?? [];
+  const activeTutorCard =
+    activeTutorCardId !== null
+      ? (cards.find((c) => c.card_id === activeTutorCardId) ?? null)
+      : null;
+
+  const usageQuery = useQuery({
+    ...trpc.feed.usage.queryOptions(),
+    enabled: activeTutorCard !== null,
+    retry: false,
+  });
+
+  const threadQuery = useQuery({
+    ...trpc.feed.messages.queryOptions({
+      card_id: activeTutorCardId ?? "00000000-0000-4000-8000-000000000000",
+    }),
+    enabled: activeTutorCard !== null,
+    retry: false,
+  });
+
   const reviewMutation = useMutation(trpc.srs.review.mutationOptions());
   const reportMutation = useMutation(trpc.curriculum.report.mutationOptions());
+  const sendMessageMutation = useMutation(
+    trpc.feed.sendMessage.mutationOptions(),
+  );
 
   useEffect(() => {
     if (!todayQuery.isError) return;
@@ -127,9 +166,70 @@ export function ReviewPageClient({ language }: { language: Language }) {
     }
   }
 
+  function handleOpenTutor(cardId: string) {
+    setTutorSendErrorCode(null);
+    setActiveTutorCardId(cardId);
+  }
+
+  async function handleSendTutorMessage(messageText: string): Promise<boolean> {
+    if (!activeTutorCard || sendMessageMutation.isPending) return false;
+    setTutorSendErrorCode(null);
+
+    try {
+      const exchange = await sendMessageMutation.mutateAsync({
+        card_id: activeTutorCard.card_id,
+        text: messageText,
+      });
+
+      queryClient.setQueryData(
+        trpc.feed.messages.queryKey({ card_id: activeTutorCard.card_id }),
+        (prev) => ({
+          messages: [
+            ...(prev?.messages ?? []),
+            exchange.question,
+            exchange.reply,
+          ],
+        }),
+      );
+      void queryClient.invalidateQueries({
+        queryKey: trpc.feed.usage.queryKey(),
+      });
+      return true;
+    } catch (error: unknown) {
+      const code = extractSafeFeedErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace("/login?next=/review");
+        return false;
+      }
+      setTutorSendErrorCode(code);
+      if (code === "AI_LIMIT_REACHED") {
+        void queryClient.invalidateQueries({
+          queryKey: trpc.feed.usage.queryKey(),
+        });
+      }
+      return false;
+    }
+  }
+
   function formatReportError(code: SrsErrorCode): string {
     if (code === "TOO_MANY_REQUESTS") return tReport("rateLimited");
     if (code === "NOT_FOUND") return tReport("notFound");
+    return tErrors(code);
+  }
+
+  function formatTutorSendError(code: FeedErrorCode): string {
+    if (code === "AI_LIMIT_REACHED") {
+      const resetTime = usageQuery.data
+        ? formatApiTime(format, usageQuery.data.chat.resets_at, localTimeZone)
+        : null;
+      return resetTime
+        ? tTutor("limitReachedWithReset", { time: resetTime })
+        : tErrors("AI_LIMIT_REACHED");
+    }
+    if (code === "TEMPORARILY_UNAVAILABLE") {
+      return tErrors("AI_UNAVAILABLE");
+    }
     return tErrors(code);
   }
 
@@ -140,10 +240,12 @@ export function ReviewPageClient({ language }: { language: Language }) {
     });
   }
 
-  const cards = todayQuery.data?.reviews ?? [];
   const deckKey = cards.map((card) => card.card_id).join(",");
   const errorMessage = todayQuery.isError
     ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
+    : null;
+  const threadLoadError = threadQuery.isError
+    ? tErrors(extractSafeFeedErrorCode(threadQuery.error))
     : null;
 
   return (
@@ -154,12 +256,15 @@ export function ReviewPageClient({ language }: { language: Language }) {
         language={language}
         loading={todayQuery.isPending || refreshingAfterDeck}
         error={errorMessage}
-        shortcutsDisabled={pendingReportCardId !== null}
+        shortcutsDisabled={
+          pendingReportCardId !== null || activeTutorCard !== null
+        }
         quietNotice={lastQuietNoticeCode ? tErrors(lastQuietNoticeCode) : null}
         reportedCardIds={reportedCardIds}
         reportingCardId={reportingCardId}
         closeHref="/feed"
         onGrade={handleGrade}
+        onOpenTutor={handleOpenTutor}
         onReport={handleOpenReport}
         onComplete={handleDeckComplete}
         onRetry={() => {
@@ -168,6 +273,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
         labels={{
           closeLabel: tReview("closeLabel"),
           levelPrefix: tUi("levelPrefix"),
+          personalTag: tStudy("personalTag"),
           progressLabel: tReview("progressLabel"),
           tapToReveal: tReview("tapToReveal"),
           translationLabel: tReview("translationLabel"),
@@ -185,6 +291,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
           errorTitle: tReview("errorTitle"),
           retry: tReview("retry"),
           audioCaption: tReview("audioCaption"),
+          tutorAction: tTutor("openAction"),
           reportAction: tReport("action"),
           reportedAction: tReport("reported"),
           reportingAction: tReport("submitting"),
@@ -196,6 +303,51 @@ export function ReviewPageClient({ language }: { language: Language }) {
             playbackError: tAudio("playbackError"),
             progress: tAudio("progress"),
           },
+        }}
+      />
+
+      <TutorThreadDrawer
+        open={activeTutorCard !== null}
+        card={activeTutorCard}
+        language={language}
+        messages={threadQuery.data?.messages ?? []}
+        loading={threadQuery.isPending}
+        error={threadLoadError}
+        sending={sendMessageMutation.isPending}
+        sendError={
+          tutorSendErrorCode ? formatTutorSendError(tutorSendErrorCode) : null
+        }
+        showVerifyEmailLink={tutorSendErrorCode === "EMAIL_NOT_VERIFIED"}
+        verifyEmailHref="/account"
+        onOpenChange={(open) => {
+          if (!open) {
+            setActiveTutorCardId(null);
+            setTutorSendErrorCode(null);
+          }
+        }}
+        onRetry={() => {
+          void threadQuery.refetch();
+        }}
+        onSend={handleSendTutorMessage}
+        onClearSendError={() => setTutorSendErrorCode(null)}
+        labels={{
+          title: tTutor("title"),
+          subtitle: tTutor("subtitle"),
+          close: tUi("close"),
+          levelPrefix: tUi("levelPrefix"),
+          personalTag: tStudy("personalTag"),
+          loading: tTutor("loading"),
+          errorTitle: tTutor("errorTitle"),
+          retry: tTutor("retry"),
+          emptyTitle: tTutor("emptyTitle"),
+          emptyDescription: tTutor("emptyDescription"),
+          roleLearner: tTutor("roleLearner"),
+          roleTutor: tTutor("roleTutor"),
+          inputLabel: tTutor("inputLabel"),
+          inputPlaceholder: tTutor("inputPlaceholder"),
+          send: tTutor("send"),
+          sending: tTutor("sending"),
+          verifyEmailLink: tTutor("verifyEmailLink"),
         }}
       />
 

@@ -88,3 +88,21 @@ export function formatApiDateTime(
     timeZone: resolveSafeTimeZone(timeZone),
   });
 }
+
+export function formatApiTime(
+  formatter: Pick<IntlFormatter, "dateTime">,
+  isoDateTime: string,
+  timeZone?: string | null,
+  options?: DateTimeFormatOptions,
+): string | null {
+  const parsed = parseApiDateTime(isoDateTime);
+  if (!parsed) {
+    return null;
+  }
+
+  return formatter.dateTime(parsed, {
+    timeStyle: "short",
+    ...options,
+    timeZone: resolveSafeTimeZone(timeZone),
+  });
+}

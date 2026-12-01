@@ -9,12 +9,14 @@ import {
   Eye,
   Flag,
   Info,
+  MessageCircle,
   RefreshCw,
   RotateCcw,
   X,
 } from "lucide-react";
 import { useFormatter } from "next-intl";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { HighlightedSentence } from "@/components/ui/HighlightedSentence";
 import { LevelBadge } from "@/components/ui/LevelBadge";
@@ -30,6 +32,7 @@ const SWIPE_PREVIEW_PX = 28;
 const DEFAULT_LABELS = {
   closeLabel: "Voltar ao feed",
   levelPrefix: "Nível",
+  personalTag: "Pessoal",
   progressLabel: "Progresso da revisão",
   tapToReveal: "Toque para revelar a tradução",
   translationLabel: "Tradução",
@@ -47,6 +50,7 @@ const DEFAULT_LABELS = {
   errorTitle: "Não foi possível carregar suas revisões",
   retry: "Tentar novamente",
   audioCaption: "Áudio de catálogo",
+  tutorAction: "Perguntar ao tutor",
   reportAction: "Reportar problema",
   reportedAction: "Problema reportado",
   reportingAction: "Reportando...",
@@ -78,6 +82,7 @@ export function StoryReviewDeck({
   reportingCardId = null,
   closeHref = "/feed",
   onGrade,
+  onOpenTutor,
   onReport,
   onComplete,
   onRetry,
@@ -97,6 +102,7 @@ export function StoryReviewDeck({
   reportingCardId?: string | null;
   closeHref?: string;
   onGrade?: (cardId: string, grade: ReviewGrade) => Promise<StoryGradeResult>;
+  onOpenTutor?: (cardId: string) => void;
   onReport?: (cardId: string) => void;
   onComplete?: () => void;
   onRetry?: () => void;
@@ -434,7 +440,7 @@ export function StoryReviewDeck({
         </div>
 
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <LevelBadge
               level={currentCard.level}
               language={language}
@@ -442,6 +448,11 @@ export function StoryReviewDeck({
               levelPrefix={text.levelPrefix}
               disabled={disabled}
             />
+            {currentCard.source === "personal" ? (
+              <Badge variant="outline" data-testid="story-personal-tag">
+                {text.personalTag}
+              </Badge>
+            ) : null}
             <span
               data-testid="story-progress-counter"
               className="font-mono text-xs font-medium text-muted-foreground tabular-nums"
@@ -590,33 +601,53 @@ export function StoryReviewDeck({
               </button>
             )}
 
-            {onReport ? (
-              <div className="flex justify-end">
-                <button
-                  type="button"
-                  data-testid="story-report-button"
-                  disabled={
-                    disabled ||
-                    submitting ||
-                    isCurrentReported ||
-                    isCurrentReporting
-                  }
-                  onClick={() => onReport(currentCard.card_id)}
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-                >
-                  {isCurrentReported ? (
-                    <Check className="size-3.5" aria-hidden="true" />
-                  ) : (
-                    <Flag className="size-3.5" aria-hidden="true" />
-                  )}
-                  <span>
-                    {isCurrentReporting
-                      ? text.reportingAction
-                      : isCurrentReported
-                        ? text.reportedAction
-                        : text.reportAction}
-                  </span>
-                </button>
+            {onOpenTutor || (onReport && currentCard.source === "official") ? (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                {onOpenTutor ? (
+                  <button
+                    type="button"
+                    data-testid="story-tutor-button"
+                    disabled={disabled || submitting}
+                    onClick={() => onOpenTutor(currentCard.card_id)}
+                    className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                  >
+                    <MessageCircle
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                    />
+                    <span>{text.tutorAction}</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+
+                {onReport && currentCard.source === "official" ? (
+                  <button
+                    type="button"
+                    data-testid="story-report-button"
+                    disabled={
+                      disabled ||
+                      submitting ||
+                      isCurrentReported ||
+                      isCurrentReporting
+                    }
+                    onClick={() => onReport(currentCard.card_id)}
+                    className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                  >
+                    {isCurrentReported ? (
+                      <Check className="size-3.5" aria-hidden="true" />
+                    ) : (
+                      <Flag className="size-3.5" aria-hidden="true" />
+                    )}
+                    <span>
+                      {isCurrentReporting
+                        ? text.reportingAction
+                        : isCurrentReported
+                          ? text.reportedAction
+                          : text.reportAction}
+                    </span>
+                  </button>
+                ) : null}
               </div>
             ) : null}
           </div>

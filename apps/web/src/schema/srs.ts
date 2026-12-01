@@ -4,8 +4,12 @@ import { LanguageSchema, LevelSchema } from "./curriculum";
 export const ReviewGradeSchema = z.enum(["again", "good"]);
 export type ReviewGrade = z.infer<typeof ReviewGradeSchema>;
 
+export const CardSourceSchema = z.enum(["official", "personal"]);
+export type CardSource = z.infer<typeof CardSourceSchema>;
+
 export const StudyCardOutSchema = z.object({
   card_id: z.uuid(),
+  source: CardSourceSchema,
   level: LevelSchema,
   front: z.string(),
   back: z.string(),
@@ -42,3 +46,29 @@ export const ReviewOutSchema = z.object({
   due_at: z.iso.datetime({ offset: true }),
 });
 export type ReviewOut = z.infer<typeof ReviewOutSchema>;
+
+export const WordsInSchema = z.strictObject({
+  language: LanguageSchema,
+});
+export type WordsIn = z.infer<typeof WordsInSchema>;
+
+export const WordsOutSchema = z.object({
+  words: z.array(StudyCardOutSchema),
+});
+export type WordsOut = z.infer<typeof WordsOutSchema>;
+
+export const AddWordInSchema = z.strictObject({
+  language: LanguageSchema,
+  word: z.string().trim().min(1).max(40),
+});
+export type AddWordIn = z.infer<typeof AddWordInSchema>;
+
+export const DeleteWordInSchema = z.strictObject({
+  card_id: z.uuid(),
+});
+export type DeleteWordIn = z.infer<typeof DeleteWordInSchema>;
+
+export const DeleteWordOutSchema = z.object({
+  deleted: z.literal(true),
+});
+export type DeleteWordOut = z.infer<typeof DeleteWordOutSchema>;

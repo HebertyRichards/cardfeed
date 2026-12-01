@@ -18,6 +18,7 @@ const SAMPLE_TODAY_QUEUE = {
   new: [
     {
       card_id: CARD_NEW_1,
+      source: "official",
       level: "A1",
       front: "actually",
       back: "na verdade",
@@ -28,6 +29,7 @@ const SAMPLE_TODAY_QUEUE = {
     },
     {
       card_id: CARD_NEW_2,
+      source: "official",
       level: "A1",
       front: "commute",
       back: "trajeto diário",
@@ -39,6 +41,7 @@ const SAMPLE_TODAY_QUEUE = {
   reviews: [
     {
       card_id: CARD_REV_1,
+      source: "official",
       level: "A1",
       front: "morning",
       back: "manhã",
@@ -48,6 +51,7 @@ const SAMPLE_TODAY_QUEUE = {
     },
     {
       card_id: CARD_REV_2,
+      source: "official",
       level: "A1",
       front: "help",
       back: "ajuda",
@@ -58,6 +62,19 @@ const SAMPLE_TODAY_QUEUE = {
   ],
   reviews_total: 2,
 };
+
+const SAMPLE_USAGE = {
+  chat: { used: 2, limit: 20, resets_at: "2026-12-02T03:00:00Z" },
+  words: { used: 0, limit: 3, resets_at: "2026-12-02T03:00:00Z" },
+};
+
+function getTrpcProcedures(url: string): string[] {
+  const pathname = new URL(url).pathname;
+  const prefix = "/api/trpc/";
+  const idx = pathname.indexOf(prefix);
+  if (idx === -1) return [];
+  return pathname.slice(idx + prefix.length).split(",").filter(Boolean);
+}
 
 const EMPTY_TODAY_QUEUE = {
   date: "2026-12-01",
@@ -146,14 +163,27 @@ test.describe("daily feed and story review flows", () => {
 
       await page.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
-        if (url.includes("srs.today")) {
-          todayCallCount += 1;
-          const payload =
-            reviewPayloads.length >= 2 ? EMPTY_TODAY_QUEUE : SAMPLE_TODAY_QUEUE;
+        const procedures = getTrpcProcedures(url);
+
+        if (
+          procedures.length > 0 &&
+          procedures.every((p) => p === "srs.today" || p === "feed.usage")
+        ) {
+          const items = procedures.map((proc) => {
+            if (proc === "srs.today") {
+              todayCallCount += 1;
+              const payload =
+                reviewPayloads.length >= 2
+                  ? EMPTY_TODAY_QUEUE
+                  : SAMPLE_TODAY_QUEUE;
+              return { result: { data: payload } };
+            }
+            return { result: { data: SAMPLE_USAGE } };
+          });
           await route.fulfill({
             status: 200,
             contentType: "application/json",
-            body: trpcBatchSuccess(payload),
+            body: JSON.stringify(items),
           });
           return;
         }
@@ -445,26 +475,38 @@ test.describe("daily feed and story review flows", () => {
 
     await page.route("**/api/trpc/**", async (route) => {
       const url = route.request().url();
-      if (url.includes("srs.today")) {
-        attempts += 1;
-        if (attempts === 1) {
-          await route.fulfill({
-            status: 503,
-            contentType: "application/json",
-            body: trpcBatchError(
-              "TEMPORARILY_UNAVAILABLE",
-              "SERVICE_UNAVAILABLE",
-              503,
-              "srs.today",
-            ),
-          });
-          return;
-        }
+      const procedures = getTrpcProcedures(url);
+      if (
+        procedures.length > 0 &&
+        procedures.every((p) => p === "srs.today" || p === "feed.usage")
+      ) {
+        let sawError = false;
+        const items = procedures.map((proc) => {
+          if (proc === "srs.today") {
+            attempts += 1;
+            if (attempts === 1) {
+              sawError = true;
+              return {
+                error: {
+                  message: "TEMPORARILY_UNAVAILABLE",
+                  code: -32000,
+                  data: {
+                    code: "SERVICE_UNAVAILABLE",
+                    httpStatus: 503,
+                    path: "srs.today",
+                  },
+                },
+              };
+            }
+            return { result: { data: EMPTY_TODAY_QUEUE } };
+          }
+          return { result: { data: SAMPLE_USAGE } };
+        });
 
         await route.fulfill({
-          status: 200,
+          status: sawError && procedures.length === 1 ? 503 : 200,
           contentType: "application/json",
-          body: trpcBatchSuccess(EMPTY_TODAY_QUEUE),
+          body: JSON.stringify(items),
         });
         return;
       }

@@ -4,6 +4,7 @@ import { CardPost } from "./CardPost";
 
 const SAMPLE_CARD: StudyCardOut = {
   card_id: "11111111-1111-4111-8111-111111111111",
+  source: "official",
   level: "A1",
   front: "actually",
   back: "na verdade",
@@ -15,11 +16,23 @@ const SAMPLE_CARD: StudyCardOut = {
 
 const FALLBACK_WORD_CARD: StudyCardOut = {
   card_id: "22222222-2222-4222-8222-222222222222",
+  source: "official",
   level: "A1",
   front: "commute",
   back: "trajeto diário",
   example: "She takes the train to work every morning.",
   example_back: "Ela pega o trem para o trabalho todas as manhãs.",
+  usage_note: null,
+};
+
+const PERSONAL_CARD: StudyCardOut = {
+  card_id: "55555555-5555-4555-8555-555555555555",
+  source: "personal",
+  level: "A1",
+  front: "serendipity",
+  back: "acaso feliz",
+  example: "Finding that bookshop was pure serendipity.",
+  example_back: "Encontrar aquela livraria foi um puro acaso feliz.",
   usage_note: null,
 };
 
@@ -49,9 +62,19 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const WithReportAndGradeActions: Story = {
+export const WithTutorReportAndGradeActions: Story = {
   args: {
     onGrade: () => {},
+    onOpenTutor: () => {},
+    onReport: () => {},
+  },
+};
+
+export const PersonalCardWithTutor: Story = {
+  args: {
+    card: PERSONAL_CARD,
+    onGrade: () => {},
+    onOpenTutor: () => {},
     onReport: () => {},
   },
 };
@@ -60,6 +83,7 @@ export const Reported: Story = {
   args: {
     reported: true,
     onGrade: () => {},
+    onOpenTutor: () => {},
     onReport: () => {},
   },
 };
@@ -67,6 +91,7 @@ export const Reported: Story = {
 export const FallbackWordWithoutUsageNote: Story = {
   args: {
     card: FALLBACK_WORD_CARD,
+    onOpenTutor: () => {},
     onReport: () => {},
   },
 };
@@ -102,6 +127,7 @@ export const Disabled: Story = {
   args: {
     disabled: true,
     onGrade: () => {},
+    onOpenTutor: () => {},
     onReport: () => {},
   },
 };

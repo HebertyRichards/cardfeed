@@ -7,6 +7,7 @@ import { createCaller } from "../root";
 const SITE_URL = "https://cardfeed.example";
 const CARD_1 = "11111111-1111-4111-8111-111111111111";
 const CARD_2 = "22222222-2222-4222-8222-222222222222";
+const CARD_PERSONAL = "55555555-5555-4555-8555-555555555555";
 
 const SAMPLE_TODAY = {
   date: "2026-12-01",
@@ -16,6 +17,7 @@ const SAMPLE_TODAY = {
   new: [
     {
       card_id: CARD_1,
+      source: "official",
       level: "A1",
       front: "morning",
       back: "manhã",
@@ -28,6 +30,7 @@ const SAMPLE_TODAY = {
   reviews: [
     {
       card_id: CARD_2,
+      source: "personal",
       level: "A1",
       front: "help",
       back: "ajuda",
@@ -40,12 +43,42 @@ const SAMPLE_TODAY = {
   debug_extra: "strip-me",
 };
 
+const SAMPLE_PERSONAL_CARD = {
+  card_id: CARD_PERSONAL,
+  source: "personal",
+  level: "A1",
+  front: "serendipity",
+  back: "acaso feliz",
+  example: "Meeting her there was pure serendipity.",
+  example_back: "Encontrá-la lá foi um puro acaso feliz.",
+  usage_note: null,
+  owner_id: "strip-me",
+};
+
 function makeAuthedHeaders(extra?: Record<string, string>): Headers {
   return new Headers({
     origin: SITE_URL,
     cookie: `${SESSION_COOKIE_NAME}=valid-session-token`,
     ...extra,
   });
+}
+
+function makeApiErrorResponse(
+  status: number,
+  code: string,
+  type: string,
+): Response {
+  return new Response(
+    JSON.stringify({
+      error: {
+        code,
+        type,
+        message: "Internal FastAPI text",
+        request_id: `req-${status}`,
+      },
+    }),
+    { status, headers: { "Content-Type": "application/json" } },
+  );
 }
 
 describe("tRPC srs router", () => {
@@ -71,7 +104,7 @@ describe("tRPC srs router", () => {
     vi.restoreAllMocks();
   });
 
-  it("rejects today and review without a session cookie", async () => {
+  it("rejects today, review, words, addWord and deleteWord without a session cookie", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const ctx = await createTRPCContext({
       headers: new Headers({ origin: SITE_URL }),
@@ -87,6 +120,27 @@ describe("tRPC srs router", () => {
 
     await expect(
       caller.srs.review({ card_id: CARD_1, grade: "good" }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+
+    await expect(
+      caller.srs.words({ language: "en-US" }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "serendipity" }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+
+    await expect(
+      caller.srs.deleteWord({ card_id: CARD_PERSONAL }),
     ).rejects.toMatchObject({
       code: "UNAUTHORIZED",
       message: "UNAUTHORIZED",
@@ -118,6 +172,7 @@ describe("tRPC srs router", () => {
       new: [
         {
           card_id: CARD_1,
+          source: "official",
           level: "A1",
           front: "morning",
           back: "manhã",
@@ -129,6 +184,7 @@ describe("tRPC srs router", () => {
       reviews: [
         {
           card_id: CARD_2,
+          source: "personal",
           level: "A1",
           front: "help",
           back: "ajuda",
@@ -188,33 +244,117 @@ describe("tRPC srs router", () => {
     });
   });
 
-  it("maps 409 CARD_NOT_DUE and 404 NOT_FOUND without leaking FastAPI messages", async () => {
-    vi.spyOn(globalThis, "fetch")
+  it("words calls GET /srs/en-US/words and strips extra fields", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          words: [SAMPLE_PERSONAL_CARD],
+          extra: "strip-me",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const ctx = await createTRPCContext({
+      headers: makeAuthedHeaders(),
+    });
+    const caller = createCaller(ctx);
+
+    const result = await caller.srs.words({ language: "en-US" });
+
+    expect(result).toEqual({
+      words: [
+        {
+          card_id: CARD_PERSONAL,
+          source: "personal",
+          level: "A1",
+          front: "serendipity",
+          back: "acaso feliz",
+          example: "Meeting her there was pure serendipity.",
+          example_back: "Encontrá-la lá foi um puro acaso feliz.",
+          usage_note: null,
+        },
+      ],
+    });
+    expect("extra" in result).toBe(false);
+    expect("owner_id" in result.words[0]!).toBe(false);
+
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe("http://127.0.0.1:8000/srs/en-US/words");
+    expect(init?.method).toBe("GET");
+  });
+
+  it("addWord posts trimmed word to /srs/en-US/words (201) and deleteWord calls DELETE /srs/words/{card_id} (204)", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            error: {
-              code: "CARD_NOT_DUE",
-              type: "conflict",
-              message: "Internal FastAPI text",
-              request_id: "req-409",
-            },
-          }),
-          { status: 409, headers: { "Content-Type": "application/json" } },
-        ),
+        new Response(JSON.stringify(SAMPLE_PERSONAL_CARD), {
+          status: 201,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+
+    const ctx = await createTRPCContext({
+      headers: makeAuthedHeaders(),
+    });
+    const caller = createCaller(ctx);
+
+    const added = await caller.srs.addWord({
+      language: "en-US",
+      word: "  serendipity  ",
+    });
+    expect(added).toEqual({
+      card_id: CARD_PERSONAL,
+      source: "personal",
+      level: "A1",
+      front: "serendipity",
+      back: "acaso feliz",
+      example: "Meeting her there was pure serendipity.",
+      example_back: "Encontrá-la lá foi um puro acaso feliz.",
+      usage_note: null,
+    });
+    expect("owner_id" in added).toBe(false);
+
+    const [addUrl, addInit] = fetchSpy.mock.calls[0]!;
+    expect(addUrl).toBe("http://127.0.0.1:8000/srs/en-US/words");
+    expect(addInit?.method).toBe("POST");
+    expect(addInit?.body).toBe(JSON.stringify({ word: "serendipity" }));
+
+    const deleted = await caller.srs.deleteWord({ card_id: CARD_PERSONAL });
+    expect(deleted).toEqual({ deleted: true });
+
+    const [delUrl, delInit] = fetchSpy.mock.calls[1]!;
+    expect(delUrl).toBe(`http://127.0.0.1:8000/srs/words/${CARD_PERSONAL}`);
+    expect(delInit?.method).toBe("DELETE");
+  });
+
+  it("maps review, addWord and deleteWord error codes without leaking FastAPI messages", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(409, "CARD_NOT_DUE", "conflict"),
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            error: {
-              code: "NOT_FOUND",
-              type: "not_found",
-              message: "Card missing in DB",
-              request_id: "req-404",
-            },
-          }),
-          { status: 404, headers: { "Content-Type": "application/json" } },
-        ),
+        makeApiErrorResponse(404, "NOT_FOUND", "not_found"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(403, "EMAIL_NOT_VERIFIED", "permission"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(409, "WORD_EXISTS", "conflict"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(422, "PROMPT_REJECTED", "validation"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(429, "AI_LIMIT_REACHED", "rate_limit"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(503, "AI_UNAVAILABLE", "unavailable"),
+      )
+      .mockResolvedValueOnce(
+        makeApiErrorResponse(404, "NOT_FOUND", "not_found"),
       );
 
     const ctx = await createTRPCContext({
@@ -224,20 +364,52 @@ describe("tRPC srs router", () => {
 
     await expect(
       caller.srs.review({ card_id: CARD_2, grade: "good" }),
-    ).rejects.toMatchObject({
-      code: "CONFLICT",
-      message: "CARD_NOT_DUE",
-    });
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "CARD_NOT_DUE" });
 
     await expect(
       caller.srs.review({ card_id: CARD_2, grade: "again" }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "NOT_FOUND" });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "serendipity" }),
     ).rejects.toMatchObject({
-      code: "NOT_FOUND",
-      message: "NOT_FOUND",
+      code: "FORBIDDEN",
+      message: "EMAIL_NOT_VERIFIED",
     });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "serendipity" }),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "WORD_EXISTS" });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "bad prompt" }),
+    ).rejects.toMatchObject({
+      code: "UNPROCESSABLE_CONTENT",
+      message: "PROMPT_REJECTED",
+    });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "serendipity" }),
+    ).rejects.toMatchObject({
+      code: "TOO_MANY_REQUESTS",
+      message: "AI_LIMIT_REACHED",
+    });
+
+    await expect(
+      caller.srs.addWord({ language: "en-US", word: "serendipity" }),
+    ).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      message: "AI_UNAVAILABLE",
+    });
+
+    await expect(
+      caller.srs.deleteWord({ card_id: CARD_PERSONAL }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "NOT_FOUND" });
+
+    expect(fetchSpy).toHaveBeenCalledTimes(8);
   });
 
-  it("enforces CSRF origin check on srs.review mutations", async () => {
+  it("enforces CSRF origin check on srs.review, srs.addWord and srs.deleteWord mutations", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
     const foreignCtx = await createTRPCContext({
@@ -250,22 +422,39 @@ describe("tRPC srs router", () => {
 
     await expect(
       foreignCaller.srs.review({ card_id: CARD_1, grade: "good" }),
-    ).rejects.toMatchObject({
-      code: "FORBIDDEN",
-      message: "FORBIDDEN",
-    });
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "FORBIDDEN" });
+
+    await expect(
+      foreignCaller.srs.addWord({ language: "en-US", word: "serendipity" }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "FORBIDDEN" });
+
+    await expect(
+      foreignCaller.srs.deleteWord({ card_id: CARD_PERSONAL }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "FORBIDDEN" });
 
     const missingOriginRes = await trpcPost(
-      new Request(`${SITE_URL}/api/trpc/srs.review`, {
+      new Request(`${SITE_URL}/api/trpc/srs.addWord`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           cookie: `${SESSION_COOKIE_NAME}=valid-session-token`,
         },
-        body: JSON.stringify({ card_id: CARD_1, grade: "good" }),
+        body: JSON.stringify({ language: "en-US", word: "serendipity" }),
       }),
     );
     expect(missingOriginRes.status).toBe(403);
+
+    const missingOriginDel = await trpcPost(
+      new Request(`${SITE_URL}/api/trpc/srs.deleteWord`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          cookie: `${SESSION_COOKIE_NAME}=valid-session-token`,
+        },
+        body: JSON.stringify({ card_id: CARD_PERSONAL }),
+      }),
+    );
+    expect(missingOriginDel.status).toBe(403);
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

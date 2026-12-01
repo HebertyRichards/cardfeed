@@ -5,6 +5,7 @@ import { StoryReviewDeck } from "./StoryReviewDeck";
 const SAMPLE_CARDS: StudyCardOut[] = [
   {
     card_id: "11111111-1111-4111-8111-111111111111",
+    source: "official",
     level: "A1",
     front: "actually",
     back: "na verdade",
@@ -15,6 +16,7 @@ const SAMPLE_CARDS: StudyCardOut[] = [
   },
   {
     card_id: "22222222-2222-4222-8222-222222222222",
+    source: "personal",
     level: "A1",
     front: "station",
     back: "estação",
@@ -37,6 +39,7 @@ const meta = {
     cards: SAMPLE_CARDS,
     language: "en-US",
     onGrade: async () => ({ status: "ok" }),
+    onOpenTutor: () => {},
     onReport: () => {},
   },
 } satisfies Meta<typeof StoryReviewDeck>;
@@ -45,6 +48,12 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
+
+export const PersonalCard: Story = {
+  args: {
+    cards: [SAMPLE_CARDS[1]!],
+  },
+};
 
 export const WithAudio: Story = {
   args: {

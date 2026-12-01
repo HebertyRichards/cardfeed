@@ -1,7 +1,13 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertCircle, Check, Flag, RotateCcw } from "lucide-react";
+import {
+  AlertCircle,
+  Check,
+  Flag,
+  MessageCircle,
+  RotateCcw,
+} from "lucide-react";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,6 +22,7 @@ import { useAudioPlayerStore } from "@/stores/audio-player";
 
 const DEFAULT_LABELS = {
   newCardBadge: "Novo card",
+  personalTag: "Pessoal",
   levelPrefix: "Nível",
   showTranslation: "Mostrar tradução",
   hideTranslation: "Ocultar tradução",
@@ -25,6 +32,7 @@ const DEFAULT_LABELS = {
   gradeAgain: "De novo",
   gradeGood: "Entendi",
   submitting: "Salvando...",
+  tutorAction: "Perguntar ao tutor",
   reportAction: "Reportar problema",
   reportedAction: "Problema reportado",
   reportingAction: "Reportando...",
@@ -51,6 +59,7 @@ export function CardPost({
   reporting = false,
   notice = null,
   onGrade,
+  onOpenTutor,
   onReport,
   labels,
   className,
@@ -68,6 +77,7 @@ export function CardPost({
   reporting?: boolean;
   notice?: { kind: "info" | "error"; text: string } | null;
   onGrade?: (cardId: string, grade: ReviewGrade) => void;
+  onOpenTutor?: (cardId: string) => void;
   onReport?: (cardId: string) => void;
   labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio">> & {
     audio?: Partial<typeof DEFAULT_LABELS.audio>;
@@ -156,6 +166,11 @@ export function CardPost({
             disabled={disabled}
           />
           <Badge variant="secondary">{text.newCardBadge}</Badge>
+          {card.source === "personal" ? (
+            <Badge variant="outline" data-testid="card-personal-tag">
+              {text.personalTag}
+            </Badge>
+          ) : null}
         </div>
         {positionLabel ? (
           <span className="font-mono text-xs text-muted-foreground tabular-nums">
@@ -201,28 +216,48 @@ export function CardPost({
         disabled={disabled}
       />
 
-      {onReport ? (
-        <div className="flex justify-end">
-          <button
-            type="button"
-            data-testid="card-report-button"
-            disabled={disabled || reported || reporting}
-            onClick={() => onReport(card.card_id)}
-            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
-          >
-            {reported ? (
-              <Check className="size-3.5" aria-hidden="true" />
-            ) : (
-              <Flag className="size-3.5" aria-hidden="true" />
-            )}
-            <span>
-              {reporting
-                ? text.reportingAction
-                : reported
-                  ? text.reportedAction
-                  : text.reportAction}
-            </span>
-          </button>
+      {onOpenTutor || (onReport && card.source === "official") ? (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          {onOpenTutor ? (
+            <button
+              type="button"
+              data-testid="card-tutor-button"
+              disabled={disabled}
+              onClick={() => onOpenTutor(card.card_id)}
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+            >
+              <MessageCircle
+                className="size-4 text-primary"
+                aria-hidden="true"
+              />
+              <span>{text.tutorAction}</span>
+            </button>
+          ) : (
+            <span />
+          )}
+
+          {onReport && card.source === "official" ? (
+            <button
+              type="button"
+              data-testid="card-report-button"
+              disabled={disabled || reported || reporting}
+              onClick={() => onReport(card.card_id)}
+              className="inline-flex min-h-12 items-center gap-1.5 rounded-lg px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+            >
+              {reported ? (
+                <Check className="size-3.5" aria-hidden="true" />
+              ) : (
+                <Flag className="size-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {reporting
+                  ? text.reportingAction
+                  : reported
+                    ? text.reportedAction
+                    : text.reportAction}
+              </span>
+            </button>
+          ) : null}
         </div>
       ) : null}
 

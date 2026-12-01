@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, RefreshCw } from "lucide-react";
+import { AlertCircle, Mail, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChangeEmailCard } from "@/components/features/ChangeEmailCard";
 import { ChangePasswordCard } from "@/components/features/ChangePasswordCard";
@@ -42,11 +42,28 @@ export function AccountPageClient() {
   );
   const [emailSent, setEmailSent] = useState(false);
   const [emailResetKey, setEmailResetKey] = useState(0);
+  const [resendFeedback, setResendFeedback] = useState<
+    { kind: "success" } | { kind: "error"; code: AuthErrorCode } | null
+  >(null);
 
   const meQuery = useQuery({
     ...trpc.auth.me.queryOptions(),
     retry: false,
   });
+
+  const resendVerificationMutation = useMutation(
+    trpc.auth.resendVerification.mutationOptions({
+      onSuccess: () => {
+        setResendFeedback({ kind: "success" });
+      },
+      onError: (error) => {
+        setResendFeedback({
+          kind: "error",
+          code: extractSafeAuthErrorCode(error),
+        });
+      },
+    }),
+  );
 
   const changePasswordMutation = useMutation(
     trpc.auth.changePassword.mutationOptions({
@@ -110,7 +127,7 @@ export function AccountPageClient() {
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-2 px-4">
+        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
           <Link
             href="/"
             className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
@@ -120,7 +137,7 @@ export function AccountPageClient() {
 
           <nav
             aria-label={tApp("name")}
-            className="flex items-center gap-0.5 sm:gap-1"
+            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
           >
             <Link
               href="/feed"
@@ -133,6 +150,12 @@ export function AccountPageClient() {
               className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
               {tNav("review")}
+            </Link>
+            <Link
+              href="/words"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+            >
+              {tNav("words")}
             </Link>
             <Link
               href="/exam"
@@ -230,6 +253,41 @@ export function AccountPageClient() {
                     : tAccount("planFree")}
                 </Badge>
               </div>
+              {!user.email_verified ? (
+                <div className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-warning-text">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5">
+                      <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                      {tAccount("emailUnverified")}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="min-h-12"
+                      loading={resendVerificationMutation.isPending}
+                      onClick={() => {
+                        setResendFeedback(null);
+                        resendVerificationMutation.mutate();
+                      }}
+                    >
+                      {resendVerificationMutation.isPending
+                        ? tAccount("resendingVerification")
+                        : tAccount("resendVerification")}
+                    </Button>
+                  </div>
+                  {resendFeedback ? (
+                    <p
+                      role={resendFeedback.kind === "error" ? "alert" : "status"}
+                      className="mt-2 font-medium"
+                    >
+                      {resendFeedback.kind === "success"
+                        ? tAccount("verificationResent")
+                        : tErrors(resendFeedback.code)}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
             </section>
 
             <ChangePasswordCard

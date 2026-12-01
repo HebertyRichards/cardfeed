@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  AddWordInSchema,
+  DeleteWordInSchema,
+  DeleteWordOutSchema,
   ReviewInSchema,
   ReviewOutSchema,
   TodayInSchema,
   TodayOutSchema,
+  WordsInSchema,
+  WordsOutSchema,
 } from "./srs";
 
 const CARD_ID = "11111111-1111-4111-8111-111111111111";
 
 describe("srs schemas", () => {
-  it("parses TodayOut and strips unexpected fields from API responses", () => {
+  it("parses TodayOut with card source and strips unexpected fields from API responses", () => {
     const parsed = TodayOutSchema.parse({
       date: "2026-12-01",
       level: "A1",
@@ -19,6 +24,7 @@ describe("srs schemas", () => {
       new: [
         {
           card_id: CARD_ID,
+          source: "official",
           level: "A1",
           front: "actually",
           back: "na verdade",
@@ -31,6 +37,7 @@ describe("srs schemas", () => {
       reviews: [
         {
           card_id: CARD_ID,
+          source: "personal",
           level: "A1",
           front: "morning",
           back: "manhã",
@@ -50,6 +57,7 @@ describe("srs schemas", () => {
       new: [
         {
           card_id: CARD_ID,
+          source: "official",
           level: "A1",
           front: "actually",
           back: "na verdade",
@@ -61,6 +69,7 @@ describe("srs schemas", () => {
       reviews: [
         {
           card_id: CARD_ID,
+          source: "personal",
           level: "A1",
           front: "morning",
           back: "manhã",
@@ -117,5 +126,82 @@ describe("srs schemas", () => {
       due_at: "2026-12-02T03:00:00Z",
     });
     expect("interval_days" in parsed).toBe(false);
+  });
+
+  it("validates personal words inputs strictly and strips extra fields on outputs", () => {
+    expect(
+      AddWordInSchema.parse({
+        language: "en-US",
+        word: "  serendipity  ",
+      }),
+    ).toEqual({
+      language: "en-US",
+      word: "serendipity",
+    });
+
+    expect(
+      AddWordInSchema.safeParse({ language: "en-US", word: "   " }).success,
+    ).toBe(false);
+    expect(
+      AddWordInSchema.safeParse({
+        language: "en-US",
+        word: "a".repeat(41),
+      }).success,
+    ).toBe(false);
+    expect(
+      AddWordInSchema.safeParse({
+        language: "en-US",
+        word: "a".repeat(40),
+      }).success,
+    ).toBe(true);
+    expect(
+      AddWordInSchema.safeParse({
+        language: "../etc",
+        word: "hello",
+      }).success,
+    ).toBe(false);
+    expect(
+      AddWordInSchema.safeParse({
+        language: "en-US",
+        word: "hello",
+        source: "official",
+      }).success,
+    ).toBe(false);
+
+    expect(WordsInSchema.safeParse({ language: "en-US" }).success).toBe(true);
+    expect(WordsInSchema.safeParse({ language: "pt-BR" }).success).toBe(false);
+
+    expect(DeleteWordInSchema.safeParse({ card_id: CARD_ID }).success).toBe(
+      true,
+    );
+    expect(DeleteWordInSchema.safeParse({ card_id: "../123" }).success).toBe(
+      false,
+    );
+    expect(
+      DeleteWordInSchema.safeParse({ card_id: CARD_ID, force: true }).success,
+    ).toBe(false);
+    expect(DeleteWordOutSchema.parse({ deleted: true, extra: 1 })).toEqual({
+      deleted: true,
+    });
+
+    const wordsOut = WordsOutSchema.parse({
+      words: [
+        {
+          card_id: CARD_ID,
+          source: "personal",
+          level: "A1",
+          front: "serendipity",
+          back: "acaso feliz",
+          example: "Finding that book was pure serendipity.",
+          example_back: "Encontrar aquele livro foi um puro acaso feliz.",
+          usage_note: null,
+          owner_id: "strip-me",
+        },
+      ],
+      total: 1,
+    });
+    expect(wordsOut.words).toHaveLength(1);
+    expect("owner_id" in wordsOut.words[0]!).toBe(false);
+    expect("total" in wordsOut).toBe(false);
   });
 });
