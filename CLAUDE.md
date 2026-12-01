@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Instructions for Claude Code in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
-[docs/adr/](docs/adr/). Steps and owners: the roadmap in [README.md](README.md).
+[docs/adr/](docs/adr/). Steps: the release plan in [docs/PRD.md](docs/PRD.md); yours are the
+steps for the modules below. Commands: [README.md](README.md).
 
 ## Your scope
 
@@ -64,5 +65,5 @@ Commands are in the README table. Run `make check` from `apps/api` with the virt
 
 - `make check` passes in `apps/api` (lint, types, tests, `pip-audit`) once it exists.
 - New or changed rules are in CONTEXT.md; hard-to-undo choices have an ADR in `docs/adr/`.
-- The roadmap status in README.md is updated in the same commit.
+- The step status in the docs/PRD.md release plan is updated in the same commit.
 - One commit per step, Conventional Commits (`type(area): summary`), no `Co-Authored-By` line.

@@ -1,7 +1,8 @@
 # AGENTS.md
 
 Rules for any AI agent working in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
-[docs/adr/](docs/adr/). Steps, owners and commands: [README.md](README.md).
+[docs/adr/](docs/adr/). Steps: the release plan in [docs/PRD.md](docs/PRD.md). Commands:
+[README.md](README.md).
 
 ## Repo layout
 
@@ -83,4 +84,4 @@ e2e/                      Playwright (apps/web/e2e)
 - Fail closed on login, session, permission, CSRF, quota, pause and exam checks.
 - Docs and code in English. Don't mention other projects or repositories in this repo's docs.
 - One commit per step, Conventional Commits, no `Co-Authored-By` line; stage only your own files, never
-  `git add -A`. Update the step status in the README roadmap in the same commit.
+  `git add -A`. Update the step status in the docs/PRD.md release plan in the same commit.
