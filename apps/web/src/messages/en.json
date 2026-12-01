@@ -126,6 +126,17 @@
     "description": "The page you requested does not exist or has been moved.",
     "backHome": "Back to home"
   },
+  "errorBoundary": {
+    "eyebrow": "Error",
+    "heading": "Something went wrong",
+    "description": "Could not load this page right now. Try again in a moment.",
+    "retry": "Try again",
+    "backHome": "Back to home"
+  },
+  "localeSwitcher": {
+    "label": "Interface language",
+    "error": "Could not switch language."
+  },
   "ui": {
     "loading": "Loading",
     "close": "Close",

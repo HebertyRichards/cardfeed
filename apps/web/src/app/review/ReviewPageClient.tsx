@@ -3,31 +3,32 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslations } from "next-intl";
 import {
   StoryReviewDeck,
   type StoryGradeResult,
 } from "@/components/features/StoryReviewDeck";
-import type { Messages } from "@/lib/i18n";
-import { extractSafeSrsErrorCode } from "@/lib/srs-errors";
+import {
+  extractSafeSrsErrorCode,
+  type SrsErrorCode,
+} from "@/lib/srs-errors";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
 
-export function ReviewPageClient({
-  language,
-  messages,
-  uiMessages,
-}: {
-  language: Language;
-  messages: Messages["study"];
-  uiMessages: Messages["ui"];
-}) {
+export function ReviewPageClient({ language }: { language: Language }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const tReview = useTranslations("study.review");
+  const tErrors = useTranslations("study.errors");
+  const tUi = useTranslations("ui");
+  const tAudio = useTranslations("ui.audio");
+
   const [refreshingAfterDeck, setRefreshingAfterDeck] = useState(false);
-  const [lastQuietNotice, setLastQuietNotice] = useState<string | null>(null);
+  const [lastQuietNoticeCode, setLastQuietNoticeCode] =
+    useState<SrsErrorCode | null>(null);
 
   const todayQuery = useQuery({
     ...trpc.srs.today.queryOptions({ language }),
@@ -50,23 +51,22 @@ export function ReviewPageClient({
   ): Promise<StoryGradeResult> {
     try {
       await reviewMutation.mutateAsync({ card_id: cardId, grade });
-      setLastQuietNotice(null);
+      setLastQuietNoticeCode(null);
       return { status: "ok" };
     } catch (error: unknown) {
       const code = extractSafeSrsErrorCode(error);
       if (code === "UNAUTHORIZED") {
         queryClient.clear();
         router.replace("/login?next=/review");
-        return { status: "error", message: messages.errors.UNAUTHORIZED };
+        return { status: "error", message: tErrors("UNAUTHORIZED") };
       }
 
       if (code === "CARD_NOT_DUE" || code === "NOT_FOUND") {
-        const message = messages.errors[code];
-        setLastQuietNotice(message);
-        return { status: "quiet", message };
+        setLastQuietNoticeCode(code);
+        return { status: "quiet", message: tErrors(code) };
       }
 
-      return { status: "error", message: messages.errors[code] };
+      return { status: "error", message: tErrors(code) };
     }
   }
 
@@ -80,7 +80,7 @@ export function ReviewPageClient({
   const cards = todayQuery.data?.reviews ?? [];
   const deckKey = cards.map((card) => card.card_id).join(",");
   const errorMessage = todayQuery.isError
-    ? messages.errors[extractSafeSrsErrorCode(todayQuery.error)]
+    ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
     : null;
 
   return (
@@ -91,7 +91,7 @@ export function ReviewPageClient({
         language={language}
         loading={todayQuery.isPending || refreshingAfterDeck}
         error={errorMessage}
-        quietNotice={lastQuietNotice}
+        quietNotice={lastQuietNoticeCode ? tErrors(lastQuietNoticeCode) : null}
         closeHref="/feed"
         onGrade={handleGrade}
         onComplete={handleDeckComplete}
@@ -99,26 +99,33 @@ export function ReviewPageClient({
           void todayQuery.refetch();
         }}
         labels={{
-          closeLabel: messages.review.closeLabel,
-          levelPrefix: uiMessages.levelPrefix,
-          progressLabel: messages.review.progressLabel,
-          tapToReveal: messages.review.tapToReveal,
-          translationLabel: messages.review.translationLabel,
-          exampleLabel: messages.review.exampleLabel,
-          gradeAgain: messages.review.gradeAgain,
-          gradeGood: messages.review.gradeGood,
-          againHint: messages.review.againHint,
-          goodHint: messages.review.goodHint,
-          swipeHint: messages.review.swipeHint,
-          submitting: messages.review.submitting,
-          loadingTitle: messages.review.loadingTitle,
-          emptyTitle: messages.review.emptyTitle,
-          emptyDescription: messages.review.emptyDescription,
-          backToFeed: messages.review.backToFeed,
-          errorTitle: messages.review.errorTitle,
-          retry: messages.review.retry,
-          audioCaption: messages.review.audioCaption,
-          audio: uiMessages.audio,
+          closeLabel: tReview("closeLabel"),
+          levelPrefix: tUi("levelPrefix"),
+          progressLabel: tReview("progressLabel"),
+          tapToReveal: tReview("tapToReveal"),
+          translationLabel: tReview("translationLabel"),
+          exampleLabel: tReview("exampleLabel"),
+          gradeAgain: tReview("gradeAgain"),
+          gradeGood: tReview("gradeGood"),
+          againHint: tReview("againHint"),
+          goodHint: tReview("goodHint"),
+          swipeHint: tReview("swipeHint"),
+          submitting: tReview("submitting"),
+          loadingTitle: tReview("loadingTitle"),
+          emptyTitle: tReview("emptyTitle"),
+          emptyDescription: tReview("emptyDescription"),
+          backToFeed: tReview("backToFeed"),
+          errorTitle: tReview("errorTitle"),
+          retry: tReview("retry"),
+          audioCaption: tReview("audioCaption"),
+          audio: {
+            play: tAudio("play"),
+            pause: tAudio("pause"),
+            loading: tAudio("loading"),
+            unavailable: tAudio("unavailable"),
+            playbackError: tAudio("playbackError"),
+            progress: tAudio("progress"),
+          },
         }}
       />
     </main>

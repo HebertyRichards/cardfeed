@@ -1,16 +1,18 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import { hasSessionCookie } from "@/lib/session";
 import { SignupPageClient } from "./SignupPageClient";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth.signup");
   return {
-    title: messages.auth.signup.pageTitle,
-    description: messages.auth.signup.subheading,
+    title: t("pageTitle"),
+    description: t("subheading"),
   };
 }
 
@@ -19,9 +21,28 @@ export default async function SignupPage() {
     redirect("/");
   }
 
-  const messages = getMessages();
+  const [locale, allMessages] = await Promise.all([
+    getLocale(),
+    getAllServerMessages(),
+  ]);
+
+  const clientMessages = {
+    app: { name: allMessages.app.name },
+    auth: {
+      common: allMessages.auth.common,
+      validation: allMessages.auth.validation,
+      signup: allMessages.auth.signup,
+      errors: allMessages.auth.errors,
+    },
+  };
 
   return (
-    <SignupPageClient appName={messages.app.name} messages={messages.auth} />
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="UTC"
+      messages={clientMessages}
+    >
+      <SignupPageClient />
+    </NextIntlClientProvider>
   );
 }

@@ -9,24 +9,23 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query";
 import { LogOut, Mail, RefreshCw } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { extractSafeAuthErrorCode } from "@/lib/auth-errors";
-import type { Messages } from "@/lib/i18n";
-import { useTRPC } from "@/server/trpc/client";
+import {
+  extractSafeAuthErrorCode,
+  type AuthErrorCode,
+} from "@/lib/auth-errors";
 import type { AuthUserOutput } from "@/schema/auth";
+import { useTRPC } from "@/server/trpc/client";
+
+type ResendFeedback =
+  | { kind: "success" }
+  | { kind: "error"; code: AuthErrorCode };
 
 export function HomePageClient({
-  appName,
-  messages,
-  authMessages,
-  studyNavMessages,
   session,
 }: {
-  appName: string;
-  messages: Messages["health"];
-  authMessages: Messages["auth"];
-  studyNavMessages: Messages["study"]["nav"];
   session: {
     signedIn: boolean;
     user: AuthUserOutput | null;
@@ -36,10 +35,15 @@ export function HomePageClient({
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
-  const [resendFeedback, setResendFeedback] = useState<{
-    kind: "success" | "error";
-    text: string;
-  } | null>(null);
+  const tApp = useTranslations("app");
+  const tHealth = useTranslations("health");
+  const tAccount = useTranslations("auth.account");
+  const tAuthErrors = useTranslations("auth.errors");
+  const tStudyNav = useTranslations("study.nav");
+
+  const [resendFeedback, setResendFeedback] = useState<ResendFeedback | null>(
+    null,
+  );
 
   const { data: health, refetch, isFetching } = useSuspenseQuery(
     trpc.health.ready.queryOptions(),
@@ -61,16 +65,12 @@ export function HomePageClient({
   const resendMutation = useMutation(
     trpc.auth.resendVerification.mutationOptions({
       onSuccess: () => {
-        setResendFeedback({
-          kind: "success",
-          text: authMessages.account.verificationResent,
-        });
+        setResendFeedback({ kind: "success" });
       },
       onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
         setResendFeedback({
           kind: "error",
-          text: authMessages.errors[code],
+          code: extractSafeAuthErrorCode(error),
         });
       },
     }),
@@ -85,7 +85,7 @@ export function HomePageClient({
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col justify-center gap-4 px-4 py-10">
       <section
-        aria-label={authMessages.account.sessionActive}
+        aria-label={tAccount("sessionActive")}
         className="rounded-xl border border-border bg-card p-5 shadow-xs"
       >
         {session.signedIn ? (
@@ -94,18 +94,22 @@ export function HomePageClient({
               <div className="min-w-0 space-y-1">
                 <p className="text-xs font-medium text-muted-foreground">
                   {session.user
-                    ? authMessages.account.signedInAs
-                    : authMessages.account.sessionActive}
+                    ? tAccount("signedInAs")
+                    : tAccount("sessionActive")}
                 </p>
                 {session.user ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-sm font-semibold text-card-foreground">
                       {session.user.email}
                     </p>
-                    <Badge variant={session.user.plan === "vip" ? "default" : "secondary"}>
+                    <Badge
+                      variant={
+                        session.user.plan === "vip" ? "default" : "secondary"
+                      }
+                    >
                       {session.user.plan === "vip"
-                        ? authMessages.account.planVip
-                        : authMessages.account.planFree}
+                        ? tAccount("planVip")
+                        : tAccount("planFree")}
                     </Badge>
                   </div>
                 ) : null}
@@ -123,8 +127,8 @@ export function HomePageClient({
                 ) : null}
                 <span>
                   {logoutMutation.isPending
-                    ? authMessages.account.signingOut
-                    : authMessages.account.signOut}
+                    ? tAccount("signingOut")
+                    : tAccount("signOut")}
                 </span>
               </Button>
             </div>
@@ -134,7 +138,7 @@ export function HomePageClient({
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5">
                     <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                    {authMessages.account.emailUnverified}
+                    {tAccount("emailUnverified")}
                   </span>
                   <Button
                     type="button"
@@ -147,8 +151,8 @@ export function HomePageClient({
                     }}
                   >
                     {resendMutation.isPending
-                      ? authMessages.account.resendingVerification
-                      : authMessages.account.resendVerification}
+                      ? tAccount("resendingVerification")
+                      : tAccount("resendVerification")}
                   </Button>
                 </div>
                 {resendFeedback ? (
@@ -156,7 +160,9 @@ export function HomePageClient({
                     role={resendFeedback.kind === "error" ? "alert" : "status"}
                     className="mt-2 font-medium"
                   >
-                    {resendFeedback.text}
+                    {resendFeedback.kind === "success"
+                      ? tAccount("verificationResent")
+                      : tAuthErrors(resendFeedback.code)}
                   </p>
                 ) : null}
               </div>
@@ -164,24 +170,24 @@ export function HomePageClient({
 
             <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <Button asChild size="sm">
-                <Link href="/feed">{studyNavMessages.feed}</Link>
+                <Link href="/feed">{tStudyNav("feed")}</Link>
               </Button>
               <Button asChild variant="outline" size="sm">
-                <Link href="/review">{studyNavMessages.review}</Link>
+                <Link href="/review">{tStudyNav("review")}</Link>
               </Button>
             </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
-              {appName}
+              {tApp("name")}
             </p>
             <div className="flex items-center gap-2">
               <Button asChild variant="outline" size="sm">
-                <Link href="/login">{authMessages.account.signIn}</Link>
+                <Link href="/login">{tAccount("signIn")}</Link>
               </Button>
               <Button asChild size="sm">
-                <Link href="/signup">{authMessages.account.signUp}</Link>
+                <Link href="/signup">{tAccount("signUp")}</Link>
               </Button>
             </div>
           </div>
@@ -195,16 +201,16 @@ export function HomePageClient({
         <div className="flex items-start justify-between gap-4">
           <div className="space-y-1">
             <p className="font-mono text-xs font-semibold uppercase tracking-widest text-primary">
-              {appName}
+              {tApp("name")}
             </p>
             <h1
               id="health-heading"
               className="font-display text-2xl font-semibold tracking-tight text-card-foreground"
             >
-              {messages.heading}
+              {tHealth("heading")}
             </h1>
             <p className="text-sm text-muted-foreground">
-              {messages.subheading}
+              {tHealth("subheading")}
             </p>
           </div>
           <Button
@@ -219,42 +225,44 @@ export function HomePageClient({
             {!isFetching ? (
               <RefreshCw className="size-3.5" aria-hidden="true" />
             ) : null}
-            <span>{isFetching ? messages.refreshing : messages.refresh}</span>
+            <span>
+              {isFetching ? tHealth("refreshing") : tHealth("refresh")}
+            </span>
           </Button>
         </div>
 
         <ul className="mt-6 divide-y divide-border rounded-lg border border-border bg-background/60">
           <li className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="font-medium text-foreground">
-              {messages.statusLabel}
+              {tHealth("statusLabel")}
             </span>
             <Badge
               variant={isReady ? "success" : "destructive"}
               data-testid="health-overall"
             >
-              {messages.states[health.state]}
+              {tHealth(`states.${health.state}`)}
             </Badge>
           </li>
           <li className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="font-medium text-foreground">
-              {messages.databaseLabel}
+              {tHealth("databaseLabel")}
             </span>
             <Badge
               variant={databaseStatus === "ok" ? "success" : "destructive"}
               data-testid="health-database"
             >
-              {messages.checkStates[databaseStatus]}
+              {tHealth(`checkStates.${databaseStatus}`)}
             </Badge>
           </li>
           <li className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
             <span className="font-medium text-foreground">
-              {messages.redisLabel}
+              {tHealth("redisLabel")}
             </span>
             <Badge
               variant={redisStatus === "ok" ? "success" : "destructive"}
               data-testid="health-redis"
             >
-              {messages.checkStates[redisStatus]}
+              {tHealth(`checkStates.${redisStatus}`)}
             </Badge>
           </li>
         </ul>
@@ -264,7 +272,7 @@ export function HomePageClient({
             role="status"
             className="mt-4 rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
           >
-            {messages.reasons[health.reason]}
+            {tHealth(`reasons.${health.reason}`)}
           </p>
         ) : null}
       </section>

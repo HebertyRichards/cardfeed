@@ -11,6 +11,7 @@ import {
   RotateCcw,
   X,
 } from "lucide-react";
+import { useFormatter } from "next-intl";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
@@ -90,6 +91,7 @@ export function StoryReviewDeck({
   };
   className?: string;
 }) {
+  const format = useFormatter();
   const text = {
     ...DEFAULT_LABELS,
     ...labels,
@@ -422,7 +424,7 @@ export function StoryReviewDeck({
               data-testid="story-progress-counter"
               className="font-mono text-xs font-medium text-muted-foreground tabular-nums"
             >
-              {currentIndex + 1} / {cards.length}
+              {format.number(currentIndex + 1)} / {format.number(cards.length)}
             </span>
           </div>
 

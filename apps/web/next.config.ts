@@ -1,5 +1,8 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 const securityHeaders = [
   {
@@ -34,7 +37,7 @@ const nextConfig: NextConfig = {
 
 const hasSentryAuthToken = Boolean(process.env.SENTRY_AUTH_TOKEN);
 
-export default withSentryConfig(nextConfig, {
+export default withSentryConfig(withNextIntl(nextConfig), {
   telemetry: false,
   silent: !process.env.CI,
   sourcemaps: {

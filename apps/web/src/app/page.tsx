@@ -1,21 +1,23 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import { hasSessionCookie } from "@/lib/session";
+import type { AuthUserOutput } from "@/schema/auth";
 import { createTRPCContext } from "@/server/trpc/context";
 import { createCaller } from "@/server/trpc/root";
-import type { AuthUserOutput } from "@/schema/auth";
 import { getQueryClient, HydrateClient, trpc } from "@/server/trpc/server";
 import { HomePageClient } from "./HomePageClient";
 import HomeLoading from "./loading";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("health");
   return {
-    title: messages.health.pageTitle,
-    description: messages.health.subheading,
+    title: t("pageTitle"),
+    description: t("subheading"),
   };
 }
 
@@ -39,22 +41,35 @@ async function resolveServerSession(): Promise<{
 }
 
 async function HealthStatusSection() {
-  const messages = getMessages();
   const queryClient = getQueryClient();
-  const [, session] = await Promise.all([
+  const [, session, locale, allMessages] = await Promise.all([
     queryClient.prefetchQuery(trpc.health.ready.queryOptions()),
     resolveServerSession(),
+    getLocale(),
+    getAllServerMessages(),
   ]);
+
+  const clientMessages = {
+    app: { name: allMessages.app.name },
+    health: allMessages.health,
+    auth: {
+      account: allMessages.auth.account,
+      errors: allMessages.auth.errors,
+    },
+    study: {
+      nav: allMessages.study.nav,
+    },
+  };
 
   return (
     <HydrateClient>
-      <HomePageClient
-        appName={messages.app.name}
-        messages={messages.health}
-        authMessages={messages.auth}
-        studyNavMessages={messages.study.nav}
-        session={session}
-      />
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="UTC"
+        messages={clientMessages}
+      >
+        <HomePageClient session={session} />
+      </NextIntlClientProvider>
     </HydrateClient>
   );
 }

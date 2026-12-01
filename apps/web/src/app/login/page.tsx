@@ -1,18 +1,20 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import { parseGoogleCallbackError } from "@/lib/auth-errors";
-import { getMessages } from "@/lib/i18n";
 import { resolveSafeNextPath } from "@/lib/safe-redirect";
 import { hasSessionCookie } from "@/lib/session";
 import { LoginPageClient } from "./LoginPageClient";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth.login");
   return {
-    title: messages.auth.login.pageTitle,
-    description: messages.auth.login.subheading,
+    title: t("pageTitle"),
+    description: t("subheading"),
   };
 }
 
@@ -34,14 +36,29 @@ export default async function LoginPage({
 
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
   const initialError = parseGoogleCallbackError(rawError);
-  const messages = getMessages();
+  const [locale, allMessages] = await Promise.all([
+    getLocale(),
+    getAllServerMessages(),
+  ]);
+
+  const clientMessages = {
+    app: { name: allMessages.app.name },
+    auth: {
+      common: allMessages.auth.common,
+      validation: allMessages.auth.validation,
+      login: allMessages.auth.login,
+      errors: allMessages.auth.errors,
+      googleErrors: allMessages.auth.googleErrors,
+    },
+  };
 
   return (
-    <LoginPageClient
-      appName={messages.app.name}
-      messages={messages.auth}
-      initialError={initialError}
-      nextPath={nextPath}
-    />
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="UTC"
+      messages={clientMessages}
+    >
+      <LoginPageClient initialError={initialError} nextPath={nextPath} />
+    </NextIntlClientProvider>
   );
 }

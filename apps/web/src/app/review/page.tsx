@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import {
   DEFAULT_STUDY_LANGUAGE,
   loadTodayQueueOnServer,
@@ -11,25 +13,41 @@ import { ReviewPageClient } from "./ReviewPageClient";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("study.review");
   return {
-    title: messages.study.review.pageTitle,
-    description: messages.study.review.description,
+    title: t("pageTitle"),
+    description: t("description"),
   };
 }
 
 async function ReviewSection() {
-  await loadTodayQueueOnServer("/review");
-  const messages = getMessages();
+  const [, locale, allMessages] = await Promise.all([
+    loadTodayQueueOnServer("/review"),
+    getLocale(),
+    getAllServerMessages(),
+  ]);
+
+  const clientMessages = {
+    study: {
+      review: allMessages.study.review,
+      errors: allMessages.study.errors,
+    },
+    ui: {
+      levelPrefix: allMessages.ui.levelPrefix,
+      audio: allMessages.ui.audio,
+    },
+  };
 
   return (
     <HydrateClient>
-      <ReviewPageClient
-        language={DEFAULT_STUDY_LANGUAGE}
-        messages={messages.study}
-        uiMessages={messages.ui}
-      />
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="UTC"
+        messages={clientMessages}
+      >
+        <ReviewPageClient language={DEFAULT_STUDY_LANGUAGE} />
+      </NextIntlClientProvider>
     </HydrateClient>
   );
 }

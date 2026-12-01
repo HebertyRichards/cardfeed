@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,21 +20,21 @@ import {
 import { Input } from "@/components/ui/input";
 import {
   extractSafeAuthErrorCode,
+  type AuthErrorCode,
   type GoogleCallbackErrorCode,
 } from "@/lib/auth-errors";
 import { getBrowserTimeZone } from "@/lib/browser-time-zone";
-import type { Messages } from "@/lib/i18n";
 import { createLoginFormSchema, type LoginFormValues } from "@/schema/auth";
 import { useTRPC } from "@/server/trpc/client";
 
+type LoginErrorState =
+  | { source: "google"; code: GoogleCallbackErrorCode }
+  | { source: "auth"; code: AuthErrorCode };
+
 export function LoginPageClient({
-  appName,
-  messages,
   initialError,
   nextPath = "/",
 }: {
-  appName: string;
-  messages: Messages["auth"];
   initialError: GoogleCallbackErrorCode | null;
   nextPath?: string;
 }) {
@@ -41,14 +42,26 @@ export function LoginPageClient({
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const tApp = useTranslations("app");
+  const tCommon = useTranslations("auth.common");
+  const tValidation = useTranslations("auth.validation");
+  const tLogin = useTranslations("auth.login");
+  const tErrors = useTranslations("auth.errors");
+  const tGoogleErrors = useTranslations("auth.googleErrors");
+
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(
-    initialError ? messages.googleErrors[initialError] : null,
+  const [formError, setFormError] = useState<LoginErrorState | null>(
+    initialError ? { source: "google", code: initialError } : null,
   );
 
   const schema = useMemo(
-    () => createLoginFormSchema(messages.validation),
-    [messages.validation],
+    () =>
+      createLoginFormSchema({
+        emailInvalid: tValidation("emailInvalid"),
+        passwordTooShort: tValidation("passwordTooShort"),
+        passwordTooLong: tValidation("passwordTooLong"),
+      }),
+    [tValidation],
   );
 
   const form = useForm<LoginFormValues>({
@@ -68,11 +81,13 @@ export function LoginPageClient({
       },
       onError: (error) => {
         const code = extractSafeAuthErrorCode(error);
-        if (code === "INVALID_CREDENTIALS" || code === "UNAUTHORIZED") {
-          setFormError(messages.errors.INVALID_CREDENTIALS);
-        } else {
-          setFormError(messages.errors[code]);
-        }
+        setFormError({
+          source: "auth",
+          code:
+            code === "INVALID_CREDENTIALS" || code === "UNAUTHORIZED"
+              ? "INVALID_CREDENTIALS"
+              : code,
+        });
       },
     }),
   );
@@ -83,13 +98,21 @@ export function LoginPageClient({
         window.location.assign(data.authorization_url);
       },
       onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        setFormError(messages.errors[code]);
+        setFormError({
+          source: "auth",
+          code: extractSafeAuthErrorCode(error),
+        });
       },
     }),
   );
 
   const isBusy = loginMutation.isPending || googleStartMutation.isPending;
+
+  const formErrorText = formError
+    ? formError.source === "google"
+      ? tGoogleErrors(formError.code)
+      : tErrors(formError.code)
+    : null;
 
   function onSubmit(values: LoginFormValues) {
     setFormError(null);
@@ -115,25 +138,25 @@ export function LoginPageClient({
             href="/"
             className="inline-block font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
-            {appName}
+            {tApp("name")}
           </Link>
           <h1
             id="login-heading"
             className="font-display text-2xl font-semibold tracking-tight text-card-foreground"
           >
-            {messages.login.heading}
+            {tLogin("heading")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {messages.login.subheading}
+            {tLogin("subheading")}
           </p>
         </header>
 
-        {formError ? (
+        {formErrorText ? (
           <p
             role="alert"
             className="mt-5 rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
           >
-            {formError}
+            {formErrorText}
           </p>
         ) : null}
 
@@ -161,8 +184,8 @@ export function LoginPageClient({
             ) : null}
             <span>
               {googleStartMutation.isPending
-                ? messages.common.googleLoading
-                : messages.common.googleButton}
+                ? tCommon("googleLoading")
+                : tCommon("googleButton")}
             </span>
           </Button>
         </div>
@@ -170,7 +193,7 @@ export function LoginPageClient({
         <div className="my-5 flex items-center gap-3" aria-hidden="true">
           <div className="h-px flex-1 bg-border" />
           <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {messages.common.orDivider}
+            {tCommon("orDivider")}
           </span>
           <div className="h-px flex-1 bg-border" />
         </div>
@@ -186,13 +209,13 @@ export function LoginPageClient({
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{messages.common.emailLabel}</FormLabel>
+                  <FormLabel>{tCommon("emailLabel")}</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
                       autoComplete="email"
                       inputMode="email"
-                      placeholder={messages.common.emailPlaceholder}
+                      placeholder={tCommon("emailPlaceholder")}
                       disabled={isBusy}
                       {...field}
                     />
@@ -207,13 +230,13 @@ export function LoginPageClient({
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{messages.common.passwordLabel}</FormLabel>
+                  <FormLabel>{tCommon("passwordLabel")}</FormLabel>
                   <div className="relative">
                     <FormControl>
                       <Input
                         type={showPassword ? "text" : "password"}
                         autoComplete="current-password"
-                        placeholder={messages.common.passwordPlaceholder}
+                        placeholder={tCommon("passwordPlaceholder")}
                         disabled={isBusy}
                         className="pr-10"
                         {...field}
@@ -224,8 +247,8 @@ export function LoginPageClient({
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={
                         showPassword
-                          ? messages.common.hidePassword
-                          : messages.common.showPassword
+                          ? tCommon("hidePassword")
+                          : tCommon("showPassword")
                       }
                       disabled={isBusy}
                       className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 cursor-pointer"
@@ -248,20 +271,18 @@ export function LoginPageClient({
               loading={loginMutation.isPending}
               disabled={isBusy}
             >
-              {loginMutation.isPending
-                ? messages.login.submitting
-                : messages.login.submit}
+              {loginMutation.isPending ? tLogin("submitting") : tLogin("submit")}
             </Button>
           </form>
         </Form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          {messages.login.noAccount}{" "}
+          {tLogin("noAccount")}{" "}
           <Link
             href="/signup"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            {messages.login.createAccountLink}
+            {tLogin("createAccountLink")}
           </Link>
         </p>
       </section>

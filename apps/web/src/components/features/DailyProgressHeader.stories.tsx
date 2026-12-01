@@ -12,6 +12,7 @@ const meta = {
     ),
   ],
   args: {
+    date: "2026-12-01",
     level: "A1",
     language: "en-US",
     releasedToday: 3,

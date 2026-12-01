@@ -126,6 +126,17 @@
     "description": "O endereço que você procurou não existe ou foi movido.",
     "backHome": "Voltar ao início"
   },
+  "errorBoundary": {
+    "eyebrow": "Erro",
+    "heading": "Algo deu errado",
+    "description": "Não foi possível carregar esta página agora. Tente novamente em instantes.",
+    "retry": "Tentar novamente",
+    "backHome": "Voltar ao início"
+  },
+  "localeSwitcher": {
+    "label": "Idioma da interface",
+    "error": "Não foi possível alterar o idioma."
+  },
   "ui": {
     "loading": "Carregando",
     "close": "Fechar",

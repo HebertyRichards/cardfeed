@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 
 export default function ErrorPage({
@@ -9,25 +10,24 @@ export default function ErrorPage({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
+  const t = useTranslations("errorBoundary");
+
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-4 py-12 text-center">
       <section className="w-full space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs">
         <p className="font-mono text-xs font-semibold uppercase tracking-widest text-destructive">
-          Erro
+          {t("eyebrow")}
         </p>
         <h1 className="font-display text-2xl font-semibold text-card-foreground">
-          Algo deu errado
+          {t("heading")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          Não foi possível carregar esta página agora. Tente novamente em
-          instantes.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
         <div className="flex flex-wrap justify-center gap-2 pt-2">
           <Button type="button" onClick={reset}>
-            Tentar novamente
+            {t("retry")}
           </Button>
           <Button variant="outline" asChild>
-            <Link href="/">Voltar ao início</Link>
+            <Link href="/">{t("backHome")}</Link>
           </Button>
         </div>
       </section>

@@ -1,0 +1,293 @@
+{
+  "app": {
+    "name": "cardfeed",
+    "defaultTitle": "cardfeed — Aprende idiomas al ritmo de tu feed",
+    "titleTemplate": "%s | cardfeed",
+    "description": "Repetición espaciada con cards en formato de feed, repasos en stories y examen de nivel MCER."
+  },
+  "health": {
+    "pageTitle": "Estado del servicio",
+    "heading": "Estado del servicio",
+    "subheading": "Verificación de disponibilidad de la API (/health/ready)",
+    "statusLabel": "API",
+    "databaseLabel": "Base de datos",
+    "redisLabel": "Redis",
+    "loadingLabel": "Verificando el estado de la API...",
+    "refresh": "Verificar de nuevo",
+    "refreshing": "Verificando...",
+    "states": {
+      "ready": "Listo",
+      "degraded": "No disponible",
+      "unreachable": "Sin conexión"
+    },
+    "checkStates": {
+      "ok": "Operativo",
+      "fail": "Con fallas",
+      "unknown": "No disponible"
+    },
+    "reasons": {
+      "missing_config": "API_URL no está configurada en el servidor.",
+      "timeout": "Se agotó el tiempo de espera al consultar la API.",
+      "network": "No se pudo conectar con la API.",
+      "invalid_response": "La API devolvió una respuesta inesperada."
+    }
+  },
+  "auth": {
+    "common": {
+      "emailLabel": "Correo electrónico",
+      "emailPlaceholder": "tu@ejemplo.com",
+      "passwordLabel": "Contraseña",
+      "passwordPlaceholder": "Mínimo 10 caracteres",
+      "passwordHint": "Usa entre 10 y 128 caracteres.",
+      "showPassword": "Mostrar contraseña",
+      "hidePassword": "Ocultar contraseña",
+      "orDivider": "o",
+      "googleButton": "Continuar con Google",
+      "googleLoading": "Redirigiendo...",
+      "backHome": "Volver al inicio"
+    },
+    "validation": {
+      "emailInvalid": "Ingresa un correo electrónico válido.",
+      "passwordTooShort": "La contraseña debe tener al menos 10 caracteres.",
+      "passwordTooLong": "La contraseña debe tener como máximo 128 caracteres."
+    },
+    "login": {
+      "pageTitle": "Iniciar sesión",
+      "heading": "Inicia sesión en tu cuenta",
+      "subheading": "Continúa tu estudio diario justo donde lo dejaste.",
+      "submit": "Iniciar sesión",
+      "submitting": "Iniciando sesión...",
+      "noAccount": "¿Todavía no tienes cuenta?",
+      "createAccountLink": "Crear cuenta"
+    },
+    "signup": {
+      "pageTitle": "Crear cuenta",
+      "heading": "Crea tu cuenta",
+      "subheading": "Comienza con 5 cards nuevos al día en tu zona horaria.",
+      "submit": "Crear cuenta",
+      "submitting": "Creando cuenta...",
+      "hasAccount": "¿Ya tienes una cuenta?",
+      "signInLink": "Iniciar sesión"
+    },
+    "verifyEmail": {
+      "pageTitle": "Confirmar correo",
+      "heading": "Confirmación de correo electrónico",
+      "verifying": "Confirmando tu dirección de correo electrónico...",
+      "successTitle": "Correo confirmado",
+      "successDescription": "Tu cuenta ya está verificada y lista para usar.",
+      "missingToken": "El enlace de confirmación falta o está incompleto.",
+      "goToLogin": "Ir a iniciar sesión"
+    },
+    "account": {
+      "signedInAs": "Conectado como",
+      "sessionActive": "Sesión activa",
+      "planFree": "Free",
+      "planVip": "VIP",
+      "emailVerified": "Correo verificado",
+      "emailUnverified": "Confirma tu correo electrónico para desbloquear todas las funciones.",
+      "resendVerification": "Reenviar correo",
+      "resendingVerification": "Enviando...",
+      "verificationResent": "Enviamos un nuevo enlace de confirmación.",
+      "signOut": "Cerrar sesión",
+      "signingOut": "Cerrando sesión...",
+      "signIn": "Iniciar sesión",
+      "signUp": "Crear cuenta"
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Correo electrónico o contraseña incorrectos.",
+      "EMAIL_IN_USE": "Este correo electrónico ya tiene una cuenta.",
+      "EMAIL_NOT_VERIFIED": "Confirma tu correo electrónico para continuar.",
+      "INVALID_TIME_ZONE": "No se pudo reconocer tu zona horaria.",
+      "INVALID_TOKEN": "Este enlace no es válido o ya venció.",
+      "INVALID_STATE": "La sesión de inicio expiró. Intenta de nuevo.",
+      "ACCOUNT_EXISTS": "Esta cuenta usa contraseña. Inicia sesión con tu correo y contraseña.",
+      "TOO_MANY_REQUESTS": "Demasiados intentos. Intenta de nuevo más tarde.",
+      "GOOGLE_LOGIN_DISABLED": "El inicio de sesión con Google no está disponible por el momento.",
+      "GOOGLE_LOGIN_FAILED": "No se pudo completar el inicio de sesión con Google.",
+      "TEMPORARILY_UNAVAILABLE": "Servicio no disponible temporalmente. Intenta en unos minutos.",
+      "UNAUTHORIZED": "Inicia sesión para continuar.",
+      "FORBIDDEN": "Solicitud no autorizada. Recarga la página e intenta de nuevo.",
+      "VALIDATION_ERROR": "Revisa los datos ingresados e intenta de nuevo.",
+      "UNKNOWN_ERROR": "No se pudo completar la solicitud. Intenta de nuevo."
+    },
+    "googleErrors": {
+      "cancelled": "Se canceló el inicio de sesión con Google.",
+      "invalid_state": "La sesión de inicio con Google expiró. Intenta de nuevo.",
+      "account_exists": "Este correo ya está registrado con contraseña. Inicia sesión con correo y contraseña.",
+      "rate_limited": "Demasiados intentos. Intenta de nuevo más tarde.",
+      "google_disabled": "El inicio de sesión con Google no está disponible por el momento.",
+      "google_failed": "No se pudo completar el inicio de sesión con Google. Intenta de nuevo.",
+      "unavailable": "Servicio no disponible temporalmente. Intenta en unos minutos."
+    }
+  },
+  "notFound": {
+    "title": "Página no encontrada",
+    "heading": "Página no encontrada",
+    "description": "La dirección que buscaste no existe o se movió.",
+    "backHome": "Volver al inicio"
+  },
+  "errorBoundary": {
+    "eyebrow": "Error",
+    "heading": "Algo salió mal",
+    "description": "No se pudo cargar esta página en este momento. Intenta de nuevo en unos instantes.",
+    "retry": "Intentar de nuevo",
+    "backHome": "Volver al inicio"
+  },
+  "localeSwitcher": {
+    "label": "Idioma de la interfaz",
+    "error": "No se pudo cambiar el idioma."
+  },
+  "ui": {
+    "loading": "Cargando",
+    "close": "Cerrar",
+    "levelPrefix": "Nivel",
+    "quota": {
+      "label": "Cuota de audio dinámico",
+      "loading": "Cargando cuota",
+      "error": "Cuota no disponible",
+      "paused": "Cuenta en pausa",
+      "exhausted": "Cuota agotada",
+      "promoPrefix": "créditos"
+    },
+    "textReveal": {
+      "show": "Mostrar traducción",
+      "hide": "Ocultar traducción",
+      "loading": "Cargando contenido...",
+      "exampleLabel": "Ejemplo"
+    },
+    "audio": {
+      "play": "Reproducir audio",
+      "pause": "Pausar audio",
+      "loading": "Cargando audio...",
+      "unavailable": "Audio no disponible",
+      "playbackError": "No se pudo reproducir este audio.",
+      "progress": "Progreso del audio"
+    }
+  },
+  "design": {
+    "pageTitle": "Sistema visual (dev)",
+    "eyebrow": "Sistema visual · dev",
+    "title": "Identidad y primitivas de interfaz",
+    "subtitle": "Cards como publicaciones en el feed y repasos como stories. Tokens de color, tipografía, espaciado y estados en modo claro y oscuro (WCAG AA).",
+    "themeLight": "Tema claro",
+    "themeDark": "Tema oscuro",
+    "sections": {
+      "tokens": "Tokens de color",
+      "buttons": "Button (shadcn/ui)",
+      "avatars": "Avatar (shadcn/ui) y anillos de story",
+      "badges": "Badge (shadcn/ui), LevelBadge y QuotaBadge",
+      "progress": "Progress (shadcn/ui)",
+      "textReveal": "TextReveal",
+      "audioPlayer": "AudioPlayer",
+      "dialog": "Dialog (shadcn/ui)",
+      "skeletons": "Estados de Skeleton"
+    },
+    "states": {
+      "default": "Predeterminado",
+      "loading": "Cargando",
+      "error": "Error",
+      "disabled": "Deshabilitado"
+    },
+    "samples": {
+      "primaryAction": "Continuar estudio",
+      "secondaryAction": "Ver currículo",
+      "outlineAction": "Repasar ahora",
+      "ghostAction": "Saltar por ahora",
+      "dangerAction": "Pausar suscripción",
+      "loadingAction": "Enviando...",
+      "disabledAction": "Examen bloqueado",
+      "storyUnseen": "Repasos pendientes",
+      "storySeen": "Repasado hoy",
+      "storyActive": "En story ahora",
+      "badgeNew": "Card nuevo",
+      "badgeReview": "En repaso",
+      "badgeVip": "VIP",
+      "badgePaused": "En pausa",
+      "progressDailyLabel": "Cards nuevos de hoy",
+      "progressLevelLabel": "Currículo A1",
+      "progressError": "No se pudo guardar el progreso.",
+      "levelError": "Nivel no disponible",
+      "quotaResetDaily": "Se renueva a las 00:00",
+      "quotaResetWeekly": "Se renueva el lunes a las 00:00",
+      "cardFront": "Could I get a coffee to go, please?",
+      "cardTranslation": "¿Me puedes dar un café para llevar, por favor?",
+      "cardExample": "I usually get a coffee to go before work.",
+      "revealError": "No se pudo cargar la traducción de este card.",
+      "audioCaption": "Audio de catálogo · en-US",
+      "audioError": "Error al cargar el audio del servidor.",
+      "audioDisabled": "Audio desactivado en este modo.",
+      "openDialog": "Abrir diálogo de ejemplo",
+      "openErrorDialog": "Abrir diálogo con error",
+      "openLoadingDialog": "Abrir diálogo cargando",
+      "dialogTitle": "Confirmar pausa de la suscripción",
+      "dialogDescription": "Mientras la cuenta esté en pausa, el feed, los repasos, el examen de nivel y el audio dinámico quedan congelados. Solo podrás reanudarla después de 15 días.",
+      "dialogError": "Solo se permite reanudar después de 15 días de pausa.",
+      "dialogCancel": "Volver",
+      "dialogConfirm": "Entiendo y quiero continuar"
+    }
+  },
+  "study": {
+    "nav": {
+      "feed": "Feed",
+      "review": "Repasos"
+    },
+    "progress": {
+      "eyebrow": "Progreso de hoy",
+      "newCardsLabel": "Cards nuevos",
+      "reviewsLabel": "Repasos pendientes",
+      "reviewsEmpty": "Al día",
+      "startReviews": "Abrir stories",
+      "loading": "Cargando progreso diario...",
+      "retry": "Intentar de nuevo"
+    },
+    "feed": {
+      "pageTitle": "Feed diario",
+      "heading": "Cards de hoy",
+      "subheading": "Hasta 5 cards nuevos al día en tu nivel actual.",
+      "newCardBadge": "Card nuevo",
+      "audioCaption": "Audio de catálogo",
+      "gradeAgain": "Otra vez",
+      "gradeGood": "Lo entendí",
+      "submitting": "Guardando...",
+      "emptyTitle": "Nada pendiente por ahora",
+      "emptyDescription": "Terminaste los cards nuevos de hoy. Vuelve mañana para continuar con tu currículo.",
+      "emptyWithReviewsDescription": "Terminaste los cards nuevos de hoy, pero todavía tienes repasos pendientes.",
+      "goToReviews": "Ir a repasos",
+      "errorTitle": "No se pudo cargar tu feed diario",
+      "retry": "Intentar de nuevo",
+      "loadingLabel": "Cargando feed diario..."
+    },
+    "review": {
+      "pageTitle": "Repasos",
+      "description": "Repasa tus cards vencidos en formato de stories.",
+      "closeLabel": "Volver al feed",
+      "progressLabel": "Progreso del repaso",
+      "tapToReveal": "Toca para revelar traducción y ejemplo",
+      "translationLabel": "Traducción",
+      "exampleLabel": "Ejemplo",
+      "gradeAgain": "Otra vez",
+      "gradeGood": "Bien",
+      "againHint": "←",
+      "goodHint": "→",
+      "swipeHint": "Desliza a la izquierda (Otra vez) o a la derecha (Bien), o usa las flechas.",
+      "submitting": "Guardando respuesta...",
+      "loadingTitle": "Cargando repasos...",
+      "emptyTitle": "Todo al día por hoy",
+      "emptyDescription": "No tienes repasos pendientes por ahora. Vuelve mañana.",
+      "backToFeed": "Volver al feed",
+      "errorTitle": "No se pudieron cargar tus repasos",
+      "retry": "Intentar de nuevo",
+      "audioCaption": "Audio de catálogo"
+    },
+    "errors": {
+      "CARD_NOT_DUE": "Este card todavía no vence para repaso.",
+      "NOT_FOUND": "Este card no está disponible en tu cola de estudio.",
+      "UNAUTHORIZED": "Tu sesión expiró. Inicia sesión de nuevo.",
+      "FORBIDDEN": "Solicitud no autorizada. Recarga la página e intenta de nuevo.",
+      "TOO_MANY_REQUESTS": "Demasiadas solicitudes. Intenta de nuevo en unos instantes.",
+      "TEMPORARILY_UNAVAILABLE": "Servicio no disponible temporalmente. Intenta de nuevo en unos minutos.",
+      "VALIDATION_ERROR": "No se pudo validar tu respuesta. Intenta de nuevo.",
+      "UNKNOWN_ERROR": "No se pudo cargar tu cola en este momento. Intenta de nuevo."
+    }
+  }
+}

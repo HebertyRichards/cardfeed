@@ -5,33 +5,36 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { useFormatter, useTranslations } from "next-intl";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { Button } from "@/components/ui/button";
-import type { Messages } from "@/lib/i18n";
-import { extractSafeSrsErrorCode } from "@/lib/srs-errors";
+import {
+  extractSafeSrsErrorCode,
+  type SrsErrorCode,
+} from "@/lib/srs-errors";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
 
-export function FeedPageClient({
-  appName,
-  language,
-  messages,
-  uiMessages,
-}: {
-  appName: string;
-  language: Language;
-  messages: Messages["study"];
-  uiMessages: Messages["ui"];
-}) {
+export function FeedPageClient({ language }: { language: Language }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const format = useFormatter();
+  const tApp = useTranslations("app");
+  const tNav = useTranslations("study.nav");
+  const tProgress = useTranslations("study.progress");
+  const tFeed = useTranslations("study.feed");
+  const tErrors = useTranslations("study.errors");
+  const tUi = useTranslations("ui");
+  const tReveal = useTranslations("ui.textReveal");
+  const tAudio = useTranslations("ui.audio");
+
   const [submittingCardId, setSubmittingCardId] = useState<string | null>(null);
   const [cardNotices, setCardNotices] = useState<
-    Record<string, { kind: "info" | "error"; text: string }>
+    Record<string, { kind: "info" | "error"; code: SrsErrorCode }>
   >({});
 
   const todayQuery = useQuery({
@@ -74,7 +77,7 @@ export function FeedPageClient({
         ...prev,
         [cardId]: {
           kind: isQuietOutcome ? "info" : "error",
-          text: messages.errors[code],
+          code,
         },
       }));
     } finally {
@@ -84,8 +87,17 @@ export function FeedPageClient({
 
   const today = todayQuery.data;
   const errorMessage = todayQuery.isError
-    ? messages.errors[extractSafeSrsErrorCode(todayQuery.error)]
+    ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
     : null;
+
+  const audioLabels = {
+    play: tAudio("play"),
+    pause: tAudio("pause"),
+    loading: tAudio("loading"),
+    unavailable: tAudio("unavailable"),
+    playbackError: tAudio("playbackError"),
+    progress: tAudio("progress"),
+  };
 
   return (
     <div className="min-h-dvh bg-background">
@@ -95,22 +107,22 @@ export function FeedPageClient({
             href="/"
             className="font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
-            {appName}
+            {tApp("name")}
           </Link>
 
-          <nav aria-label={appName} className="flex items-center gap-1.5">
+          <nav aria-label={tApp("name")} className="flex items-center gap-1.5">
             <Link
               href="/feed"
               aria-current="page"
               className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground"
             >
-              {messages.nav.feed}
+              {tNav("feed")}
             </Link>
             <Link
               href="/review"
               className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
-              {messages.nav.review}
+              {tNav("review")}
             </Link>
           </nav>
         </div>
@@ -118,6 +130,7 @@ export function FeedPageClient({
 
       <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
         <DailyProgressHeader
+          date={today?.date}
           level={today?.level}
           language={language}
           releasedToday={today?.released_today ?? 0}
@@ -129,29 +142,27 @@ export function FeedPageClient({
             void todayQuery.refetch();
           }}
           labels={{
-            eyebrow: messages.progress.eyebrow,
-            newCardsLabel: messages.progress.newCardsLabel,
-            reviewsLabel: messages.progress.reviewsLabel,
-            reviewsEmpty: messages.progress.reviewsEmpty,
-            startReviews: messages.progress.startReviews,
-            loading: messages.progress.loading,
-            retry: messages.progress.retry,
-            levelPrefix: uiMessages.levelPrefix,
+            eyebrow: tProgress("eyebrow"),
+            newCardsLabel: tProgress("newCardsLabel"),
+            reviewsLabel: tProgress("reviewsLabel"),
+            reviewsEmpty: tProgress("reviewsEmpty"),
+            startReviews: tProgress("startReviews"),
+            loading: tProgress("loading"),
+            retry: tProgress("retry"),
+            levelPrefix: tUi("levelPrefix"),
           }}
         />
 
         <div className="space-y-1">
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-            {messages.feed.heading}
+            {tFeed("heading")}
           </h1>
-          <p className="text-sm text-muted-foreground">
-            {messages.feed.subheading}
-          </p>
+          <p className="text-sm text-muted-foreground">{tFeed("subheading")}</p>
         </div>
 
         {todayQuery.isPending ? (
           <div
-            aria-label={messages.feed.loadingLabel}
+            aria-label={tFeed("loadingLabel")}
             aria-busy="true"
             className="space-y-4"
           >
@@ -168,7 +179,7 @@ export function FeedPageClient({
               <AlertCircle className="size-5" aria-hidden="true" />
             </div>
             <h2 className="mt-3 font-display text-lg font-semibold text-card-foreground">
-              {messages.feed.errorTitle}
+              {tFeed("errorTitle")}
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {errorMessage}
@@ -181,7 +192,7 @@ export function FeedPageClient({
                 }}
               >
                 <RefreshCw className="size-4" aria-hidden="true" />
-                <span>{messages.feed.retry}</span>
+                <span>{tFeed("retry")}</span>
               </Button>
             </div>
           </section>
@@ -194,53 +205,64 @@ export function FeedPageClient({
               <CheckCircle2 className="size-5" aria-hidden="true" />
             </div>
             <h2 className="mt-3 font-display text-xl font-semibold text-card-foreground">
-              {messages.feed.emptyTitle}
+              {tFeed("emptyTitle")}
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {today.reviews_total > 0
-                ? messages.feed.emptyWithReviewsDescription
-                : messages.feed.emptyDescription}
+                ? tFeed("emptyWithReviewsDescription")
+                : tFeed("emptyDescription")}
             </p>
             {today.reviews_total > 0 ? (
               <div className="mt-5">
                 <Button asChild>
-                  <Link href="/review">{messages.feed.goToReviews}</Link>
+                  <Link href="/review">{tFeed("goToReviews")}</Link>
                 </Button>
               </div>
             ) : null}
           </section>
         ) : today ? (
           <div className="space-y-4">
-            {today.new.map((card, index) => (
-              <CardPost
-                key={card.card_id}
-                card={card}
-                language={language}
-                positionLabel={`${index + 1}/${today.new.length}`}
-                audioUrl={null}
-                submitting={submittingCardId === card.card_id}
-                disabled={
-                  submittingCardId !== null && submittingCardId !== card.card_id
-                }
-                notice={cardNotices[card.card_id] ?? null}
-                onGrade={(cardId, grade) => {
-                  void handleGradeCard(cardId, grade);
-                }}
-                labels={{
-                  newCardBadge: messages.feed.newCardBadge,
-                  levelPrefix: uiMessages.levelPrefix,
-                  showTranslation: uiMessages.textReveal.show,
-                  hideTranslation: uiMessages.textReveal.hide,
-                  exampleLabel: uiMessages.textReveal.exampleLabel,
-                  loadingContent: uiMessages.textReveal.loading,
-                  audioCaption: messages.feed.audioCaption,
-                  gradeAgain: messages.feed.gradeAgain,
-                  gradeGood: messages.feed.gradeGood,
-                  submitting: messages.feed.submitting,
-                  audio: uiMessages.audio,
-                }}
-              />
-            ))}
+            {today.new.map((card, index) => {
+              const cardNotice = cardNotices[card.card_id];
+              return (
+                <CardPost
+                  key={card.card_id}
+                  card={card}
+                  language={language}
+                  positionLabel={`${format.number(index + 1)}/${format.number(today.new.length)}`}
+                  audioUrl={null}
+                  submitting={submittingCardId === card.card_id}
+                  disabled={
+                    submittingCardId !== null &&
+                    submittingCardId !== card.card_id
+                  }
+                  notice={
+                    cardNotice
+                      ? {
+                          kind: cardNotice.kind,
+                          text: tErrors(cardNotice.code),
+                        }
+                      : null
+                  }
+                  onGrade={(cardId, grade) => {
+                    void handleGradeCard(cardId, grade);
+                  }}
+                  labels={{
+                    newCardBadge: tFeed("newCardBadge"),
+                    levelPrefix: tUi("levelPrefix"),
+                    showTranslation: tReveal("show"),
+                    hideTranslation: tReveal("hide"),
+                    exampleLabel: tReveal("exampleLabel"),
+                    loadingContent: tReveal("loading"),
+                    audioCaption: tFeed("audioCaption"),
+                    gradeAgain: tFeed("gradeAgain"),
+                    gradeGood: tFeed("gradeGood"),
+                    submitting: tFeed("submitting"),
+                    audio: audioLabels,
+                  }}
+                />
+              );
+            })}
           </div>
         ) : null}
       </main>

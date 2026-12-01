@@ -4,28 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation } from "@tanstack/react-query";
 import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { extractSafeAuthErrorCode } from "@/lib/auth-errors";
-import type { Messages } from "@/lib/i18n";
+import {
+  extractSafeAuthErrorCode,
+  type AuthErrorCode,
+} from "@/lib/auth-errors";
 import { useTRPC } from "@/server/trpc/client";
 
 type VerifyState =
   | { status: "missing" }
   | { status: "verifying" }
   | { status: "success" }
-  | { status: "error"; message: string };
+  | { status: "error"; code: AuthErrorCode };
 
-export function VerifyEmailPageClient({
-  appName,
-  messages,
-  token,
-}: {
-  appName: string;
-  messages: Messages["auth"];
-  token: string | null;
-}) {
+export function VerifyEmailPageClient({ token }: { token: string | null }) {
   const trpc = useTRPC();
   const hasSubmittedRef = useRef(false);
+
+  const tApp = useTranslations("app");
+  const tCommon = useTranslations("auth.common");
+  const tVerify = useTranslations("auth.verifyEmail");
+  const tErrors = useTranslations("auth.errors");
 
   const [state, setState] = useState<VerifyState>(() =>
     token ? { status: "verifying" } : { status: "missing" },
@@ -37,8 +37,10 @@ export function VerifyEmailPageClient({
         setState({ status: "success" });
       },
       onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        setState({ status: "error", message: messages.errors[code] });
+        setState({
+          status: "error",
+          code: extractSafeAuthErrorCode(error),
+        });
       },
     }),
   );
@@ -64,13 +66,13 @@ export function VerifyEmailPageClient({
             href="/"
             className="inline-block font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
-            {appName}
+            {tApp("name")}
           </Link>
           <h1
             id="verify-email-heading"
             className="font-display text-2xl font-semibold tracking-tight text-card-foreground"
           >
-            {messages.verifyEmail.heading}
+            {tVerify("heading")}
           </h1>
         </header>
 
@@ -85,7 +87,7 @@ export function VerifyEmailPageClient({
                 className="size-4 shrink-0 animate-spin text-primary"
                 aria-hidden="true"
               />
-              <span>{messages.verifyEmail.verifying}</span>
+              <span>{tVerify("verifying")}</span>
             </div>
           ) : null}
 
@@ -100,14 +102,12 @@ export function VerifyEmailPageClient({
                   aria-hidden="true"
                 />
                 <div className="space-y-1">
-                  <p className="font-semibold">
-                    {messages.verifyEmail.successTitle}
-                  </p>
-                  <p>{messages.verifyEmail.successDescription}</p>
+                  <p className="font-semibold">{tVerify("successTitle")}</p>
+                  <p>{tVerify("successDescription")}</p>
                 </div>
               </div>
               <Button asChild className="w-full">
-                <Link href="/">{messages.common.backHome}</Link>
+                <Link href="/">{tCommon("backHome")}</Link>
               </Button>
             </div>
           ) : null}
@@ -124,16 +124,16 @@ export function VerifyEmailPageClient({
                 />
                 <p>
                   {state.status === "missing"
-                    ? messages.verifyEmail.missingToken
-                    : state.message}
+                    ? tVerify("missingToken")
+                    : tErrors(state.code)}
                 </p>
               </div>
               <div className="flex flex-col gap-2 sm:flex-row">
                 <Button asChild className="flex-1">
-                  <Link href="/login">{messages.verifyEmail.goToLogin}</Link>
+                  <Link href="/login">{tVerify("goToLogin")}</Link>
                 </Button>
                 <Button asChild variant="outline" className="flex-1">
-                  <Link href="/">{messages.common.backHome}</Link>
+                  <Link href="/">{tCommon("backHome")}</Link>
                 </Button>
               </div>
             </div>

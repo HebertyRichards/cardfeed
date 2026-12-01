@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { AlertCircle, ArrowRight, Layers, RefreshCw } from "lucide-react";
+import { useFormatter } from "next-intl";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
+import { formatApiDate } from "@/i18n/format";
 import { cn } from "@/lib/utils";
 import type { Language, Level } from "@/schema/curriculum";
 
@@ -22,6 +24,7 @@ const DEFAULT_LABELS = {
 };
 
 export function DailyProgressHeader({
+  date,
   level,
   language = "en-US",
   releasedToday,
@@ -35,6 +38,8 @@ export function DailyProgressHeader({
   labels,
   className,
 }: {
+  /** Calendar date (YYYY-MM-DD) from the API in the user's time zone. */
+  date?: string;
   level?: Level;
   language?: Language;
   releasedToday: number;
@@ -48,6 +53,7 @@ export function DailyProgressHeader({
   labels?: Partial<typeof DEFAULT_LABELS>;
   className?: string;
 }) {
+  const format = useFormatter();
   const text = { ...DEFAULT_LABELS, ...labels };
 
   if (loading) {
@@ -112,6 +118,10 @@ export function DailyProgressHeader({
   const progressPercent =
     clampedLimit > 0 ? Math.min((releasedToday / clampedLimit) * 100, 100) : 0;
   const hasPendingReviews = reviewsTotal > 0;
+  const formattedDate = date ? formatApiDate(format, date) : null;
+  const formattedReviewsTotal = format.number(reviewsTotal);
+  const formattedReleasedToday = format.number(releasedToday);
+  const formattedNewLimit = format.number(newLimit);
 
   return (
     <section
@@ -124,9 +134,20 @@ export function DailyProgressHeader({
     >
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0 space-y-1.5">
-          <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-widest text-muted-foreground">
-            {text.eyebrow}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+            <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-widest text-muted-foreground">
+              {text.eyebrow}
+            </p>
+            {formattedDate ? (
+              <time
+                dateTime={date}
+                data-testid="daily-progress-date"
+                className="text-xs text-muted-foreground"
+              >
+                {formattedDate}
+              </time>
+            ) : null}
+          </div>
           {level ? (
             <LevelBadge
               level={level}
@@ -141,7 +162,7 @@ export function DailyProgressHeader({
           <div className="flex items-center gap-2.5 rounded-xl border border-border bg-secondary/40 px-3 py-2">
             <Avatar size="md" ring={hasPendingReviews ? "unseen" : "seen"}>
               <AvatarFallback className="font-mono text-xs font-bold tabular-nums">
-                {reviewsTotal}
+                {formattedReviewsTotal}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 text-left">
@@ -169,7 +190,7 @@ export function DailyProgressHeader({
                     : "bg-secondary text-muted-foreground",
                 )}
               >
-                {reviewsTotal}
+                {formattedReviewsTotal}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 text-left">
@@ -202,7 +223,7 @@ export function DailyProgressHeader({
             data-testid="daily-new-count"
             className="font-mono font-semibold text-foreground tabular-nums"
           >
-            {releasedToday}/{newLimit}
+            {formattedReleasedToday}/{formattedNewLimit}
           </span>
         </div>
         <Progress

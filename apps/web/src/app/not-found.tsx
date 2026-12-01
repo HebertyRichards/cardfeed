@@ -1,17 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { Button } from "@/components/ui/button";
-import { getMessages } from "@/lib/i18n";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("notFound");
   return {
-    title: messages.notFound.title,
+    title: t("title"),
   };
 }
 
-export default function NotFound() {
-  const messages = getMessages();
+export default async function NotFound() {
+  const t = await getTranslations("notFound");
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col items-center justify-center px-4 py-12 text-center">
@@ -20,14 +20,12 @@ export default function NotFound() {
           404
         </p>
         <h1 className="font-display text-2xl font-semibold text-card-foreground">
-          {messages.notFound.heading}
+          {t("heading")}
         </h1>
-        <p className="text-sm text-muted-foreground">
-          {messages.notFound.description}
-        </p>
+        <p className="text-sm text-muted-foreground">{t("description")}</p>
         <div className="pt-2">
           <Button asChild>
-            <Link href="/">{messages.notFound.backHome}</Link>
+            <Link href="/">{t("backHome")}</Link>
           </Button>
         </div>
       </section>

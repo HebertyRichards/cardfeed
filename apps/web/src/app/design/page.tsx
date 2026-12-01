@@ -1,15 +1,17 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getClientMessages } from "@/i18n/messages";
 import { DesignPageClient } from "./DesignPageClient";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("design");
   return {
-    title: messages.design.pageTitle,
-    description: messages.design.subtitle,
+    title: t("pageTitle"),
+    description: t("subtitle"),
     robots: {
       index: false,
       follow: false,
@@ -17,11 +19,23 @@ export function generateMetadata(): Metadata {
   };
 }
 
-export default function DesignPage() {
+export default async function DesignPage() {
   if (process.env.NODE_ENV === "production") {
     notFound();
   }
 
-  const messages = getMessages();
-  return <DesignPageClient messages={messages.design} ui={messages.ui} />;
+  const [locale, clientMessages] = await Promise.all([
+    getLocale(),
+    getClientMessages(["design", "ui"]),
+  ]);
+
+  return (
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="UTC"
+      messages={clientMessages}
+    >
+      <DesignPageClient />
+    </NextIntlClientProvider>
+  );
 }

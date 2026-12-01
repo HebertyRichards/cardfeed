@@ -30,7 +30,8 @@ schema/<module>.ts        Zod schemas mirroring that backend module's schemas.py
 lib/api.ts                server-only FastAPI client (timeout, Zod on every response)
 components/ui/            shadcn/ui components (+ our own when the registry has none), with *.stories.tsx
 components/features/      domain compositions (CardPost, StoryReviewDeck...), with *.stories.tsx
-messages/<locale>.json    i18n strings, loaded on the server
+i18n/                     next-intl config (pt-BR, en, es) and locale action
+messages/<locale>.json    next-intl strings (pt-BR, en, es), loaded on the server
 proxy.ts                  nonce CSP
 e2e/                      Playwright (apps/web/e2e)
 ```
@@ -51,8 +52,8 @@ e2e/                      Playwright (apps/web/e2e)
 - Every page exports `metadata` (or `generateMetadata`). The app has `robots.ts`, `sitemap.ts`, `not-found.tsx`,
   `error.tsx` and `global-error.tsx`. Every async section has a skeleton (`loading.tsx` or a `Skeleton`
   in `Suspense`).
-- i18n strings live in JSON files (`src/messages/<locale>.json`), loaded on the server; never TS objects bundled
-  into the client.
+- i18n uses `next-intl` with three locales (`pt-BR`, `en`, `es`) in `src/messages/<locale>.json`, loaded on the server
+  (`getTranslations` in Server Components, `useTranslations` in Client Components with only the needed namespaces).
 - **Schemas mirror the backend:** each FastAPI module has `src/schema/<module>.ts` with one Zod schema per DTO
   (`CardSchema`) and its type right below it (`export type Card = z.infer<typeof CardSchema>`). tRPC
   procedures, `lib/api.ts` and components import the schema or the type from there; no hand-written

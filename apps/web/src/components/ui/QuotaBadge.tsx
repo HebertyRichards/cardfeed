@@ -1,4 +1,7 @@
+"use client";
+
 import { AlertCircle, AudioWaveform } from "lucide-react";
+import { useFormatter } from "next-intl";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "./skeleton";
 
@@ -42,6 +45,7 @@ export function QuotaBadge({
   labels?: Partial<typeof DEFAULT_LABELS>;
   className?: string;
 }) {
+  const format = useFormatter();
   const text = { ...DEFAULT_LABELS, ...labels };
 
   if (loading) {
@@ -91,12 +95,12 @@ export function QuotaBadge({
         <span className="font-semibold">{text.paused}</span>
       ) : (
         <span className="font-mono font-semibold tabular-nums">
-          {remaining}/{limit}
+          {format.number(remaining)}/{format.number(limit)}
         </span>
       )}
       {promoCredits && promoCredits > 0 ? (
         <span className="rounded-full bg-accent px-2 py-0.5 text-[0.7rem] font-semibold text-accent-foreground">
-          +{promoCredits} {text.promoPrefix}
+          +{format.number(promoCredits)} {text.promoPrefix}
         </span>
       ) : null}
       {tone === "exhausted" ? (

@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import { VerifyEmailPageClient } from "./VerifyEmailPageClient";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("auth.verifyEmail");
   return {
-    title: messages.auth.verifyEmail.pageTitle,
-    description: messages.auth.verifyEmail.verifying,
+    title: t("pageTitle"),
+    description: t("verifying"),
   };
 }
 
@@ -20,13 +22,28 @@ export default async function VerifyEmailPage({
   const params = await searchParams;
   const rawToken = Array.isArray(params.token) ? params.token[0] : params.token;
   const token = rawToken?.trim() || null;
-  const messages = getMessages();
+
+  const [locale, allMessages] = await Promise.all([
+    getLocale(),
+    getAllServerMessages(),
+  ]);
+
+  const clientMessages = {
+    app: { name: allMessages.app.name },
+    auth: {
+      common: allMessages.auth.common,
+      verifyEmail: allMessages.auth.verifyEmail,
+      errors: allMessages.auth.errors,
+    },
+  };
 
   return (
-    <VerifyEmailPageClient
-      appName={messages.app.name}
-      messages={messages.auth}
-      token={token}
-    />
+    <NextIntlClientProvider
+      locale={locale}
+      timeZone="UTC"
+      messages={clientMessages}
+    >
+      <VerifyEmailPageClient token={token} />
+    </NextIntlClientProvider>
   );
 }

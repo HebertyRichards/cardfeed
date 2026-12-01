@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
-import { getMessages } from "@/lib/i18n";
+import { NextIntlClientProvider } from "next-intl";
+import { getLocale, getTranslations } from "next-intl/server";
+import { getAllServerMessages } from "@/i18n/messages";
 import {
   DEFAULT_STUDY_LANGUAGE,
   loadTodayQueueOnServer,
@@ -11,26 +13,45 @@ import FeedLoading from "./loading";
 
 export const dynamic = "force-dynamic";
 
-export function generateMetadata(): Metadata {
-  const messages = getMessages();
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations("study.feed");
   return {
-    title: messages.study.feed.pageTitle,
-    description: messages.study.feed.subheading,
+    title: t("pageTitle"),
+    description: t("subheading"),
   };
 }
 
 async function FeedSection() {
-  await loadTodayQueueOnServer("/feed");
-  const messages = getMessages();
+  const [, locale, allMessages] = await Promise.all([
+    loadTodayQueueOnServer("/feed"),
+    getLocale(),
+    getAllServerMessages(),
+  ]);
+
+  const clientMessages = {
+    app: { name: allMessages.app.name },
+    study: {
+      nav: allMessages.study.nav,
+      progress: allMessages.study.progress,
+      feed: allMessages.study.feed,
+      errors: allMessages.study.errors,
+    },
+    ui: {
+      levelPrefix: allMessages.ui.levelPrefix,
+      textReveal: allMessages.ui.textReveal,
+      audio: allMessages.ui.audio,
+    },
+  };
 
   return (
     <HydrateClient>
-      <FeedPageClient
-        appName={messages.app.name}
-        language={DEFAULT_STUDY_LANGUAGE}
-        messages={messages.study}
-        uiMessages={messages.ui}
-      />
+      <NextIntlClientProvider
+        locale={locale}
+        timeZone="UTC"
+        messages={clientMessages}
+      >
+        <FeedPageClient language={DEFAULT_STUDY_LANGUAGE} />
+      </NextIntlClientProvider>
     </HydrateClient>
   );
 }

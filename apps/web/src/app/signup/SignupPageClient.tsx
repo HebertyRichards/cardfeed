@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
+import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -18,29 +19,36 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { extractSafeAuthErrorCode } from "@/lib/auth-errors";
+import {
+  extractSafeAuthErrorCode,
+  type AuthErrorCode,
+} from "@/lib/auth-errors";
 import { getBrowserTimeZone } from "@/lib/browser-time-zone";
-import type { Messages } from "@/lib/i18n";
 import { createSignupFormSchema, type SignupFormValues } from "@/schema/auth";
 import { useTRPC } from "@/server/trpc/client";
 
-export function SignupPageClient({
-  appName,
-  messages,
-}: {
-  appName: string;
-  messages: Messages["auth"];
-}) {
+export function SignupPageClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const tApp = useTranslations("app");
+  const tCommon = useTranslations("auth.common");
+  const tValidation = useTranslations("auth.validation");
+  const tSignup = useTranslations("auth.signup");
+  const tErrors = useTranslations("auth.errors");
+
   const [showPassword, setShowPassword] = useState(false);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<AuthErrorCode | null>(null);
 
   const schema = useMemo(
-    () => createSignupFormSchema(messages.validation),
-    [messages.validation],
+    () =>
+      createSignupFormSchema({
+        emailInvalid: tValidation("emailInvalid"),
+        passwordTooShort: tValidation("passwordTooShort"),
+        passwordTooLong: tValidation("passwordTooLong"),
+      }),
+    [tValidation],
   );
 
   const form = useForm<SignupFormValues>({
@@ -59,8 +67,7 @@ export function SignupPageClient({
         router.refresh();
       },
       onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        setFormError(messages.errors[code]);
+        setFormError(extractSafeAuthErrorCode(error));
       },
     }),
   );
@@ -71,8 +78,7 @@ export function SignupPageClient({
         window.location.assign(data.authorization_url);
       },
       onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        setFormError(messages.errors[code]);
+        setFormError(extractSafeAuthErrorCode(error));
       },
     }),
   );
@@ -104,16 +110,16 @@ export function SignupPageClient({
             href="/"
             className="inline-block font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
-            {appName}
+            {tApp("name")}
           </Link>
           <h1
             id="signup-heading"
             className="font-display text-2xl font-semibold tracking-tight text-card-foreground"
           >
-            {messages.signup.heading}
+            {tSignup("heading")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {messages.signup.subheading}
+            {tSignup("subheading")}
           </p>
         </header>
 
@@ -122,7 +128,7 @@ export function SignupPageClient({
             role="alert"
             className="mt-5 rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
           >
-            {formError}
+            {tErrors(formError)}
           </p>
         ) : null}
 
@@ -150,8 +156,8 @@ export function SignupPageClient({
             ) : null}
             <span>
               {googleStartMutation.isPending
-                ? messages.common.googleLoading
-                : messages.common.googleButton}
+                ? tCommon("googleLoading")
+                : tCommon("googleButton")}
             </span>
           </Button>
         </div>
@@ -159,7 +165,7 @@ export function SignupPageClient({
         <div className="my-5 flex items-center gap-3" aria-hidden="true">
           <div className="h-px flex-1 bg-border" />
           <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            {messages.common.orDivider}
+            {tCommon("orDivider")}
           </span>
           <div className="h-px flex-1 bg-border" />
         </div>
@@ -175,13 +181,13 @@ export function SignupPageClient({
               name="email"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{messages.common.emailLabel}</FormLabel>
+                  <FormLabel>{tCommon("emailLabel")}</FormLabel>
                   <FormControl>
                     <Input
                       type="email"
                       autoComplete="email"
                       inputMode="email"
-                      placeholder={messages.common.emailPlaceholder}
+                      placeholder={tCommon("emailPlaceholder")}
                       disabled={isBusy}
                       {...field}
                     />
@@ -196,13 +202,13 @@ export function SignupPageClient({
               name="password"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>{messages.common.passwordLabel}</FormLabel>
+                  <FormLabel>{tCommon("passwordLabel")}</FormLabel>
                   <div className="relative">
                     <FormControl>
                       <Input
                         type={showPassword ? "text" : "password"}
                         autoComplete="new-password"
-                        placeholder={messages.common.passwordPlaceholder}
+                        placeholder={tCommon("passwordPlaceholder")}
                         disabled={isBusy}
                         className="pr-10"
                         {...field}
@@ -213,8 +219,8 @@ export function SignupPageClient({
                       onClick={() => setShowPassword((prev) => !prev)}
                       aria-label={
                         showPassword
-                          ? messages.common.hidePassword
-                          : messages.common.showPassword
+                          ? tCommon("hidePassword")
+                          : tCommon("showPassword")
                       }
                       disabled={isBusy}
                       className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded-sm p-1 text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50 cursor-pointer"
@@ -226,7 +232,7 @@ export function SignupPageClient({
                       )}
                     </button>
                   </div>
-                  <FormDescription>{messages.common.passwordHint}</FormDescription>
+                  <FormDescription>{tCommon("passwordHint")}</FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
@@ -239,19 +245,19 @@ export function SignupPageClient({
               disabled={isBusy}
             >
               {signupMutation.isPending
-                ? messages.signup.submitting
-                : messages.signup.submit}
+                ? tSignup("submitting")
+                : tSignup("submit")}
             </Button>
           </form>
         </Form>
 
         <p className="mt-6 text-center text-sm text-muted-foreground">
-          {messages.signup.hasAccount}{" "}
+          {tSignup("hasAccount")}{" "}
           <Link
             href="/login"
             className="font-medium text-primary underline-offset-4 hover:underline"
           >
-            {messages.signup.signInLink}
+            {tSignup("signInLink")}
           </Link>
         </p>
       </section>
