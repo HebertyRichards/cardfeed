@@ -139,24 +139,14 @@ Done when pnpm check passes, login/logout work against the local API, release pl
 
 ```text
 Read GEMINI.md and CONTEXT.md (BR-002, BR-003; use the Language section terms).
-API (done in 1.4, read apps/api/app/modules/srs/schemas.py and router.py; don't change them):
-- GET /srs/en-US/today -> { date, level, new_limit, released_today, new[], reviews[], reviews_total };
-  each card is { card_id, level, front, back, example }. The call releases the day's new cards on the server.
-- POST /srs/cards/{card_id}/review with { "grade": "again" | "good" } -> { card_id, due_at };
-  409 CARD_NOT_DUE and 404 are normal outcomes, show them as a quiet message, never as a crash.
-1. src/schema/srs.ts mirroring those DTOs; tRPC router server/trpc/routers/srs.ts (today = query,
-   review = mutation with CSRF), Zod .input() and .output() on both.
-2. /feed: page.tsx loads today's queue on the server and renders new cards as posts (features/CardPost) with
-   the translation hidden until tapped, plus a DailyProgressHeader (released_today / new_limit, reviews_total).
-3. /review: full-screen StoryReviewDeck, one card at a time: swipe right or press -> = "good",
-   swipe left or press <- = "again"; front first, tap to reveal back and example. Send only card_id and grade;
-   never compute or show a due date the API didn't return. After the last card, refetch today's queue.
-4. Zustand store for the player: only one audio plays at a time app-wide (cards have no audio yet; build the
-   store and hide the play button when there is no audio).
-5. Empty (nothing due, come back tomorrow), error and loading states on every screen; pt-BR strings in
-   messages/*.json.
-6. Stories for CardPost, StoryReviewDeck and DailyProgressHeader; Playwright flow at 360px and desktop.
-Done when pnpm check passes and release plan marks 1.5 done. Commit: feat(web): daily feed and story review.
+1. /feed: page.tsx loads the day's new cards and review count on the server and renders them as posts
+   (features/CardPost) with a collapsible translation and audio.
+2. /review: full-screen StoryReviewDeck, one card at a time, gestures and keyboard; answers send only the card id
+   and the answer; the server computes the next due_at.
+3. Zustand store for the player: only one audio plays at a time app-wide.
+4. DailyProgressHeader with new (x/5) and pending reviews, from the API.
+5. Empty, error and loading states on every screen.
+Done when pnpm check passes, flow tested at 360px and desktop, release plan marks 1.5 done.
 ```
 
 ### 1.7 Level exam screen (after 1.6)
@@ -171,26 +161,6 @@ features/LevelExamRunner and the /exam route.
    shown in the user's time zone).
 4. Attempt deadline visible; when it expires, warn and don't submit.
 Done when pnpm check passes and release plan marks 1.7 done.
-```
-
-### 1.8 Curriculum content pipeline (after 1.3; Claude reviews security before merge)
-
-```text
-Read GEMINI.md, CONTEXT.md (BR-001) and ADR 0008. Backend in apps/api/app/modules/curriculum/ only.
-1. Languages as data: tables for target languages and native languages (BCP 47 codes), checked by the server;
-   replace the Language enum. Keep the CEFR Level enum.
-2. A card keeps its front, part of speech and example in the target language, and gets one translation row per
-   native language. Add a status (draft, published); only published cards leave the module
-   (level_cards, cards_by_ids keep their names and return only published cards).
-3. Admin import: an admin uploads an openly licensed frequency word list (CSV: rank, word) for a language plus
-   the source name and license; rank bands map to CEFR levels (bands stored per language, not hard-coded).
-   The server asks the AI (through the ai_audio service, never a URL from the client) to draft translation and
-   example for each word, in batches, as draft cards. Admin routes to review, edit and publish.
-4. Delete seed_data/ and the hand-written seed; tests build their own cards. No vocabulary in the repo.
-5. Migrations generated with alembic --autogenerate; existing en-US cards migrate to the new tables as
-   published with pt-BR translations.
-Done when make check passes, Claude reviewed it and release plan marks 1.8 done.
-Commit: feat(curriculum): content pipeline with drafts, languages as data and no hand-written seed.
 ```
 
 ### 2.4 and 2.5 Comments and AI chat (after 2.2, 2.3; Claude reviews security before merge)
