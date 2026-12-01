@@ -28,8 +28,8 @@ Commands are in the README table. Run `make check` from `apps/api` with the virt
   undo a decision without a new ADR that replaces it.
 - **The server decides.** Exam score and key, level, quota, plan, status, `due_at`, `role` and pause dates are
   computed on the server. Input DTOs use `extra="forbid"` with an explicit field list.
-- **API docs:** every route has a `summary` and a `description` (a test fails otherwise); bump `API_VERSION` in
-  `app/main.py` when the contract changes. Errors always use the envelope in `app/core/errors.py`.
+- **API docs:** every route has a `summary` and a `description` (a test fails otherwise). The API version stays `0.x` until the
+  owner sets 1.0. Errors always use the envelope in `app/core/errors.py`.
 - **CORS** stays off while the web goes through the BFF. Enable it only with explicit `CORS_ORIGINS`, never `*`.
 - **Dates** come from the server clock in the profile time zone, never from the request.
 - **Ownership:** every query on private data filters by the session user; another user's record returns 404.

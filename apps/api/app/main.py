@@ -12,13 +12,6 @@ from app.core.config import Settings, get_settings
 from app.core.db import make_engine
 from app.core.errors import RequestIdMiddleware, register_error_handlers
 
-API_VERSION = "0.1.0"
-API_DESCRIPTION = (
-    "Private API for cardfeed, a spaced-repetition language app with a social feed. "
-    "Called by the Next.js server (BFF), not by browsers. Every error body is "
-    '`{"error": {"code", "message", "request_id"}}`.'
-)
-
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
@@ -42,8 +35,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     docs = not settings.is_prod
     app = FastAPI(
         title="cardfeed API",
-        version=API_VERSION,
-        description=API_DESCRIPTION,
+        version="0.0.0",  # stays 0.x until the owner sets 1.0
+        description="cardfeed API",
         lifespan=lifespan,
         docs_url="/docs" if docs else None,
         redoc_url=None,
