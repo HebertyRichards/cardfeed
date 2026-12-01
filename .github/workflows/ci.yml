@@ -1,0 +1,120 @@
+# Checks every commit that reaches main (or master): on the pull request, as a warning before the merge, and
+# again on the push, which is the result that counts. API and web run as two parallel jobs; each step is one
+# check, so the Actions page shows which one failed, and the first failure stops the job.
+#
+# No cancel-in-progress on purpose: a commit whose run was cancelled has no result.
+# No secrets and no .env: the API tests use SQLite and fakeredis, the web build and e2e run without Sentry and
+# with an API_URL that points at a closed port (e2e mocks the tRPC calls in the browser).
+name: ci
+
+on:
+  pull_request:
+    branches: [main, master]
+  push:
+    branches: [main, master]
+
+permissions:
+  contents: read
+
+jobs:
+  api:
+    name: api (ruff, mypy, pytest, pip-audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14" # same as the Dockerfile
+          cache: pip
+          cache-dependency-path: apps/api/requirements-dev.txt
+
+      - name: Install locked dependencies
+        run: python -m pip install --require-hashes -r requirements-dev.txt
+
+      - name: Lint (ruff check)
+        run: ruff check .
+
+      - name: Format (ruff format, no writes)
+        run: ruff format --check .
+
+      - name: Types (mypy strict)
+        run: mypy app
+
+      - name: Tests (pytest)
+        run: pytest -q
+
+      - name: Known vulnerabilities (pip-audit)
+        run: pip-audit -r requirements.txt --require-hashes --disable-pip
+
+  web:
+    name: web (eslint, tsc, vitest, storybook, build, e2e, audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/web
+    env:
+      NEXT_TELEMETRY_DISABLED: 1
+      STORYBOOK_DISABLE_TELEMETRY: 1
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: apps/web/pnpm-lock.yaml
+
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Lint (eslint)
+        run: pnpm lint
+
+      - name: Types (tsc)
+        run: pnpm typecheck
+
+      - name: Unit tests (vitest)
+        run: pnpm test
+
+      # Fails when a story no longer compiles (broken import, missing file).
+      - name: Storybook build
+        run: pnpm build-storybook
+
+      - name: Build (next build)
+        run: pnpm build
+
+      - name: Known vulnerabilities (pnpm audit)
+        run: pnpm audit --prod
+
+      - name: Cache Playwright Chromium
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/web/pnpm-lock.yaml') }}
+
+      - name: Install Chromium (Playwright)
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: E2E (Playwright)
+        run: pnpm e2e
+        env:
+          API_URL: http://127.0.0.1:9
+
+      # Trace of each failure: Actions > run > Artifacts.
+      - name: Keep the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-traces
+          path: apps/web/test-results/
+          retention-days: 7

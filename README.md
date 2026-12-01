@@ -41,6 +41,7 @@ Each app runs from its own folder. Local services need Docker.
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |
 | Web: all checks | `pnpm check` (lint, typecheck, test, build) |
+| CI | `.github/workflows/ci.yml` runs the API and web checks, plus Storybook build, e2e and `pnpm audit --prod`, on every pull request and push to `main` or `master` |
 
 `compose.yaml` has not run on a machine with Docker yet; check it the first time.
 
