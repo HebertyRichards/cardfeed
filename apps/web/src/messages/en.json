@@ -1,0 +1,130 @@
+{
+  "app": {
+    "name": "cardfeed",
+    "defaultTitle": "cardfeed — Learn languages at the pace of your feed",
+    "titleTemplate": "%s | cardfeed",
+    "description": "Spaced repetition with cards as feed posts, reviews as stories, and CEFR level exams."
+  },
+  "health": {
+    "pageTitle": "Service status",
+    "heading": "Service status",
+    "subheading": "API readiness check (/health/ready)",
+    "statusLabel": "API",
+    "databaseLabel": "Database",
+    "redisLabel": "Redis",
+    "loadingLabel": "Checking API status...",
+    "refresh": "Check again",
+    "refreshing": "Checking...",
+    "states": {
+      "ready": "Ready",
+      "degraded": "Unavailable",
+      "unreachable": "Unreachable"
+    },
+    "checkStates": {
+      "ok": "Operational",
+      "fail": "Failing",
+      "unknown": "Unavailable"
+    },
+    "reasons": {
+      "missing_config": "API_URL is not configured on the server.",
+      "timeout": "Request to the API timed out.",
+      "network": "Could not reach the API.",
+      "invalid_response": "The API returned an unexpected response."
+    }
+  },
+  "notFound": {
+    "title": "Page not found",
+    "heading": "Page not found",
+    "description": "The page you requested does not exist or has been moved.",
+    "backHome": "Back to home"
+  },
+  "ui": {
+    "loading": "Loading",
+    "close": "Close",
+    "levelPrefix": "Level",
+    "quota": {
+      "label": "Dynamic audio quota",
+      "loading": "Loading quota",
+      "error": "Quota unavailable",
+      "paused": "Account paused",
+      "exhausted": "Quota exhausted",
+      "promoPrefix": "credits"
+    },
+    "textReveal": {
+      "show": "Show translation",
+      "hide": "Hide translation",
+      "loading": "Loading content...",
+      "exampleLabel": "Example"
+    },
+    "audio": {
+      "play": "Play audio",
+      "pause": "Pause audio",
+      "loading": "Loading audio...",
+      "unavailable": "Audio unavailable",
+      "playbackError": "Could not play this audio.",
+      "progress": "Audio progress"
+    }
+  },
+  "design": {
+    "pageTitle": "Visual system (dev)",
+    "eyebrow": "Visual system · dev",
+    "title": "Visual identity and UI primitives",
+    "subtitle": "Cards as feed posts and reviews as stories. Color, typography, spacing, and state tokens in light and dark modes (WCAG AA).",
+    "themeLight": "Light theme",
+    "themeDark": "Dark theme",
+    "sections": {
+      "tokens": "Color tokens",
+      "buttons": "Button (shadcn/ui)",
+      "avatars": "Avatar (shadcn/ui) and story rings",
+      "badges": "Badge (shadcn/ui), LevelBadge and QuotaBadge",
+      "progress": "Progress (shadcn/ui)",
+      "textReveal": "TextReveal",
+      "audioPlayer": "AudioPlayer",
+      "dialog": "Dialog (shadcn/ui)",
+      "skeletons": "Skeleton states"
+    },
+    "states": {
+      "default": "Default",
+      "loading": "Loading",
+      "error": "Error",
+      "disabled": "Disabled"
+    },
+    "samples": {
+      "primaryAction": "Continue studying",
+      "secondaryAction": "View curriculum",
+      "outlineAction": "Review now",
+      "ghostAction": "Skip for now",
+      "dangerAction": "Pause subscription",
+      "loadingAction": "Submitting...",
+      "disabledAction": "Exam locked",
+      "storyUnseen": "Pending reviews",
+      "storySeen": "Reviewed today",
+      "storyActive": "In story now",
+      "badgeNew": "New card",
+      "badgeReview": "In review",
+      "badgeVip": "VIP",
+      "badgePaused": "Paused",
+      "progressDailyLabel": "Today's new cards",
+      "progressLevelLabel": "A1 curriculum",
+      "progressError": "Could not save progress.",
+      "levelError": "Level unavailable",
+      "quotaResetDaily": "Resets at 00:00",
+      "quotaResetWeekly": "Resets Monday at 00:00",
+      "cardFront": "Could I get a coffee to go, please?",
+      "cardTranslation": "Posso pedir um café para viagem, por favor?",
+      "cardExample": "I usually get a coffee to go before work.",
+      "revealError": "Could not load this card's translation.",
+      "audioCaption": "Catalog audio · en-US",
+      "audioError": "Failed to load audio from the server.",
+      "audioDisabled": "Audio disabled in this mode.",
+      "openDialog": "Open sample dialog",
+      "openErrorDialog": "Open dialog with error",
+      "openLoadingDialog": "Open loading dialog",
+      "dialogTitle": "Confirm subscription pause",
+      "dialogDescription": "While the account is paused, feed, reviews, level exam, and dynamic audio stay frozen. Resuming is allowed only after 15 days.",
+      "dialogError": "Resuming is only allowed after 15 days of pause.",
+      "dialogCancel": "Go back",
+      "dialogConfirm": "I understand and want to continue"
+    }
+  }
+}

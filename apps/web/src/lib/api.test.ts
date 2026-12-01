@@ -91,4 +91,31 @@ describe("api client", () => {
       code: "timeout",
     } satisfies Partial<ApiError>);
   });
+
+  it("forwards custom headers to FastAPI", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          status: "ok",
+          checks: { database: "ok", redis: "ok" },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    await getHealthReady({
+      headers: {
+        Authorization: "Bearer test-session-id",
+        "X-Client-IP": "203.0.113.42",
+      },
+    });
+
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    const [, init] = fetchSpy.mock.calls[0]!;
+    expect(init?.headers).toMatchObject({
+      Accept: "application/json",
+      Authorization: "Bearer test-session-id",
+      "X-Client-IP": "203.0.113.42",
+    });
+  });
 });

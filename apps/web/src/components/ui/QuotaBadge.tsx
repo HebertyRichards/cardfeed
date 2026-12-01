@@ -1,22 +1,23 @@
-"use client";
-
-import { messages } from "@/lib/i18n";
-import { AlertIcon, WaveformIcon } from "./Icons";
-import styles from "./QuotaBadge.module.css";
+import { AlertCircle, AudioWaveform } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "./skeleton";
 
 export type QuotaTone = "normal" | "low" | "exhausted" | "paused";
 
-export interface QuotaBadgeProps {
-  remaining: number;
-  limit: number;
-  resetLabel?: string;
-  promoCredits?: number;
-  tone?: QuotaTone;
-  loading?: boolean;
-  error?: string | null;
-  disabled?: boolean;
-  className?: string;
-}
+const TONE_STYLES: Record<QuotaTone, string> = {
+  normal: "border-border bg-card text-foreground",
+  low: "border-warning/40 bg-warning-soft text-warning-text",
+  exhausted: "border-destructive/40 bg-danger-soft text-danger-text",
+  paused: "border-border bg-secondary text-muted-foreground",
+};
+
+const DEFAULT_LABELS = {
+  label: "Cota de áudio dinâmico",
+  loading: "Carregando cota",
+  paused: "Conta pausada",
+  exhausted: "Cota esgotada",
+  promoPrefix: "créditos",
+};
 
 export function QuotaBadge({
   remaining,
@@ -27,19 +28,35 @@ export function QuotaBadge({
   loading = false,
   error = null,
   disabled = false,
+  labels,
   className,
-}: QuotaBadgeProps) {
+}: {
+  remaining: number;
+  limit: number;
+  resetLabel?: string;
+  promoCredits?: number;
+  tone?: QuotaTone;
+  loading?: boolean;
+  error?: string | null;
+  disabled?: boolean;
+  labels?: Partial<typeof DEFAULT_LABELS>;
+  className?: string;
+}) {
+  const text = { ...DEFAULT_LABELS, ...labels };
+
   if (loading) {
     return (
       <span
-        className={[styles.badge, styles.loading, className ?? ""]
-          .filter(Boolean)
-          .join(" ")}
         role="status"
         aria-busy="true"
+        aria-label={text.loading}
+        className={cn(
+          "inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1.5 text-xs text-muted-foreground",
+          className,
+        )}
       >
-        <WaveformIcon className={styles.icon} />
-        <span>{messages.ui.quota.loading}</span>
+        <AudioWaveform className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
+        <Skeleton className="h-3.5 w-20" />
       </span>
     );
   }
@@ -47,45 +64,45 @@ export function QuotaBadge({
   if (error) {
     return (
       <span
-        className={[styles.badge, styles.error, className ?? ""]
-          .filter(Boolean)
-          .join(" ")}
         role="alert"
+        className={cn(
+          "inline-flex items-center gap-1.5 rounded-full border border-destructive/40 bg-danger-soft px-3 py-1.5 text-xs font-medium text-danger-text",
+          className,
+        )}
       >
-        <AlertIcon className={styles.icon} />
+        <AlertCircle className="size-3.5 shrink-0" aria-hidden="true" />
         <span>{error}</span>
       </span>
     );
   }
 
-  const classes = [
-    styles.badge,
-    styles[tone],
-    disabled ? styles.disabled : "",
-    className ?? "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
-    <span className={classes} aria-label={messages.ui.quota.label}>
-      <WaveformIcon className={styles.icon} />
+    <span
+      aria-label={text.label}
+      className={cn(
+        "inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-full border px-3 py-1.5 text-xs font-medium",
+        TONE_STYLES[tone],
+        disabled && "opacity-50",
+        className,
+      )}
+    >
+      <AudioWaveform className="size-3.5 shrink-0" aria-hidden="true" />
       {tone === "paused" ? (
-        <span className={styles.count}>{messages.ui.quota.paused}</span>
+        <span className="font-semibold">{text.paused}</span>
       ) : (
-        <span className={styles.count}>
+        <span className="font-mono font-semibold tabular-nums">
           {remaining}/{limit}
         </span>
       )}
       {promoCredits && promoCredits > 0 ? (
-        <span className={styles.promo}>
-          +{promoCredits} {messages.ui.quota.promoPrefix}
+        <span className="rounded-full bg-accent px-2 py-0.5 text-[0.7rem] font-semibold text-accent-foreground">
+          +{promoCredits} {text.promoPrefix}
         </span>
       ) : null}
       {tone === "exhausted" ? (
-        <span className={styles.meta}>{messages.ui.quota.exhausted}</span>
+        <span className="font-semibold">{text.exhausted}</span>
       ) : resetLabel ? (
-        <span className={styles.meta}>{resetLabel}</span>
+        <span className="opacity-80">{resetLabel}</span>
       ) : null}
     </span>
   );

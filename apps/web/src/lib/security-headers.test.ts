@@ -1,5 +1,8 @@
+import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
 import nextConfig from "../../next.config";
+import { proxy } from "../proxy";
+import { buildContentSecurityPolicy, generateNonce } from "./csp";
 
 describe("next.config security headers", () => {
   it("disables X-Powered-By", () => {
@@ -14,10 +17,55 @@ describe("next.config security headers", () => {
 
     const byKey = new Map(globalRule!.headers.map((h) => [h.key, h.value]));
 
-    expect(byKey.get("Content-Security-Policy")).toContain("frame-ancestors 'none'");
     expect(byKey.get("X-Frame-Options")).toBe("DENY");
     expect(byKey.get("X-Content-Type-Options")).toBe("nosniff");
     expect(byKey.get("Strict-Transport-Security")).toContain("max-age=");
     expect(byKey.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
+  });
+});
+
+describe("nonce CSP and proxy", () => {
+  it("generates unique nonces", () => {
+    const a = generateNonce();
+    const b = generateNonce();
+    expect(a).not.toBe(b);
+    expect(a.length).toBeGreaterThanOrEqual(16);
+  });
+
+  it("builds strict production CSP without unsafe-inline or unsafe-eval scripts", () => {
+    const nonce = "test-nonce-value";
+    const csp = buildContentSecurityPolicy(nonce, { isDev: false });
+    const directives = new Map(
+      csp.split("; ").map((part) => {
+        const [name, ...rest] = part.split(" ");
+        return [name!, rest.join(" ")];
+      }),
+    );
+
+    const scriptSrc = directives.get("script-src") ?? "";
+    expect(scriptSrc).toContain(`'nonce-${nonce}'`);
+    expect(scriptSrc).toContain("'strict-dynamic'");
+    expect(scriptSrc).not.toContain("'unsafe-inline'");
+    expect(scriptSrc).not.toContain("'unsafe-eval'");
+
+    expect(directives.get("frame-ancestors")).toBe("'none'");
+    expect(directives.get("object-src")).toBe("'none'");
+    expect(directives.has("upgrade-insecure-requests")).toBe(true);
+  });
+
+  it("allows unsafe-eval only in development", () => {
+    const csp = buildContentSecurityPolicy("dev-nonce", { isDev: true });
+    expect(csp).toContain("'unsafe-eval'");
+    expect(csp).not.toContain("upgrade-insecure-requests");
+  });
+
+  it("attaches per-request nonce CSP in proxy", () => {
+    const request = new NextRequest("http://localhost:3000/");
+    const response = proxy(request);
+    const csp = response.headers.get("Content-Security-Policy") ?? "";
+
+    expect(csp).toContain("frame-ancestors 'none'");
+    expect(csp).toContain("'strict-dynamic'");
+    expect(csp).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
   });
 });

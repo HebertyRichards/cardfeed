@@ -1,23 +1,18 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { messages } from "@/lib/i18n";
-import { AlertIcon, PauseIcon, PlayIcon } from "./Icons";
-import styles from "./AudioPlayer.module.css";
+import { AlertCircle, Loader2, Pause, Play } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "./skeleton";
 
-export interface AudioPlayerProps {
-  /** Audio URL already resolved by the server. */
-  src: string | null;
-  label: string;
-  caption?: string;
-  durationLabel?: string;
-  loading?: boolean;
-  error?: string | null;
-  disabled?: boolean;
-  isPlaying?: boolean;
-  onPlayStateChange?: (playing: boolean) => void;
-  className?: string;
-}
+const DEFAULT_LABELS = {
+  play: "Reproduzir áudio",
+  pause: "Pausar áudio",
+  loading: "Carregando áudio...",
+  unavailable: "Áudio indisponível",
+  playbackError: "Não foi possível reproduzir este áudio.",
+  progress: "Progresso do áudio",
+};
 
 function formatSeconds(seconds: number): string {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
@@ -37,8 +32,23 @@ export function AudioPlayer({
   disabled = false,
   isPlaying,
   onPlayStateChange,
+  labels,
   className,
-}: AudioPlayerProps) {
+}: {
+  /** Audio URL already resolved by the server. */
+  src: string | null;
+  label: string;
+  caption?: string;
+  durationLabel?: string;
+  loading?: boolean;
+  error?: string | null;
+  disabled?: boolean;
+  isPlaying?: boolean;
+  onPlayStateChange?: (playing: boolean) => void;
+  labels?: Partial<typeof DEFAULT_LABELS>;
+  className?: string;
+}) {
+  const text = { ...DEFAULT_LABELS, ...labels };
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [internalPlaying, setInternalPlaying] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
@@ -56,13 +66,13 @@ export function AudioPlayer({
 
     if (isPlaying && audio.paused && src) {
       audio.play().catch(() => {
-        setPlaybackError(messages.ui.audio.playbackError);
+        setPlaybackError(text.playbackError);
         onPlayStateChange?.(false);
       });
     } else if (!isPlaying && !audio.paused) {
       audio.pause();
     }
-  }, [isControlled, isPlaying, onPlayStateChange, src]);
+  }, [isControlled, isPlaying, onPlayStateChange, src, text.playbackError]);
 
   function setPlayingState(next: boolean) {
     if (!isControlled) {
@@ -87,7 +97,7 @@ export function AudioPlayer({
       await audio.play();
       setPlayingState(true);
     } catch {
-      setPlaybackError(messages.ui.audio.playbackError);
+      setPlaybackError(text.playbackError);
       setPlayingState(false);
     }
   }
@@ -96,67 +106,75 @@ export function AudioPlayer({
     duration > 0 ? Math.min((currentTime / duration) * 100, 100) : 0;
 
   const timeText = loading
-    ? messages.ui.audio.loading
+    ? text.loading
     : duration > 0
       ? `${formatSeconds(currentTime)} / ${formatSeconds(duration)}`
-      : (durationLabel ?? (src ? "0:00" : messages.ui.audio.unavailable));
+      : (durationLabel ?? (src ? "0:00" : text.unavailable));
 
   return (
     <div
-      className={[
-        styles.player,
-        disabled ? styles.disabled : "",
-        className ?? "",
-      ]
-        .filter(Boolean)
-        .join(" ")}
+      className={cn(
+        "flex flex-col gap-2.5 rounded-xl border border-border bg-card p-3",
+        disabled && "opacity-60",
+        className,
+      )}
     >
-      <div className={styles.row}>
+      <div className="flex items-center gap-3">
         <button
           type="button"
-          className={styles.playButton}
           onClick={handleToggle}
           disabled={isDisabled}
           aria-label={
-            playing
-              ? `${messages.ui.audio.pause}: ${label}`
-              : `${messages.ui.audio.play}: ${label}`
+            playing ? `${text.pause}: ${label}` : `${text.play}: ${label}`
           }
           aria-busy={loading || undefined}
+          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
         >
           {loading ? (
-            <span className={styles.spinner} aria-hidden="true" />
+            <Loader2 className="size-4 animate-spin" aria-hidden="true" />
           ) : playing ? (
-            <PauseIcon className={styles.playIcon} />
+            <Pause className="size-4" aria-hidden="true" />
           ) : (
-            <PlayIcon className={styles.playIcon} />
+            <Play className="size-4 translate-x-0.5" aria-hidden="true" />
           )}
         </button>
 
-        <div className={styles.details}>
-          <div className={styles.metaRow}>
-            <span className={styles.caption}>{caption ?? label}</span>
-            <span className={styles.time}>{timeText}</span>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="truncate font-medium text-foreground">
+              {caption ?? label}
+            </span>
+            <span className="shrink-0 font-mono text-muted-foreground tabular-nums">
+              {timeText}
+            </span>
           </div>
-          <div
-            className={styles.track}
-            role="progressbar"
-            aria-label={messages.ui.audio.progress}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={loading ? undefined : Math.round(progressPercent)}
-          >
+
+          {loading ? (
+            <Skeleton className="h-2 w-full rounded-full" />
+          ) : (
             <div
-              className={`${styles.fill} ${loading ? styles.fillLoading : ""}`}
-              style={loading ? undefined : { width: `${progressPercent}%` }}
-            />
-          </div>
+              role="progressbar"
+              aria-label={text.progress}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={Math.round(progressPercent)}
+              className="h-2 w-full overflow-hidden rounded-full bg-secondary"
+            >
+              <div
+                className="h-full rounded-full bg-primary transition-all duration-150"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
+          )}
         </div>
       </div>
 
       {activeError ? (
-        <div className={styles.errorBox} role="alert">
-          <AlertIcon className={styles.errorIcon} />
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-danger-soft px-3 py-2 text-xs text-danger-text"
+        >
+          <AlertCircle className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           <span>{activeError}</span>
         </div>
       ) : null}
@@ -177,7 +195,7 @@ export function AudioPlayer({
             setPlayingState(false);
           }}
           onError={() => {
-            setPlaybackError(messages.ui.audio.playbackError);
+            setPlaybackError(text.playbackError);
             setPlayingState(false);
           }}
         />

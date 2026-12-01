@@ -1,29 +1,17 @@
 "use client";
 
 import { useId, useState } from "react";
-import { messages } from "@/lib/i18n";
-import { AlertIcon, ChevronDownIcon } from "./Icons";
-import styles from "./TextReveal.module.css";
-
-export interface TextRevealProps {
-  text: string;
-  exampleText?: string;
-  showLabel?: string;
-  hideLabel?: string;
-  defaultRevealed?: boolean;
-  revealed?: boolean;
-  onToggle?: (nextRevealed: boolean) => void;
-  loading?: boolean;
-  error?: string | null;
-  disabled?: boolean;
-  className?: string;
-}
+import { AlertCircle, ChevronDown } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { Skeleton } from "./skeleton";
 
 export function TextReveal({
   text,
   exampleText,
-  showLabel = messages.ui.textReveal.show,
-  hideLabel = messages.ui.textReveal.hide,
+  showLabel = "Mostrar tradução",
+  hideLabel = "Ocultar tradução",
+  loadingLabel = "Carregando conteúdo...",
+  exampleLabel = "Exemplo",
   defaultRevealed = false,
   revealed,
   onToggle,
@@ -31,7 +19,21 @@ export function TextReveal({
   error = null,
   disabled = false,
   className,
-}: TextRevealProps) {
+}: {
+  text: string;
+  exampleText?: string;
+  showLabel?: string;
+  hideLabel?: string;
+  loadingLabel?: string;
+  exampleLabel?: string;
+  defaultRevealed?: boolean;
+  revealed?: boolean;
+  onToggle?: (nextRevealed: boolean) => void;
+  loading?: boolean;
+  error?: string | null;
+  disabled?: boolean;
+  className?: string;
+}) {
   const [internalRevealed, setInternalRevealed] = useState(defaultRevealed);
   const panelId = useId();
 
@@ -49,52 +51,59 @@ export function TextReveal({
   }
 
   return (
-    <div className={[styles.container, className ?? ""].filter(Boolean).join(" ")}>
+    <div className={cn("flex flex-col gap-2", className)}>
       <button
         type="button"
-        className={styles.trigger}
         onClick={handleToggle}
         disabled={isDisabled}
         aria-expanded={isOpen}
         aria-controls={panelId}
         aria-busy={loading || undefined}
+        className="flex w-full items-center justify-between gap-3 rounded-lg border border-border bg-secondary/60 px-3.5 py-2.5 text-left text-sm font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
       >
         <span>
-          {loading
-            ? messages.ui.textReveal.loading
-            : isOpen
-              ? hideLabel
-              : showLabel}
+          {loading ? loadingLabel : isOpen ? hideLabel : showLabel}
         </span>
-        <ChevronDownIcon
-          className={`${styles.chevron} ${isOpen ? styles.chevronOpen : ""}`}
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
+            isOpen && "rotate-180",
+          )}
         />
       </button>
 
+      {loading ? (
+        <div className="space-y-2 rounded-lg border border-border bg-card p-3.5" aria-hidden="true">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="h-3.5 w-1/2" />
+        </div>
+      ) : null}
+
       {error ? (
-        <div className={styles.errorBox} role="alert">
-          <AlertIcon className={styles.errorIcon} />
+        <div
+          role="alert"
+          className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
+        >
+          <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       ) : null}
 
-      {isOpen && !error ? (
-        <div id={panelId} className={styles.panel}>
-          {loading ? (
-            <div className={styles.loadingBlock} aria-hidden="true" />
-          ) : (
-            <>
-              <p className={styles.text}>{text}</p>
-              {exampleText ? (
-                <p className={styles.example}>
-                  <span className={styles.exampleLabel}>
-                    {messages.ui.textReveal.exampleLabel}:
-                  </span>
-                  {exampleText}
-                </p>
-              ) : null}
-            </>
-          )}
+      {isOpen && !loading && !error ? (
+        <div
+          id={panelId}
+          className="space-y-2 rounded-lg border border-border bg-card px-3.5 py-3 text-sm"
+        >
+          <p className="font-medium text-card-foreground">{text}</p>
+          {exampleText ? (
+            <p className="border-t border-border pt-2 text-muted-foreground">
+              <span className="mr-1.5 font-semibold text-foreground">
+                {exampleLabel}:
+              </span>
+              {exampleText}
+            </p>
+          ) : null}
         </div>
       ) : null}
     </div>

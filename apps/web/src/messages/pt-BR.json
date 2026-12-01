@@ -1,0 +1,130 @@
+{
+  "app": {
+    "name": "cardfeed",
+    "defaultTitle": "cardfeed — Aprenda idiomas no ritmo do seu feed",
+    "titleTemplate": "%s | cardfeed",
+    "description": "Repetição espaçada com cards em formato de feed, revisões em stories e exame de nível CEFR."
+  },
+  "health": {
+    "pageTitle": "Status do serviço",
+    "heading": "Status do serviço",
+    "subheading": "Verificação de prontidão da API (/health/ready)",
+    "statusLabel": "API",
+    "databaseLabel": "Banco de dados",
+    "redisLabel": "Redis",
+    "loadingLabel": "Verificando status da API...",
+    "refresh": "Verificar novamente",
+    "refreshing": "Verificando...",
+    "states": {
+      "ready": "Pronto",
+      "degraded": "Indisponível",
+      "unreachable": "Sem conexão"
+    },
+    "checkStates": {
+      "ok": "Operacional",
+      "fail": "Falha",
+      "unknown": "Indisponível"
+    },
+    "reasons": {
+      "missing_config": "API_URL não configurada no servidor.",
+      "timeout": "Tempo limite excedido ao consultar a API.",
+      "network": "Não foi possível alcançar a API.",
+      "invalid_response": "A API retornou uma resposta inesperada."
+    }
+  },
+  "notFound": {
+    "title": "Página não encontrada",
+    "heading": "Página não encontrada",
+    "description": "O endereço que você procurou não existe ou foi movido.",
+    "backHome": "Voltar ao início"
+  },
+  "ui": {
+    "loading": "Carregando",
+    "close": "Fechar",
+    "levelPrefix": "Nível",
+    "quota": {
+      "label": "Cota de áudio dinâmico",
+      "loading": "Carregando cota",
+      "error": "Cota indisponível",
+      "paused": "Conta pausada",
+      "exhausted": "Cota esgotada",
+      "promoPrefix": "créditos"
+    },
+    "textReveal": {
+      "show": "Mostrar tradução",
+      "hide": "Ocultar tradução",
+      "loading": "Carregando conteúdo...",
+      "exampleLabel": "Exemplo"
+    },
+    "audio": {
+      "play": "Reproduzir áudio",
+      "pause": "Pausar áudio",
+      "loading": "Carregando áudio...",
+      "unavailable": "Áudio indisponível",
+      "playbackError": "Não foi possível reproduzir este áudio.",
+      "progress": "Progresso do áudio"
+    }
+  },
+  "design": {
+    "pageTitle": "Sistema visual (dev)",
+    "eyebrow": "Sistema visual · dev",
+    "title": "Identidade e primitivas de interface",
+    "subtitle": "Cards como posts no feed e revisões como stories. Tokens de cor, tipografia, espaçamento e estados em claro e escuro (WCAG AA).",
+    "themeLight": "Tema claro",
+    "themeDark": "Tema escuro",
+    "sections": {
+      "tokens": "Tokens de cor",
+      "buttons": "Button (shadcn/ui)",
+      "avatars": "Avatar (shadcn/ui) e anéis de story",
+      "badges": "Badge (shadcn/ui), LevelBadge e QuotaBadge",
+      "progress": "Progress (shadcn/ui)",
+      "textReveal": "TextReveal",
+      "audioPlayer": "AudioPlayer",
+      "dialog": "Dialog (shadcn/ui)",
+      "skeletons": "Estados de Skeleton"
+    },
+    "states": {
+      "default": "Padrão",
+      "loading": "Carregando",
+      "error": "Erro",
+      "disabled": "Desabilitado"
+    },
+    "samples": {
+      "primaryAction": "Continuar estudo",
+      "secondaryAction": "Ver currículo",
+      "outlineAction": "Revisar agora",
+      "ghostAction": "Pular por agora",
+      "dangerAction": "Pausar assinatura",
+      "loadingAction": "Enviando...",
+      "disabledAction": "Exame bloqueado",
+      "storyUnseen": "Revisões pendentes",
+      "storySeen": "Revisado hoje",
+      "storyActive": "No story agora",
+      "badgeNew": "Novo card",
+      "badgeReview": "Em revisão",
+      "badgeVip": "VIP",
+      "badgePaused": "Pausada",
+      "progressDailyLabel": "Novos cards de hoje",
+      "progressLevelLabel": "Currículo A1",
+      "progressError": "Não foi possível salvar o progresso.",
+      "levelError": "Nível indisponível",
+      "quotaResetDaily": "Renova às 00:00",
+      "quotaResetWeekly": "Renova segunda às 00:00",
+      "cardFront": "Could I get a coffee to go, please?",
+      "cardTranslation": "Posso pedir um café para viagem, por favor?",
+      "cardExample": "I usually get a coffee to go before work.",
+      "revealError": "Não foi possível carregar a tradução deste card.",
+      "audioCaption": "Áudio de catálogo · en-US",
+      "audioError": "Falha ao carregar o áudio do servidor.",
+      "audioDisabled": "Áudio desativado neste modo.",
+      "openDialog": "Abrir diálogo de exemplo",
+      "openErrorDialog": "Abrir diálogo com erro",
+      "openLoadingDialog": "Abrir diálogo carregando",
+      "dialogTitle": "Confirmar pausa da assinatura",
+      "dialogDescription": "Enquanto a conta estiver pausada, feed, revisões, exame de nível e áudio dinâmico ficam congelados. A retomada só pode acontecer após 15 dias.",
+      "dialogError": "A retomada só é permitida após 15 dias de pausa.",
+      "dialogCancel": "Voltar",
+      "dialogConfirm": "Entendi e quero continuar"
+    }
+  }
+}

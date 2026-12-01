@@ -151,10 +151,13 @@ export type HealthState =
   | { state: "degraded"; data: HealthReadyResponse }
   | { state: "unreachable"; reason: HealthUnreachableReason };
 
-export async function getHealthReady(): Promise<HealthState> {
+export async function getHealthReady(options?: {
+  headers?: Record<string, string>;
+}): Promise<HealthState> {
   try {
     const { data } = await apiRequest("/health/ready", healthReadySchema, {
       acceptStatuses: [200, 503],
+      headers: options?.headers,
     });
     return data.status === "ok"
       ? { state: "ready", data }
