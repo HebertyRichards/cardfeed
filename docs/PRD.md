@@ -97,7 +97,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.7 | Exam screen and result | BR-005 | done |
 | 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | done |
 | 1.9 | `curriculum` quality: sentence translation, usage note, cheaper draft model, AI review pass, flags, bulk publish, drop, learner report | BR-001, ADR 0010 | done |
-| 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | todo |
+| 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | done |
 | 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
 | 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |

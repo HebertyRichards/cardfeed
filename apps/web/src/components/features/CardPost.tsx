@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect } from "react";
-import { AlertCircle, Check, RotateCcw } from "lucide-react";
+import { AlertCircle, Check, Flag, RotateCcw } from "lucide-react";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { HighlightedSentence } from "@/components/ui/HighlightedSentence";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextReveal } from "@/components/ui/TextReveal";
@@ -18,12 +19,15 @@ const DEFAULT_LABELS = {
   levelPrefix: "Nível",
   showTranslation: "Mostrar tradução",
   hideTranslation: "Ocultar tradução",
-  exampleLabel: "Exemplo",
+  usageNoteLabel: "Nota de uso",
   loadingContent: "Carregando card...",
   audioCaption: "Áudio de catálogo",
   gradeAgain: "De novo",
   gradeGood: "Entendi",
   submitting: "Salvando...",
+  reportAction: "Reportar problema",
+  reportedAction: "Problema reportado",
+  reportingAction: "Reportando...",
   audio: {
     play: "Reproduzir áudio",
     pause: "Pausar áudio",
@@ -43,8 +47,11 @@ export function CardPost({
   error = null,
   disabled = false,
   submitting = false,
+  reported = false,
+  reporting = false,
   notice = null,
   onGrade,
+  onReport,
   labels,
   className,
 }: {
@@ -57,8 +64,11 @@ export function CardPost({
   error?: string | null;
   disabled?: boolean;
   submitting?: boolean;
+  reported?: boolean;
+  reporting?: boolean;
   notice?: { kind: "info" | "error"; text: string } | null;
   onGrade?: (cardId: string, grade: ReviewGrade) => void;
+  onReport?: (cardId: string) => void;
   labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio">> & {
     audio?: Partial<typeof DEFAULT_LABELS.audio>;
   };
@@ -154,14 +164,18 @@ export function CardPost({
         ) : null}
       </header>
 
-      <p className="font-display text-2xl leading-snug font-semibold tracking-tight text-card-foreground sm:text-[1.65rem]">
-        {card.front}
-      </p>
+      <HighlightedSentence
+        sentence={card.example}
+        word={card.front}
+        sentenceTestId="card-post-sentence"
+        fallbackWordTestId="card-post-fallback-word"
+        sentenceClassName="sm:text-[1.65rem]"
+      />
 
       {audioUrl && audioId ? (
         <AudioPlayer
           src={audioUrl}
-          label={card.front}
+          label={card.example}
           caption={`${text.audioCaption} · ${language}`}
           disabled={disabled}
           isPlaying={isPlaying}
@@ -177,13 +191,40 @@ export function CardPost({
       ) : null}
 
       <TextReveal
-        text={card.back}
-        exampleText={card.example}
+        text={card.example_back}
+        exampleLabel={card.front}
+        exampleText={card.back}
+        usageNote={card.usage_note}
+        usageNoteLabel={text.usageNoteLabel}
         showLabel={text.showTranslation}
         hideLabel={text.hideTranslation}
-        exampleLabel={text.exampleLabel}
         disabled={disabled}
       />
+
+      {onReport ? (
+        <div className="flex justify-end">
+          <button
+            type="button"
+            data-testid="card-report-button"
+            disabled={disabled || reported || reporting}
+            onClick={() => onReport(card.card_id)}
+            className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+          >
+            {reported ? (
+              <Check className="size-3.5" aria-hidden="true" />
+            ) : (
+              <Flag className="size-3.5" aria-hidden="true" />
+            )}
+            <span>
+              {reporting
+                ? text.reportingAction
+                : reported
+                  ? text.reportedAction
+                  : text.reportAction}
+            </span>
+          </button>
+        </div>
+      ) : null}
 
       {notice ? (
         <p

@@ -1,17 +1,19 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertCircle, ChevronDown } from "lucide-react";
+import { AlertCircle, ChevronDown, Info } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "./skeleton";
 
 export function TextReveal({
   text,
   exampleText,
+  usageNote,
   showLabel = "Mostrar tradução",
   hideLabel = "Ocultar tradução",
   loadingLabel = "Carregando conteúdo...",
   exampleLabel = "Exemplo",
+  usageNoteLabel = "Nota de uso",
   defaultRevealed = false,
   revealed,
   onToggle,
@@ -22,10 +24,12 @@ export function TextReveal({
 }: {
   text: string;
   exampleText?: string;
+  usageNote?: string | null;
   showLabel?: string;
   hideLabel?: string;
   loadingLabel?: string;
   exampleLabel?: string;
+  usageNoteLabel?: string;
   defaultRevealed?: boolean;
   revealed?: boolean;
   onToggle?: (nextRevealed: boolean) => void;
@@ -93,7 +97,7 @@ export function TextReveal({
       {isOpen && !loading && !error ? (
         <div
           id={panelId}
-          className="space-y-2 rounded-lg border border-border bg-card px-3.5 py-3 text-sm"
+          className="space-y-2.5 rounded-lg border border-border bg-card px-3.5 py-3 text-sm"
         >
           <p className="font-medium text-card-foreground">{text}</p>
           {exampleText ? (
@@ -103,6 +107,20 @@ export function TextReveal({
               </span>
               {exampleText}
             </p>
+          ) : null}
+          {usageNote ? (
+            <aside
+              data-testid="usage-note"
+              className="flex items-start gap-2 rounded-md border border-warning/35 border-l-2 border-l-warning bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning-text"
+            >
+              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <div className="min-w-0 space-y-0.5">
+                <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider">
+                  {usageNoteLabel}
+                </p>
+                <p>{usageNote}</p>
+              </div>
+            </aside>
           ) : null}
         </div>
       ) : null}

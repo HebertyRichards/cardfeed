@@ -5,6 +5,8 @@ import {
   CardSchema,
   LanguageSchema,
   LevelSchema,
+  ReportCardInSchema,
+  ReportCardOutSchema,
 } from "./curriculum";
 
 describe("curriculum schemas", () => {
@@ -97,5 +99,23 @@ describe("curriculum schemas", () => {
 
     expect(LanguageSchema.safeParse("pt-BR").success).toBe(false);
     expect(LevelSchema.safeParse("D1").success).toBe(false);
+
+    expect(
+      ReportCardInSchema.safeParse({
+        card_id: "550e8400-e29b-41d4-a716-446655440000",
+      }).success,
+    ).toBe(true);
+    expect(
+      ReportCardInSchema.safeParse({
+        card_id: "550e8400-e29b-41d4-a716-446655440000",
+        reason: "free text not allowed",
+      }).success,
+    ).toBe(false);
+    expect(
+      ReportCardInSchema.safeParse({ card_id: "not-a-uuid" }).success,
+    ).toBe(false);
+    expect(ReportCardOutSchema.parse({ reported: true })).toEqual({
+      reported: true,
+    });
   });
 });

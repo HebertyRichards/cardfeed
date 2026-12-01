@@ -12,8 +12,11 @@ const meta = {
     ),
   ],
   args: {
-    text: "Posso pedir um café para viagem, por favor?",
-    exampleText: "I usually get a coffee to go before work.",
+    text: "Na verdade, eu me mudei para cá no ano passado.",
+    exampleLabel: "actually",
+    exampleText: "na verdade",
+    usageNote:
+      "Falso cognato: significa 'na verdade', não 'atualmente' (currently).",
   },
 } satisfies Meta<typeof TextReveal>;
 
@@ -25,6 +28,13 @@ export const Default: Story = {};
 export const Revealed: Story = {
   args: {
     defaultRevealed: true,
+  },
+};
+
+export const WithoutUsageNote: Story = {
+  args: {
+    defaultRevealed: true,
+    usageNote: null,
   },
 };
 

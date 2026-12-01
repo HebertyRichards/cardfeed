@@ -8,7 +8,9 @@ import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
+import { ReportCardDialog } from "@/components/features/ReportCardDialog";
 import { Button } from "@/components/ui/button";
+import { Toast } from "@/components/ui/Toast";
 import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
@@ -27,6 +29,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   const tNav = useTranslations("study.nav");
   const tProgress = useTranslations("study.progress");
   const tFeed = useTranslations("study.feed");
+  const tReport = useTranslations("study.report");
   const tErrors = useTranslations("study.errors");
   const tUi = useTranslations("ui");
   const tReveal = useTranslations("ui.textReveal");
@@ -36,6 +39,21 @@ export function FeedPageClient({ language }: { language: Language }) {
   const [cardNotices, setCardNotices] = useState<
     Record<string, { kind: "info" | "error"; code: SrsErrorCode }>
   >({});
+  const [pendingReportCardId, setPendingReportCardId] = useState<string | null>(
+    null,
+  );
+  const [reportingCardId, setReportingCardId] = useState<string | null>(null);
+  const [reportedCardIds, setReportedCardIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [reportErrorCode, setReportErrorCode] = useState<SrsErrorCode | null>(
+    null,
+  );
+  const [toast, setToast] = useState<{
+    id: number;
+    tone: "success" | "error" | "info";
+    message: string;
+  } | null>(null);
 
   const todayQuery = useQuery({
     ...trpc.srs.today.queryOptions({ language }),
@@ -43,6 +61,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   });
 
   const reviewMutation = useMutation(trpc.srs.review.mutationOptions());
+  const reportMutation = useMutation(trpc.curriculum.report.mutationOptions());
 
   useEffect(() => {
     if (!todayQuery.isError) return;
@@ -83,6 +102,50 @@ export function FeedPageClient({ language }: { language: Language }) {
     } finally {
       setSubmittingCardId(null);
     }
+  }
+
+  function handleOpenReport(cardId: string) {
+    if (reportedCardIds.has(cardId) || reportingCardId !== null) return;
+    setReportErrorCode(null);
+    setPendingReportCardId(cardId);
+  }
+
+  async function handleConfirmReport() {
+    if (!pendingReportCardId || reportingCardId !== null) return;
+    const cardId = pendingReportCardId;
+    setReportingCardId(cardId);
+    setReportErrorCode(null);
+
+    try {
+      await reportMutation.mutateAsync({ card_id: cardId });
+      setReportedCardIds((prev) => {
+        const next = new Set(prev);
+        next.add(cardId);
+        return next;
+      });
+      setPendingReportCardId(null);
+      setToast({
+        id: Date.now(),
+        tone: "success",
+        message: tReport("thankYou"),
+      });
+    } catch (error: unknown) {
+      const code = extractSafeSrsErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace("/login?next=/feed");
+        return;
+      }
+      setReportErrorCode(code);
+    } finally {
+      setReportingCardId(null);
+    }
+  }
+
+  function formatReportError(code: SrsErrorCode): string {
+    if (code === "TOO_MANY_REQUESTS") return tReport("rateLimited");
+    if (code === "NOT_FOUND") return tReport("notFound");
+    return tErrors(code);
   }
 
   const today = todayQuery.data;
@@ -238,6 +301,8 @@ export function FeedPageClient({ language }: { language: Language }) {
                   positionLabel={`${format.number(index + 1)}/${format.number(today.new.length)}`}
                   audioUrl={null}
                   submitting={submittingCardId === card.card_id}
+                  reported={reportedCardIds.has(card.card_id)}
+                  reporting={reportingCardId === card.card_id}
                   disabled={
                     submittingCardId !== null &&
                     submittingCardId !== card.card_id
@@ -253,17 +318,21 @@ export function FeedPageClient({ language }: { language: Language }) {
                   onGrade={(cardId, grade) => {
                     void handleGradeCard(cardId, grade);
                   }}
+                  onReport={handleOpenReport}
                   labels={{
                     newCardBadge: tFeed("newCardBadge"),
                     levelPrefix: tUi("levelPrefix"),
                     showTranslation: tReveal("show"),
                     hideTranslation: tReveal("hide"),
-                    exampleLabel: tReveal("exampleLabel"),
+                    usageNoteLabel: tReveal("usageNoteLabel"),
                     loadingContent: tReveal("loading"),
                     audioCaption: tFeed("audioCaption"),
                     gradeAgain: tFeed("gradeAgain"),
                     gradeGood: tFeed("gradeGood"),
                     submitting: tFeed("submitting"),
+                    reportAction: tReport("action"),
+                    reportedAction: tReport("reported"),
+                    reportingAction: tReport("submitting"),
                     audio: audioLabels,
                   }}
                 />
@@ -272,6 +341,41 @@ export function FeedPageClient({ language }: { language: Language }) {
           </div>
         ) : null}
       </main>
+
+      <ReportCardDialog
+        open={pendingReportCardId !== null}
+        submitting={reportingCardId !== null}
+        error={reportErrorCode ? formatReportError(reportErrorCode) : null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingReportCardId(null);
+            setReportErrorCode(null);
+          }
+        }}
+        onConfirm={() => {
+          void handleConfirmReport();
+        }}
+        labels={{
+          title: tReport("confirmTitle"),
+          description: tReport("confirmDescription"),
+          cancel: tReport("cancel"),
+          confirm: tReport("confirm"),
+          submitting: tReport("submitting"),
+          close: tUi("close"),
+        }}
+      />
+
+      {toast ? (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            tone={toast.tone}
+            closeLabel={tUi("close")}
+            onDismiss={() => setToast(null)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

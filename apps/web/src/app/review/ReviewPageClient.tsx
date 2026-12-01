@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslations } from "next-intl";
+import { ReportCardDialog } from "@/components/features/ReportCardDialog";
 import {
   StoryReviewDeck,
   type StoryGradeResult,
 } from "@/components/features/StoryReviewDeck";
+import { Toast } from "@/components/ui/Toast";
 import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
@@ -22,6 +24,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const trpc = useTRPC();
 
   const tReview = useTranslations("study.review");
+  const tReport = useTranslations("study.report");
   const tErrors = useTranslations("study.errors");
   const tUi = useTranslations("ui");
   const tAudio = useTranslations("ui.audio");
@@ -29,6 +32,21 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const [refreshingAfterDeck, setRefreshingAfterDeck] = useState(false);
   const [lastQuietNoticeCode, setLastQuietNoticeCode] =
     useState<SrsErrorCode | null>(null);
+  const [pendingReportCardId, setPendingReportCardId] = useState<string | null>(
+    null,
+  );
+  const [reportingCardId, setReportingCardId] = useState<string | null>(null);
+  const [reportedCardIds, setReportedCardIds] = useState<
+    ReadonlySet<string>
+  >(() => new Set());
+  const [reportErrorCode, setReportErrorCode] = useState<SrsErrorCode | null>(
+    null,
+  );
+  const [toast, setToast] = useState<{
+    id: number;
+    tone: "success" | "error" | "info";
+    message: string;
+  } | null>(null);
 
   const todayQuery = useQuery({
     ...trpc.srs.today.queryOptions({ language }),
@@ -36,6 +54,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   });
 
   const reviewMutation = useMutation(trpc.srs.review.mutationOptions());
+  const reportMutation = useMutation(trpc.curriculum.report.mutationOptions());
 
   useEffect(() => {
     if (!todayQuery.isError) return;
@@ -70,6 +89,50 @@ export function ReviewPageClient({ language }: { language: Language }) {
     }
   }
 
+  function handleOpenReport(cardId: string) {
+    if (reportedCardIds.has(cardId) || reportingCardId !== null) return;
+    setReportErrorCode(null);
+    setPendingReportCardId(cardId);
+  }
+
+  async function handleConfirmReport() {
+    if (!pendingReportCardId || reportingCardId !== null) return;
+    const cardId = pendingReportCardId;
+    setReportingCardId(cardId);
+    setReportErrorCode(null);
+
+    try {
+      await reportMutation.mutateAsync({ card_id: cardId });
+      setReportedCardIds((prev) => {
+        const next = new Set(prev);
+        next.add(cardId);
+        return next;
+      });
+      setPendingReportCardId(null);
+      setToast({
+        id: Date.now(),
+        tone: "success",
+        message: tReport("thankYou"),
+      });
+    } catch (error: unknown) {
+      const code = extractSafeSrsErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace("/login?next=/review");
+        return;
+      }
+      setReportErrorCode(code);
+    } finally {
+      setReportingCardId(null);
+    }
+  }
+
+  function formatReportError(code: SrsErrorCode): string {
+    if (code === "TOO_MANY_REQUESTS") return tReport("rateLimited");
+    if (code === "NOT_FOUND") return tReport("notFound");
+    return tErrors(code);
+  }
+
   function handleDeckComplete() {
     setRefreshingAfterDeck(true);
     void todayQuery.refetch().finally(() => {
@@ -91,9 +154,13 @@ export function ReviewPageClient({ language }: { language: Language }) {
         language={language}
         loading={todayQuery.isPending || refreshingAfterDeck}
         error={errorMessage}
+        shortcutsDisabled={pendingReportCardId !== null}
         quietNotice={lastQuietNoticeCode ? tErrors(lastQuietNoticeCode) : null}
+        reportedCardIds={reportedCardIds}
+        reportingCardId={reportingCardId}
         closeHref="/feed"
         onGrade={handleGrade}
+        onReport={handleOpenReport}
         onComplete={handleDeckComplete}
         onRetry={() => {
           void todayQuery.refetch();
@@ -104,7 +171,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
           progressLabel: tReview("progressLabel"),
           tapToReveal: tReview("tapToReveal"),
           translationLabel: tReview("translationLabel"),
-          exampleLabel: tReview("exampleLabel"),
+          usageNoteLabel: tReview("usageNoteLabel"),
           gradeAgain: tReview("gradeAgain"),
           gradeGood: tReview("gradeGood"),
           againHint: tReview("againHint"),
@@ -118,6 +185,9 @@ export function ReviewPageClient({ language }: { language: Language }) {
           errorTitle: tReview("errorTitle"),
           retry: tReview("retry"),
           audioCaption: tReview("audioCaption"),
+          reportAction: tReport("action"),
+          reportedAction: tReport("reported"),
+          reportingAction: tReport("submitting"),
           audio: {
             play: tAudio("play"),
             pause: tAudio("pause"),
@@ -128,6 +198,41 @@ export function ReviewPageClient({ language }: { language: Language }) {
           },
         }}
       />
+
+      <ReportCardDialog
+        open={pendingReportCardId !== null}
+        submitting={reportingCardId !== null}
+        error={reportErrorCode ? formatReportError(reportErrorCode) : null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingReportCardId(null);
+            setReportErrorCode(null);
+          }
+        }}
+        onConfirm={() => {
+          void handleConfirmReport();
+        }}
+        labels={{
+          title: tReport("confirmTitle"),
+          description: tReport("confirmDescription"),
+          cancel: tReport("cancel"),
+          confirm: tReport("confirm"),
+          submitting: tReport("submitting"),
+          close: tUi("close"),
+        }}
+      />
+
+      {toast ? (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            tone={toast.tone}
+            closeLabel={tUi("close")}
+            onDismiss={() => setToast(null)}
+          />
+        </div>
+      ) : null}
     </main>
   );
 }

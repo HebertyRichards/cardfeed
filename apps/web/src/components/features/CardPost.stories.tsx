@@ -5,9 +5,22 @@ import { CardPost } from "./CardPost";
 const SAMPLE_CARD: StudyCardOut = {
   card_id: "11111111-1111-4111-8111-111111111111",
   level: "A1",
-  front: "Could I get a coffee to go, please?",
-  back: "Posso pedir um café para viagem, por favor?",
-  example: "I usually get a coffee to go before work.",
+  front: "actually",
+  back: "na verdade",
+  example: "Actually, I moved here last year.",
+  example_back: "Na verdade, eu me mudei para cá no ano passado.",
+  usage_note:
+    "Falso cognato: significa 'na verdade', não 'atualmente' (currently).",
+};
+
+const FALLBACK_WORD_CARD: StudyCardOut = {
+  card_id: "22222222-2222-4222-8222-222222222222",
+  level: "A1",
+  front: "commute",
+  back: "trajeto diário",
+  example: "She takes the train to work every morning.",
+  example_back: "Ela pega o trem para o trabalho todas as manhãs.",
+  usage_note: null,
 };
 
 const SILENT_WAV =
@@ -36,15 +49,31 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
-export const WithAudio: Story = {
+export const WithReportAndGradeActions: Story = {
   args: {
-    audioUrl: SILENT_WAV,
+    onGrade: () => {},
+    onReport: () => {},
   },
 };
 
-export const WithGradeActions: Story = {
+export const Reported: Story = {
   args: {
+    reported: true,
     onGrade: () => {},
+    onReport: () => {},
+  },
+};
+
+export const FallbackWordWithoutUsageNote: Story = {
+  args: {
+    card: FALLBACK_WORD_CARD,
+    onReport: () => {},
+  },
+};
+
+export const WithAudio: Story = {
+  args: {
+    audioUrl: SILENT_WAV,
   },
 };
 
@@ -73,5 +102,6 @@ export const Disabled: Story = {
   args: {
     disabled: true,
     onGrade: () => {},
+    onReport: () => {},
   },
 };

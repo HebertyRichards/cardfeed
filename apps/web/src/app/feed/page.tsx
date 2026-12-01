@@ -34,9 +34,11 @@ async function FeedSection() {
       nav: allMessages.study.nav,
       progress: allMessages.study.progress,
       feed: allMessages.study.feed,
+      report: allMessages.study.report,
       errors: allMessages.study.errors,
     },
     ui: {
+      close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,
       textReveal: allMessages.ui.textReveal,
       audio: allMessages.ui.audio,

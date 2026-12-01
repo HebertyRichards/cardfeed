@@ -20,14 +20,26 @@ describe("srs schemas", () => {
         {
           card_id: CARD_ID,
           level: "A1",
-          front: "Good morning",
-          back: "Bom dia",
-          example: "Good morning, everyone!",
+          front: "actually",
+          back: "na verdade",
+          example: "Actually, I live nearby.",
+          example_back: "Na verdade, eu moro por perto.",
+          usage_note: "Falso cognato: não significa atualmente.",
           ease: 2.5,
         },
       ],
-      reviews: [],
-      reviews_total: 0,
+      reviews: [
+        {
+          card_id: CARD_ID,
+          level: "A1",
+          front: "morning",
+          back: "manhã",
+          example: "Good morning, everyone!",
+          example_back: "Bom dia, pessoal!",
+          usage_note: null,
+        },
+      ],
+      reviews_total: 1,
     });
 
     expect(parsed).toEqual({
@@ -39,13 +51,25 @@ describe("srs schemas", () => {
         {
           card_id: CARD_ID,
           level: "A1",
-          front: "Good morning",
-          back: "Bom dia",
-          example: "Good morning, everyone!",
+          front: "actually",
+          back: "na verdade",
+          example: "Actually, I live nearby.",
+          example_back: "Na verdade, eu moro por perto.",
+          usage_note: "Falso cognato: não significa atualmente.",
         },
       ],
-      reviews: [],
-      reviews_total: 0,
+      reviews: [
+        {
+          card_id: CARD_ID,
+          level: "A1",
+          front: "morning",
+          back: "manhã",
+          example: "Good morning, everyone!",
+          example_back: "Bom dia, pessoal!",
+          usage_note: null,
+        },
+      ],
+      reviews_total: 1,
     });
     expect("internal_flag" in parsed).toBe(false);
     expect("ease" in parsed.new[0]!).toBe(false);

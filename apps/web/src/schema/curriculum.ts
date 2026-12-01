@@ -30,3 +30,13 @@ export const CardSchema = z.object({
   example: z.string(),
 });
 export type Card = z.infer<typeof CardSchema>;
+
+export const ReportCardInSchema = z.strictObject({
+  card_id: z.uuid(),
+});
+export type ReportCardIn = z.infer<typeof ReportCardInSchema>;
+
+export const ReportCardOutSchema = z.object({
+  reported: z.literal(true),
+});
+export type ReportCardOut = z.infer<typeof ReportCardOutSchema>;

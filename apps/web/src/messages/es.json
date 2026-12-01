@@ -153,7 +153,8 @@
       "show": "Mostrar traducción",
       "hide": "Ocultar traducción",
       "loading": "Cargando contenido...",
-      "exampleLabel": "Ejemplo"
+      "exampleLabel": "Ejemplo",
+      "usageNoteLabel": "Nota de uso"
     },
     "audio": {
       "play": "Reproducir audio",
@@ -263,9 +264,10 @@
       "description": "Repasa tus cards vencidos en formato de stories.",
       "closeLabel": "Volver al feed",
       "progressLabel": "Progreso del repaso",
-      "tapToReveal": "Toca para revelar traducción y ejemplo",
+      "tapToReveal": "Toca para revelar la traducción",
       "translationLabel": "Traducción",
       "exampleLabel": "Ejemplo",
+      "usageNoteLabel": "Nota de uso",
       "gradeAgain": "Otra vez",
       "gradeGood": "Bien",
       "againHint": "←",
@@ -279,6 +281,18 @@
       "errorTitle": "No se pudieron cargar tus repasos",
       "retry": "Intentar de nuevo",
       "audioCaption": "Audio de catálogo"
+    },
+    "report": {
+      "action": "Reportar un problema",
+      "reported": "Reportado",
+      "confirmTitle": "¿Reportar un problema con este card?",
+      "confirmDescription": "Este card se marcará para revisión del equipo y seguirá disponible en tu estudio.",
+      "cancel": "Cancelar",
+      "confirm": "Reportar problema",
+      "submitting": "Enviando...",
+      "thankYou": "¡Gracias! Este card fue marcado para revisión.",
+      "rateLimited": "Alcanzaste el límite diario de reportes. Intenta de nuevo mañana.",
+      "notFound": "Este card no está disponible para reportar."
     },
     "errors": {
       "CARD_NOT_DUE": "Este card todavía no vence para repaso.",

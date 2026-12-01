@@ -153,7 +153,8 @@
       "show": "Show translation",
       "hide": "Hide translation",
       "loading": "Loading content...",
-      "exampleLabel": "Example"
+      "exampleLabel": "Example",
+      "usageNoteLabel": "Usage note"
     },
     "audio": {
       "play": "Play audio",
@@ -263,9 +264,10 @@
       "description": "Review your due cards as full-screen stories.",
       "closeLabel": "Back to feed",
       "progressLabel": "Review progress",
-      "tapToReveal": "Tap to reveal translation and example",
+      "tapToReveal": "Tap to reveal translation",
       "translationLabel": "Translation",
       "exampleLabel": "Example",
+      "usageNoteLabel": "Usage note",
       "gradeAgain": "Again",
       "gradeGood": "Good",
       "againHint": "←",
@@ -279,6 +281,18 @@
       "errorTitle": "Could not load your reviews",
       "retry": "Try again",
       "audioCaption": "Catalog audio"
+    },
+    "report": {
+      "action": "Report a problem",
+      "reported": "Reported",
+      "confirmTitle": "Report a problem with this card?",
+      "confirmDescription": "This card will be flagged for an admin to review and will stay in your study queue.",
+      "cancel": "Cancel",
+      "confirm": "Report problem",
+      "submitting": "Sending...",
+      "thankYou": "Thanks! This card has been flagged for review.",
+      "rateLimited": "You reached the daily report limit. Try again tomorrow.",
+      "notFound": "This card is not available to report."
     },
     "errors": {
       "CARD_NOT_DUE": "This card is not due for review yet.",

@@ -19,32 +19,41 @@ const SAMPLE_TODAY_QUEUE = {
     {
       card_id: CARD_NEW_1,
       level: "A1",
-      front: "Could I get a coffee to go, please?",
-      back: "Posso pedir um café para viagem, por favor?",
-      example: "I usually get a coffee to go before work.",
+      front: "actually",
+      back: "na verdade",
+      example: "Actually, I moved here last year.",
+      example_back: "Na verdade, eu me mudei para cá no ano passado.",
+      usage_note:
+        "Falso cognato: significa na verdade, não atualmente (currently).",
     },
     {
       card_id: CARD_NEW_2,
       level: "A1",
-      front: "Where is the nearest subway station?",
-      back: "Onde fica a estação de metrô mais próxima?",
-      example: "Excuse me, where is the nearest subway station?",
+      front: "commute",
+      back: "trajeto diário",
+      example: "She takes the train to work every morning.",
+      example_back: "Ela pega o trem para o trabalho todas as manhãs.",
+      usage_note: null,
     },
   ],
   reviews: [
     {
       card_id: CARD_REV_1,
       level: "A1",
-      front: "Good morning",
-      back: "Bom dia",
+      front: "morning",
+      back: "manhã",
       example: "Good morning, everyone!",
+      example_back: "Bom dia, pessoal!",
+      usage_note: "Cumprimento usado antes do meio-dia.",
     },
     {
       card_id: CARD_REV_2,
       level: "A1",
-      front: "Thank you very much",
-      back: "Muito obrigado",
+      front: "help",
+      back: "ajuda",
       example: "Thank you very much for your help.",
+      example_back: "Muito obrigado pela sua ajuda.",
+      usage_note: null,
     },
   ],
   reviews_total: 2,
@@ -121,7 +130,7 @@ test.describe("daily feed and story review flows", () => {
   });
 
   for (const viewport of VIEWPORTS) {
-    test(`daily feed and story review end-to-end flow (${viewport.name})`, async ({
+    test(`daily feed, report flow and story review end-to-end (${viewport.name})`, async ({
       context,
       page,
     }) => {
@@ -133,6 +142,7 @@ test.describe("daily feed and story review flows", () => {
 
       let todayCallCount = 0;
       const reviewPayloads: unknown[] = [];
+      const reportPayloads: unknown[] = [];
 
       await page.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
@@ -167,6 +177,36 @@ test.describe("daily feed and story review flows", () => {
           return;
         }
 
+        if (url.includes("curriculum.report")) {
+          const parsedBody = route.request().postDataJSON() as Record<
+            string,
+            { card_id: string }
+          >;
+          const item = parsedBody["0"];
+          reportPayloads.push(item);
+
+          if (item?.card_id === CARD_NEW_2) {
+            await route.fulfill({
+              status: 429,
+              contentType: "application/json",
+              body: trpcBatchError(
+                "TOO_MANY_REQUESTS",
+                "TOO_MANY_REQUESTS",
+                429,
+                "curriculum.report",
+              ),
+            });
+            return;
+          }
+
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: trpcBatchSuccess({ reported: true }),
+          });
+          return;
+        }
+
         await route.continue();
       });
 
@@ -177,27 +217,83 @@ test.describe("daily feed and story review flows", () => {
       await expect(page.getByTestId("daily-new-count")).toHaveText("2/5");
       await expect(page.getByTestId("daily-reviews-count")).toHaveText("2");
 
+      // Card 1: sentence shown with highlighted word (case-insensitive match at start)
       const firstPost = page.getByTestId("card-post").first();
-      await expect(firstPost).toContainText(
-        "Could I get a coffee to go, please?",
+      await expect(firstPost.getByTestId("card-post-sentence")).toContainText(
+        "Actually, I moved here last year.",
       );
+      await expect(firstPost.getByTestId("highlighted-word")).toHaveText(
+        "Actually",
+      );
+      await expect(
+        firstPost.getByTestId("card-post-fallback-word"),
+      ).toHaveCount(0);
       await expect(firstPost).not.toContainText(
-        "Posso pedir um café para viagem, por favor?",
+        "Na verdade, eu me mudei para cá no ano passado.",
       );
+      await expect(firstPost.getByTestId("usage-note")).toHaveCount(0);
       // Cards have no audio yet, so the play button must stay hidden.
       await expect(
         firstPost.getByRole("button", { name: /Reproduzir áudio/i }),
       ).toHaveCount(0);
 
+      // Tap to reveal sentence translation, word translation, and usage note
       await firstPost
         .getByRole("button", { name: "Mostrar tradução" })
         .click();
       await expect(firstPost).toContainText(
-        "Posso pedir um café para viagem, por favor?",
+        "Na verdade, eu me mudei para cá no ano passado.",
       );
-      await expect(firstPost).toContainText(
-        "I usually get a coffee to go before work.",
+      await expect(firstPost).toContainText("actually:");
+      await expect(firstPost).toContainText("na verdade");
+      await expect(firstPost.getByTestId("usage-note")).toContainText(
+        "Falso cognato: significa na verdade, não atualmente (currently).",
       );
+
+      // Card 2: missing word in sentence shows sentence + word below it, and no usage note
+      const secondPost = page.getByTestId("card-post").nth(1);
+      await expect(secondPost.getByTestId("card-post-sentence")).toContainText(
+        "She takes the train to work every morning.",
+      );
+      await expect(secondPost.getByTestId("highlighted-word")).toHaveCount(0);
+      await expect(
+        secondPost.getByTestId("card-post-fallback-word"),
+      ).toHaveText("commute");
+      await secondPost
+        .getByRole("button", { name: "Mostrar tradução" })
+        .click();
+      await expect(secondPost).toContainText(
+        "Ela pega o trem para o trabalho todas as manhãs.",
+      );
+      await expect(secondPost).toContainText("trajeto diário");
+      await expect(secondPost.getByTestId("usage-note")).toHaveCount(0);
+
+      // Report card 1 behind confirm dialog (no free-text field) -> 204 toast + disabled button + card stays
+      const firstReportBtn = firstPost.getByTestId("card-report-button");
+      await firstReportBtn.click();
+      const reportDialog = page.getByTestId("report-card-dialog");
+      await expect(reportDialog).toBeVisible();
+      await expect(reportDialog.getByRole("textbox")).toHaveCount(0);
+      await reportDialog.getByTestId("report-confirm-button").click();
+
+      await expect(reportDialog).toHaveCount(0);
+      await expect(page.getByTestId("toast")).toContainText(
+        "Obrigado! Este card foi sinalizado para revisão.",
+      );
+      await expect(firstReportBtn).toBeDisabled();
+      await expect(firstPost).toBeVisible();
+
+      // Report card 2 -> 429 explains daily report limit was reached
+      const secondReportBtn = secondPost.getByTestId("card-report-button");
+      await secondReportBtn.click();
+      await expect(reportDialog).toBeVisible();
+      await reportDialog.getByTestId("report-confirm-button").click();
+      await expect(
+        reportDialog.getByTestId("report-dialog-error"),
+      ).toContainText("limite diário");
+      await reportDialog.getByRole("button", { name: "Cancelar" }).click();
+      await expect(reportDialog).toHaveCount(0);
+      await expect(secondReportBtn).toBeEnabled();
 
       const feedHasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
@@ -209,8 +305,11 @@ test.describe("daily feed and story review flows", () => {
       await expect(page).toHaveURL(/\/review$/);
 
       await expect(page.getByTestId("story-card-front")).toHaveText(
-        "Good morning",
+        "Good morning, everyone!",
       );
+      await expect(
+        page.getByTestId("story-card-front").getByTestId("highlighted-word"),
+      ).toHaveText("morning");
       await expect(page.getByTestId("story-progress-counter")).toHaveText(
         "1 / 2",
       );
@@ -219,14 +318,17 @@ test.describe("daily feed and story review flows", () => {
         page.getByRole("button", { name: /Reproduzir áudio/i }),
       ).toHaveCount(0);
 
-      // Tap to reveal back and example
+      // Tap to reveal sentence translation, word translation, and usage note
       await page.getByTestId("story-reveal-button").click();
       await expect(page.getByTestId("story-card-revealed")).toContainText(
-        "Bom dia",
+        "Bom dia, pessoal!",
       );
       await expect(page.getByTestId("story-card-revealed")).toContainText(
-        "Good morning, everyone!",
+        "manhã",
       );
+      await expect(
+        page.getByTestId("story-card-revealed").getByTestId("usage-note"),
+      ).toContainText("Cumprimento usado antes do meio-dia.");
 
       const reviewHasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
@@ -236,7 +338,7 @@ test.describe("daily feed and story review flows", () => {
       // ArrowRight => good
       await page.keyboard.press("ArrowRight");
       await expect(page.getByTestId("story-card-front")).toHaveText(
-        "Thank you very much",
+        "Thank you very much for your help.",
       );
       await expect(page.getByTestId("story-progress-counter")).toHaveText(
         "2 / 2",
@@ -250,6 +352,10 @@ test.describe("daily feed and story review flows", () => {
       );
 
       expect(todayCallCount).toBeGreaterThanOrEqual(2);
+      expect(reportPayloads).toEqual([
+        { card_id: CARD_NEW_1 },
+        { card_id: CARD_NEW_2 },
+      ]);
       expect(reviewPayloads).toEqual([
         { card_id: CARD_REV_1, grade: "good" },
         { card_id: CARD_REV_2, grade: "again" },
@@ -310,7 +416,7 @@ test.describe("daily feed and story review flows", () => {
     assertSecurityHeaders(response);
 
     await expect(page.getByTestId("story-card-front")).toHaveText(
-      "Good morning",
+      "Good morning, everyone!",
     );
     await page.getByTestId("story-grade-good").click();
 
@@ -318,7 +424,7 @@ test.describe("daily feed and story review flows", () => {
       "Este card ainda não está vencido para revisão.",
     );
     await expect(page.getByTestId("story-card-front")).toHaveText(
-      "Thank you very much",
+      "Thank you very much for your help.",
     );
 
     await page.getByTestId("story-grade-again").click();

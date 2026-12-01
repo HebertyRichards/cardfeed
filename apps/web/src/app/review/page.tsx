@@ -31,9 +31,11 @@ async function ReviewSection() {
   const clientMessages = {
     study: {
       review: allMessages.study.review,
+      report: allMessages.study.report,
       errors: allMessages.study.errors,
     },
     ui: {
+      close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,
       audio: allMessages.ui.audio,
     },

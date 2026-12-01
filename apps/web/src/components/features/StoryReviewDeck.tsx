@@ -7,6 +7,8 @@ import {
   Check,
   CheckCircle2,
   Eye,
+  Flag,
+  Info,
   RefreshCw,
   RotateCcw,
   X,
@@ -14,6 +16,7 @@ import {
 import { useFormatter } from "next-intl";
 import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { Button } from "@/components/ui/button";
+import { HighlightedSentence } from "@/components/ui/HighlightedSentence";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -28,9 +31,9 @@ const DEFAULT_LABELS = {
   closeLabel: "Voltar ao feed",
   levelPrefix: "Nível",
   progressLabel: "Progresso da revisão",
-  tapToReveal: "Toque para revelar tradução e exemplo",
+  tapToReveal: "Toque para revelar a tradução",
   translationLabel: "Tradução",
-  exampleLabel: "Exemplo",
+  usageNoteLabel: "Nota de uso",
   gradeAgain: "De novo",
   gradeGood: "Bom",
   againHint: "←",
@@ -44,6 +47,9 @@ const DEFAULT_LABELS = {
   errorTitle: "Não foi possível carregar suas revisões",
   retry: "Tentar novamente",
   audioCaption: "Áudio de catálogo",
+  reportAction: "Reportar problema",
+  reportedAction: "Problema reportado",
+  reportingAction: "Reportando...",
   audio: {
     play: "Reproduzir áudio",
     pause: "Pausar áudio",
@@ -66,9 +72,13 @@ export function StoryReviewDeck({
   loading = false,
   error = null,
   disabled = false,
+  shortcutsDisabled = false,
   quietNotice = null,
+  reportedCardIds,
+  reportingCardId = null,
   closeHref = "/feed",
   onGrade,
+  onReport,
   onComplete,
   onRetry,
   labels,
@@ -81,9 +91,13 @@ export function StoryReviewDeck({
   loading?: boolean;
   error?: string | null;
   disabled?: boolean;
+  shortcutsDisabled?: boolean;
   quietNotice?: string | null;
+  reportedCardIds?: ReadonlySet<string>;
+  reportingCardId?: string | null;
   closeHref?: string;
   onGrade?: (cardId: string, grade: ReviewGrade) => Promise<StoryGradeResult>;
+  onReport?: (cardId: string) => void;
   onComplete?: () => void;
   onRetry?: () => void;
   labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio">> & {
@@ -117,6 +131,12 @@ export function StoryReviewDeck({
   const currentCard = cards[currentIndex] ?? null;
   const audioId = currentCard ? `story-review:${currentCard.card_id}` : null;
   const audioUrl = currentCard ? (audioUrls?.[currentCard.card_id] ?? null) : null;
+  const isCurrentReported = currentCard
+    ? (reportedCardIds?.has(currentCard.card_id) ?? false)
+    : false;
+  const isCurrentReporting = currentCard
+    ? reportingCardId === currentCard.card_id
+    : false;
 
   const isPlaying = useAudioPlayerStore((state) =>
     audioId !== null ? state.activeId === audioId : false,
@@ -171,7 +191,9 @@ export function StoryReviewDeck({
   );
 
   useEffect(() => {
-    if (loading || error || !currentCard || disabled) return;
+    if (loading || error || !currentCard || disabled || shortcutsDisabled) {
+      return;
+    }
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -204,7 +226,7 @@ export function StoryReviewDeck({
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [currentCard, disabled, error, loading, submitGrade]);
+  }, [currentCard, disabled, error, loading, shortcutsDisabled, submitGrade]);
 
   function handlePointerDown(event: React.PointerEvent<HTMLDivElement>) {
     if (disabled || submitting || !currentCard) return;
@@ -484,17 +506,20 @@ export function StoryReviewDeck({
           ) : null}
 
           <div className="flex flex-1 flex-col items-center justify-center gap-5 py-6 text-center">
-            <h1
-              data-testid="story-card-front"
-              className="font-display text-3xl leading-snug font-semibold tracking-tight text-card-foreground sm:text-4xl"
-            >
-              {currentCard.front}
-            </h1>
+            <HighlightedSentence
+              sentence={currentCard.example}
+              word={currentCard.front}
+              as="h1"
+              align="center"
+              sentenceTestId="story-card-front"
+              fallbackWordTestId="story-card-fallback-word"
+              sentenceClassName="text-2xl sm:text-3xl"
+            />
 
             {audioUrl && audioId ? (
               <AudioPlayer
                 src={audioUrl}
-                label={currentCard.front}
+                label={currentCard.example}
                 caption={`${text.audioCaption} · ${language}`}
                 disabled={disabled || submitting}
                 isPlaying={isPlaying}
@@ -511,7 +536,7 @@ export function StoryReviewDeck({
             ) : null}
           </div>
 
-          <div className="border-t border-border pt-4">
+          <div className="space-y-3 border-t border-border pt-4">
             {revealed ? (
               <div
                 data-testid="story-card-revealed"
@@ -521,16 +546,35 @@ export function StoryReviewDeck({
                   <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-wider text-muted-foreground">
                     {text.translationLabel}
                   </p>
-                  <p className="mt-1 text-lg font-semibold text-card-foreground">
-                    {currentCard.back}
+                  <p className="mt-1 text-base leading-snug font-semibold text-card-foreground sm:text-lg">
+                    {currentCard.example_back}
                   </p>
                 </div>
                 <div className="rounded-lg bg-secondary/60 px-3.5 py-2.5 text-sm text-foreground">
-                  <span className="mr-1.5 font-semibold text-muted-foreground">
-                    {text.exampleLabel}:
+                  <span className="mr-1.5 font-semibold text-foreground">
+                    {currentCard.front}:
                   </span>
-                  <span>{currentCard.example}</span>
+                  <span className="text-muted-foreground">
+                    {currentCard.back}
+                  </span>
                 </div>
+                {currentCard.usage_note ? (
+                  <aside
+                    data-testid="usage-note"
+                    className="flex items-start gap-2 rounded-lg border border-warning/35 border-l-2 border-l-warning bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning-text"
+                  >
+                    <Info
+                      className="mt-0.5 size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider">
+                        {text.usageNoteLabel}
+                      </p>
+                      <p>{currentCard.usage_note}</p>
+                    </div>
+                  </aside>
+                ) : null}
               </div>
             ) : (
               <button
@@ -545,6 +589,36 @@ export function StoryReviewDeck({
                 <span>{text.tapToReveal}</span>
               </button>
             )}
+
+            {onReport ? (
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  data-testid="story-report-button"
+                  disabled={
+                    disabled ||
+                    submitting ||
+                    isCurrentReported ||
+                    isCurrentReporting
+                  }
+                  onClick={() => onReport(currentCard.card_id)}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+                >
+                  {isCurrentReported ? (
+                    <Check className="size-3.5" aria-hidden="true" />
+                  ) : (
+                    <Flag className="size-3.5" aria-hidden="true" />
+                  )}
+                  <span>
+                    {isCurrentReporting
+                      ? text.reportingAction
+                      : isCurrentReported
+                        ? text.reportedAction
+                        : text.reportAction}
+                  </span>
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
       </div>

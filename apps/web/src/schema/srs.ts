@@ -10,6 +10,8 @@ export const StudyCardOutSchema = z.object({
   front: z.string(),
   back: z.string(),
   example: z.string(),
+  example_back: z.string(),
+  usage_note: z.string().nullable(),
 });
 export type StudyCardOut = z.infer<typeof StudyCardOutSchema>;
 

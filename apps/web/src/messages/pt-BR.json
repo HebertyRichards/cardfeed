@@ -153,7 +153,8 @@
       "show": "Mostrar tradução",
       "hide": "Ocultar tradução",
       "loading": "Carregando conteúdo...",
-      "exampleLabel": "Exemplo"
+      "exampleLabel": "Exemplo",
+      "usageNoteLabel": "Nota de uso"
     },
     "audio": {
       "play": "Reproduzir áudio",
@@ -263,9 +264,10 @@
       "description": "Revise seus cards vencidos em formato de stories.",
       "closeLabel": "Voltar ao feed",
       "progressLabel": "Progresso da revisão",
-      "tapToReveal": "Toque para revelar tradução e exemplo",
+      "tapToReveal": "Toque para revelar a tradução",
       "translationLabel": "Tradução",
       "exampleLabel": "Exemplo",
+      "usageNoteLabel": "Nota de uso",
       "gradeAgain": "De novo",
       "gradeGood": "Bom",
       "againHint": "←",
@@ -279,6 +281,18 @@
       "errorTitle": "Não foi possível carregar suas revisões",
       "retry": "Tentar novamente",
       "audioCaption": "Áudio de catálogo"
+    },
+    "report": {
+      "action": "Reportar problema",
+      "reported": "Problema reportado",
+      "confirmTitle": "Reportar um problema neste card?",
+      "confirmDescription": "O card será sinalizado para revisão pela equipe e continuará disponível no seu estudo.",
+      "cancel": "Cancelar",
+      "confirm": "Reportar problema",
+      "submitting": "Enviando...",
+      "thankYou": "Obrigado! Este card foi sinalizado para revisão.",
+      "rateLimited": "Você atingiu o limite diário de denúncias. Tente novamente amanhã.",
+      "notFound": "Este card não está disponível para denúncia."
     },
     "errors": {
       "CARD_NOT_DUE": "Este card ainda não está vencido para revisão.",

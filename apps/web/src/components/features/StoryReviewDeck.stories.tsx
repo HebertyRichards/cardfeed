@@ -6,16 +6,21 @@ const SAMPLE_CARDS: StudyCardOut[] = [
   {
     card_id: "11111111-1111-4111-8111-111111111111",
     level: "A1",
-    front: "Could I get a coffee to go, please?",
-    back: "Posso pedir um café para viagem, por favor?",
-    example: "I usually get a coffee to go before work.",
+    front: "actually",
+    back: "na verdade",
+    example: "Actually, I moved here last year.",
+    example_back: "Na verdade, eu me mudei para cá no ano passado.",
+    usage_note:
+      "Falso cognato: significa 'na verdade', não 'atualmente' (currently).",
   },
   {
     card_id: "22222222-2222-4222-8222-222222222222",
     level: "A1",
-    front: "Where is the nearest subway station?",
-    back: "Onde fica a estação de metrô mais próxima?",
+    front: "station",
+    back: "estação",
     example: "Excuse me, where is the nearest subway station?",
+    example_back: "Com licença, onde fica a estação de metrô mais próxima?",
+    usage_note: null,
   },
 ];
 
@@ -32,6 +37,7 @@ const meta = {
     cards: SAMPLE_CARDS,
     language: "en-US",
     onGrade: async () => ({ status: "ok" }),
+    onReport: () => {},
   },
 } satisfies Meta<typeof StoryReviewDeck>;
 
@@ -45,6 +51,12 @@ export const WithAudio: Story = {
     audioUrls: {
       "11111111-1111-4111-8111-111111111111": SILENT_WAV,
     },
+  },
+};
+
+export const ReportedCard: Story = {
+  args: {
+    reportedCardIds: new Set(["11111111-1111-4111-8111-111111111111"]),
   },
 };
 

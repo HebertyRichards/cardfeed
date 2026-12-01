@@ -1,12 +1,14 @@
 import "server-only";
 import { createCallerFactory, createTRPCRouter } from "./init";
 import { authRouter } from "./routers/auth";
+import { curriculumRouter } from "./routers/curriculum";
 import { examsRouter } from "./routers/exams";
 import { healthRouter } from "./routers/health";
 import { srsRouter } from "./routers/srs";
 
 export const appRouter = createTRPCRouter({
   auth: authRouter,
+  curriculum: curriculumRouter,
   exams: examsRouter,
   health: healthRouter,
   srs: srsRouter,
