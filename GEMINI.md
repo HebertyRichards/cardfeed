@@ -12,11 +12,21 @@ in your final message. Start a step only when every step it depends on is `done`
 
 ## Web layout
 
-- Every route has `page.tsx` (Server Component: loads session and initial data) and `PageClient.tsx`
-  (`"use client"`).
-- `src/components/ui/`: reusable primitives (`Button`, `AudioPlayer`, `LevelBadge`...).
+- Pages are Server Components. `"use client"` goes only on the smallest component that needs state or events;
+  no per-page client wrapper files.
+- Tailwind CSS. The only stylesheet is `src/app/globals.css` (tokens for colors, fonts, radii, light and dark);
+  no CSS modules or other `.css` files.
+- `src/components/ui/`: shadcn/ui components. Use the registry component when it exists; build our own only when
+  it doesn't, and reuse it everywhere.
 - `src/components/features/`: domain compositions (`CardPost`, `StoryReviewDeck`, `LevelExamRunner`...).
-- Colors, fonts and spacing are tokens in `src/app/globals.css`; components use the tokens.
+- Every page exports `metadata` (or `generateMetadata`). The app has `robots.ts`, `sitemap.ts`, `not-found.tsx`,
+  `error.tsx` and `global-error.tsx`. Every async section has a skeleton (`loading.tsx` or a `Skeleton`
+  in `Suspense`).
+- i18n strings live in JSON files (`src/messages/<locale>.json`), loaded on the server; never TS objects bundled
+  into the client.
+- Keep types light: infer from Zod schemas and component props; no interfaces or prop types that only forward
+  values, and no prop drilling (fetch on the server where the data is used).
+- Tests cover logic (`src/lib`, BFF route handlers, security headers), not component markup.
 
 ## Rules
 
@@ -105,7 +115,7 @@ Done when make check passes in apps/api and roadmap marks 1.3 done.
 
 ```text
 Read GEMINI.md and CONTEXT.md (BR-002, BR-003; use the Language section terms).
-1. /feed: page.tsx loads the day's new cards and review count on the server; PageClient.tsx shows them as posts
+1. /feed: page.tsx loads the day's new cards and review count on the server and renders them as posts
    (features/CardPost) with a collapsible translation and audio.
 2. /review: full-screen StoryReviewDeck, one card at a time, gestures and keyboard; answers send only the card id
    and the answer; the server computes the next due_at.
