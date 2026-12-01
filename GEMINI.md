@@ -1,3 +1,152 @@
-@AGENTS.md
+# GEMINI.md
 
-<!-- Regras compartilhadas ficam no AGENTS.md. Tarefas do Antigravity: docs/antigravity.md. -->
+Instructions for Antigravity in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
+[DECISIONS.md](DECISIONS.md). Steps and owners: the roadmap in [README.md](README.md).
+
+## Your scope
+
+You own the frontend (`apps/web`, later `apps/mobile`) and two backend modules: `curriculum` (with its seed) and
+`feed`. Claude Code owns `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio` and infra, and reviews the
+security of your backend work. Don't change those modules; if a task needs a change there, stop and describe it
+in your final message. Start a step only when every step it depends on is `done` in the roadmap.
+
+## Web layout
+
+- Every route has `page.tsx` (Server Component: loads session and initial data) and `PageClient.tsx`
+  (`"use client"`).
+- `src/components/ui/`: reusable primitives (`Button`, `AudioPlayer`, `LevelBadge`...).
+- `src/components/features/`: domain compositions (`CardPost`, `StoryReviewDeck`, `LevelExamRunner`...).
+- Colors, fonts and spacing are tokens in `src/app/globals.css`; components use the tokens.
+
+## Rules
+
+- **The frontend only shows.** Score, quota, plan, level, dates and `due_at` come from the API; never compute or
+  send them. Requests send ids and answers, nothing else.
+- The browser talks only to the Next.js server (D-004). The session id lives in an `HttpOnly` cookie; never in
+  `localStorage`, JSON or a URL. Mutations carry a CSRF token.
+- Zod validates every API response at the boundary. TypeScript `strict`, no `any`.
+- AI output is plain text: never `dangerouslySetInnerHTML` or `innerHTML`.
+- Redirects only to internal paths (start with `/`, not `//`).
+- Mobile first: base CSS is the phone, media queries use `min-width`; check at 360px. Contrast WCAG AA. Avoid
+  the generic AI-template look (purple gradients, identical cards, emoji as icons).
+- User-facing text goes through i18n (pt-BR first). Code, comments and docs in English. Don't mention other
+  projects or repositories in this repo's docs.
+- Backend modules you own follow D-002: own tables, public `service.py`, no JOIN into other modules' tables.
+- One commit per step, Conventional Commits, no `Co-Authored-By` line. Set the step to `done` in the README
+  roadmap in the same commit.
+
+## Tasks
+
+Paste one block at a time into a new Antigravity conversation at the repo root.
+
+### 0.4 Web skeleton (after 0.3)
+
+```text
+Read GEMINI.md, CONTEXT.md and D-004 in DECISIONS.md.
+Create apps/web with Next.js (App Router, src/ dir), TypeScript strict, pnpm, ESLint, Vitest.
+1. Security headers in next.config: CSP with frame-ancestors 'none', X-Frame-Options DENY, nosniff, HSTS,
+   Referrer-Policy; poweredByHeader false.
+2. Server-only API client (src/lib/api.ts, import "server-only") that reads API_URL from env, sets a timeout and
+   validates responses with Zod.
+3. Home route as page.tsx + PageClient.tsx that shows the API /health/ready status.
+4. apps/web/.env.example with API_URL (no value). Scripts: dev, build, lint, typecheck, test, and check (all).
+5. Add the web commands to the README table.
+Done when pnpm check passes and the README roadmap marks 0.4 done. Commit: feat(web): Next.js skeleton.
+```
+
+### 1.0 Visual identity and UI primitives (after 0.4)
+
+```text
+Read GEMINI.md and CONTEXT.md.
+Language app that looks like a social network: cards as feed posts, reviews as stories.
+1. Tokens (colors, type, spacing, radii) in apps/web/src/app/globals.css, light and dark, WCAG AA.
+2. Primitives in src/components/ui/: Button, Avatar, Modal, ProgressBar, LevelBadge, QuotaBadge, TextReveal,
+   AudioPlayer (receives a URL already resolved by the server).
+3. A dev-only /design page showing every primitive and state (loading, error, disabled).
+Done when pnpm check passes, /design works at 360px and desktop, roadmap marks 1.0 done.
+Commit: feat(web): visual identity and UI primitives.
+```
+
+### 1.2 Session BFF (after 1.1)
+
+```text
+Read GEMINI.md and D-004, D-005 in DECISIONS.md.
+1. Route handlers in src/app/api/auth/ call the API server-side and store the session id in an HttpOnly, Secure,
+   SameSite=Lax cookie. The browser never receives the id in JSON.
+2. CSRF token on mutations and Origin check.
+3. Server-only helper that reads the session for page.tsx; no session redirects to /login with next= only for
+   internal paths.
+4. New QueryClient per server request; queryClient.clear() on logout and on any 401; private query keys include
+   the userId.
+5. /login and /signup screens with the generic error "incorrect email or password" and a "Sign in with Google"
+   button that starts the flow on the server.
+Done when pnpm check passes, login/logout work against the local API, roadmap marks 1.2 done.
+```
+
+### 1.3 Curriculum module, backend (after 1.1)
+
+```text
+Read GEMINI.md, CONTEXT.md (BR-001, BR-007) and D-002 in DECISIONS.md.
+Create apps/api/app/modules/curriculum/.
+1. Table curriculum_cards (UUID id, language_code enum, cefr_level enum, sequence_order, front_text, back_text,
+   example_text, nullable audio_asset_id), UNIQUE(language_code, cefr_level, sequence_order). Reviewed Alembic
+   migration.
+2. service.py with the public functions srs needs (list a level's cards in order, fetch by ids with WHERE id IN).
+3. Read routes cached in Redis at catalog:{lang}:{level} (fall back to the DB if Redis fails); write routes
+   admin-only.
+4. en-US A1 and A2 seed (at least 20 cards each) as a script, never run at startup.
+5. Tests: read, write denied for a regular user, cache falling back to the DB.
+Done when make check passes in apps/api and roadmap marks 1.3 done.
+```
+
+### 1.5 Daily feed and story review (after 1.0, 1.2, 1.4)
+
+```text
+Read GEMINI.md and CONTEXT.md (BR-002, BR-003; use the Language section terms).
+1. /feed: page.tsx loads the day's new cards and review count on the server; PageClient.tsx shows them as posts
+   (features/CardPost) with a collapsible translation and audio.
+2. /review: full-screen StoryReviewDeck, one card at a time, gestures and keyboard; answers send only the card id
+   and the answer; the server computes the next due_at.
+3. Zustand store for the player: only one audio plays at a time app-wide.
+4. DailyProgressHeader with new (x/5) and pending reviews, from the API.
+5. Empty, error and loading states on every screen.
+Done when pnpm check passes, flow tested at 360px and desktop, roadmap marks 1.5 done.
+```
+
+### 1.7 Level exam screen (after 1.6)
+
+```text
+Read GEMINI.md and CONTEXT.md (BR-004 to BR-006).
+features/LevelExamRunner and the /exam route.
+1. Show the exam only if the API says it is unlocked; otherwise show what is missing.
+2. Questions come from the attempt created by the API (no answer key); the screen keeps only the answers and
+   submits once.
+3. Result: score, pass or fail, cards to review and, on fail, when the next attempt opens (date from the API,
+   shown in the user's time zone).
+4. Attempt deadline visible; when it expires, warn and don't submit.
+Done when pnpm check passes and roadmap marks 1.7 done.
+```
+
+### 2.4 and 2.5 Comments and AI chat (after 2.2, 2.3; Claude reviews security before merge)
+
+```text
+Read GEMINI.md, CONTEXT.md (BR-008) and D-003 in DECISIONS.md.
+1. Backend in apps/api/app/modules/feed/: user comments go through the ai_audio service (prompt guard already
+   exists there; don't reimplement it). Generating reply audio uses quota through the quota service.
+2. Web: CommentDrawer on CardPost; QuotaBadge with remaining quota and next reset time from the API.
+3. On 503 (AI down) or quota exhausted, show a clear message and keep studying working.
+4. AI replies rendered as plain text.
+Done when make check and pnpm check pass and roadmap marks 2.4 and 2.5 done.
+```
+
+### 3.3 Pause screens (after 3.2)
+
+```text
+Read GEMINI.md and CONTEXT.md (BR-010).
+1. PauseConfirmModal shows the rules (15-day minimum, auto-resume at 6 months, frozen account) and requires
+   explicit acceptance before calling the API.
+2. PausedAccountBanner shows preserved days, auto-resume date and a disabled "Resume subscription" button with a
+   countdown to min_resume_at (from the API). On 409, show the same message.
+3. While paused, study routes show only the banner and a link to the account panel.
+Done when pnpm check passes and roadmap marks 3.3 done.
+```

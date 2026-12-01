@@ -1,213 +1,180 @@
-# cardfeed
+# CONTEXT
 
-App de idiomas por repetição espaçada (SRS) com cara de rede social: os cards do dia aparecem como posts num
-feed e a revisão roda em formato de stories. O currículo é o mesmo para todos que estão no mesmo idioma e nível
-CEFR, e subir de nível exige passar numa prova. Fase atual: MVP de uso pessoal, sem cobrança, mas com o domínio
-de planos (Free, VIP, pausa) já modelado para virar produto sem reescrita.
+Business rules and vocabulary for cardfeed: a spaced-repetition (SRS) language app that looks like a social
+network. Each day's cards show up as posts in a feed and reviews run as stories. Everyone on the same language and
+CEFR level studies the same curriculum, and moving up a level requires passing an exam. Current phase: a personal
+MVP with no billing, but with plans (Free, VIP, pause) already modeled so it can become a product without a
+rewrite.
 
-O `Enforced in` aponta onde a regra vai morar no servidor. Enquanto o módulo não existe, o caminho vem marcado
-com "(a implementar)"; quem implementar confere o caminho e tira a marca na mesma mudança.
+`Enforced in` points to where each rule lives on the server. Paths marked "(todo)" do not exist yet; whoever
+implements the rule checks the path and removes the mark in the same change.
 
 ## Business rules
 
-### BR-001: Currículo compartilhado por idioma e nível
+### BR-001: Shared curriculum per language and level
 
-- **Rule:** cada idioma tem uma trilha oficial e ordenada de cards por nível CEFR (A1 → A2 → B1 → B2 → C1 →
-  C2). Todo usuário num nível estuda os mesmos cards, na mesma ordem. Só um admin cria ou edita cards.
-- **Why:** decisão do dono: o áudio do catálogo é gerado uma vez e servido a todos, o que mantém o custo de IA
-  perto de zero por usuário, e a prova de nível só é justa se todos estudaram o mesmo conteúdo.
-- **Enforced in:** `apps/api/app/modules/curriculum/` (a implementar); `language_code` e `cefr_level` são enums
-  no banco; escrita só com papel `admin`.
-- **Exceptions:** none
+- **Rule:** each language has one official, ordered track of cards per CEFR level (A1 → A2 → B1 → B2 → C1 → C2).
+  Every user on a level studies the same cards in the same order. Only an admin creates or edits cards.
+- **Why:** owner's decision. Catalog audio is generated once and served to everyone, keeping AI cost per user near
+  zero, and the level exam is only fair if everyone studied the same content.
+- **Enforced in:** `apps/api/app/modules/curriculum/` (todo); `language_code` and `cefr_level` are DB enums;
+  writes require the `admin` role.
 
-### BR-002: 5 cards novos por dia civil
+### BR-002: 5 new cards per calendar day
 
-- **Rule:** no máximo 5 cards novos por dia civil do usuário, liberados em sequência dentro do nível atual.
-- **Why:** decisão do dono: ritmo sustentável; mais cards novos por dia vira uma avalanche de revisões depois.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (a implementar); o dia é calculado com o fuso salvo no
-  perfil (BR-009), nunca com data ou hora enviada pelo cliente.
-- **Exceptions:** none
+- **Rule:** at most 5 new cards per user calendar day, released in sequence within the current level.
+- **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
+- **Enforced in:** `apps/api/app/modules/srs/service.py` (todo). The day comes from the profile time zone
+  (BR-009), never from a date or time sent by the client.
 
-### BR-003: Revisões não disputam o limite de novos
+### BR-003: Reviews don't count against the new-card limit
 
-- **Rule:** cards já estudados com `due_at` vencido entram na fila de revisão do dia sem contar no limite de 5,
-  inclusive cards de níveis anteriores.
-- **Why:** é o que faz a repetição espaçada funcionar; cortar revisão para caber cards novos faz esquecer o que
-  já foi aprendido.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (a implementar).
-- **Exceptions:** conta pausada não recebe fila nenhuma (BR-010).
+- **Rule:** studied cards whose `due_at` has passed enter the day's review queue without counting toward the 5,
+  including cards from previous levels.
+- **Why:** this is what makes spaced repetition work; cutting reviews to fit new cards makes people forget.
+- **Enforced in:** `apps/api/app/modules/srs/service.py` (todo).
+- **Exceptions:** a paused account gets no queue at all (BR-010).
 
-### BR-004: Prova de nível só depois de concluir o nível
+### BR-004: Level exam only after finishing the level
 
-- **Rule:** a prova de avanço (ex.: A1 → A2) só é liberada quando todos os cards do nível atual foram liberados
-  e tiveram ao menos uma revisão concluída.
-- **Why:** decisão do dono: a prova mede o que foi estudado; liberar antes vira chute.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (a implementar).
-- **Exceptions:** none
+- **Rule:** the exam to advance (e.g. A1 → A2) unlocks only when every card of the current level has been
+  released and reviewed at least once.
+- **Why:** owner's decision. The exam measures what was studied; unlocking it earlier invites guessing.
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo).
 
-### BR-005: Aprovação com 75% ou mais, corrigida só no servidor
+### BR-005: Pass at 75% or more, graded only on the server
 
-- **Rule:** aprova com `score_percent >= 75.0`. O servidor sorteia as questões, guarda um snapshot da tentativa
-  com prazo de validade e aceita uma única submissão por tentativa. O gabarito nunca vai ao cliente. A
-  aprovação grava a tentativa e promove o nível na mesma transação.
-- **Why:** decisão do dono (nota de corte); gabarito ou nota calculados no cliente podem ser forjados.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (a implementar); `UNIQUE` na submissão por
+- **Rule:** pass when `score_percent >= 75.0`. The server draws the questions, stores a snapshot of the attempt
+  with an expiry and accepts a single submission per attempt. The answer key never reaches the client. A pass
+  records the attempt and promotes the level in the same transaction.
+- **Why:** owner's decision (cutoff); a key or score computed on the client can be forged.
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo); `UNIQUE` on the submission by
   `exam_attempt_id`.
-- **Exceptions:** none
 
-### BR-006: Reprovação mantém o nível e espera 12 horas
+### BR-006: Failing keeps the level and waits 12 hours
 
-- **Rule:** abaixo de 75% o nível não muda, a resposta lista os cards a revisar e uma nova tentativa só abre
-  12 horas depois.
-- **Why:** decisão do dono: sem espera, a prova vira tentativa e erro até decorar as questões.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (a implementar).
-- **Exceptions:** none
+- **Rule:** below 75% the level stays, the response lists the cards to review, and a new attempt opens only 12
+  hours later.
+- **Why:** owner's decision. Without a wait, the exam becomes trial and error until the questions are memorized.
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo).
 
-### BR-007: Áudio do catálogo não gasta cota
+### BR-007: Catalog audio doesn't use quota
 
-- **Rule:** o áudio dos cards do currículo (novos, revisões, replays e questões de escuta da prova) é gerado uma
-  vez por card e servido do storage; não desconta da cota de IA do usuário.
-- **Why:** é conteúdo compartilhado; cobrar cota por ele puniria o estudo básico.
-- **Enforced in:** `apps/api/app/modules/curriculum/` e `apps/api/app/modules/quota/` (a implementar).
-- **Exceptions:** none
+- **Rule:** audio for curriculum cards (new cards, reviews, replays and exam listening questions) is generated
+  once per card and served from storage; it never counts against the user's AI quota.
+- **Why:** it is shared content; charging quota for it would punish basic study.
+- **Enforced in:** `apps/api/app/modules/curriculum/` and `apps/api/app/modules/quota/` (todo).
 
-### BR-008: Cota de áudio dinâmico de IA
+### BR-008: Dynamic AI audio quota
 
-- **Rule:** áudio gerado sob demanda (chat, comentários, exemplos personalizados) tem cota por plano:
-  - VIP: 10 por dia civil, renovando às 00:00 do fuso do usuário;
-  - Free: 10 por semana, renovando às 00:00 do dia da semana em que a conta foi criada (`free_reset_weekday`,
-    0 a 6, gravado no cadastro e nunca alterado pelo cliente);
-  - conta pausada: 0.
-  - Créditos promocionais ficam num saldo separado (`promo_audio_credits`) com validade, sem mexer na cota base.
-- **Why:** decisão do dono para controlar o custo de IA. Janela móvel de 24h está proibida: reset em horário fixo
-  é previsível para o usuário. O dia da semana de criação espalha os resets do Free pelos 7 dias e fecha o furo
-  de criar conta no domingo às 23:50.
-- **Enforced in:** `apps/api/app/modules/quota/` (a implementar): script Lua atômico no Redis com `EXPIREAT` na
-  próxima 00:00 local e registro em `audio_usage_logs`. Ver ADR 0008.
-- **Exceptions:** none
+- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota:
+  - VIP: 10 per calendar day, resetting at 00:00 in the user's time zone;
+  - Free: 10 per week, resetting at 00:00 on the weekday the account was created (`free_reset_weekday`, 0 to 6,
+    set at sign-up and never changed by the client);
+  - paused account: 0.
+  - Promotional credits live in a separate balance (`promo_audio_credits`) with an expiry, without touching the
+    base quota.
+- **Why:** owner's decision to control AI cost. A rolling 24h window is not allowed: a fixed reset time is
+  predictable for the user. The sign-up weekday spreads Free resets across the week and closes the gap of
+  signing up on Sunday at 23:50.
+- **Enforced in:** `apps/api/app/modules/quota/` (todo): atomic Lua script in Redis with `EXPIREAT` at the next
+  local 00:00, plus a row in `audio_usage_logs`. See D-007 in [DECISIONS.md](DECISIONS.md).
 
-### BR-009: Fuso horário do usuário
+### BR-009: User time zone
 
-- **Rule:** o fuso é um nome IANA validado numa lista fechada no servidor (ex.: `America/Sao_Paulo`). Trocar o
-  fuso só é permitido 30 dias depois da última troca.
-- **Why:** todo limite diário depende do fuso; trocar à vontade daria cota extra.
-- **Enforced in:** `apps/api/app/modules/auth/` (perfil, a implementar).
-- **Exceptions:** none
+- **Rule:** the time zone is an IANA name checked against a closed list on the server (e.g. `America/Sao_Paulo`).
+  It can only change 30 days after the last change.
+- **Why:** every daily limit depends on the time zone; changing it freely would grant extra quota.
+- **Enforced in:** `apps/api/app/modules/auth/` (profile, todo).
 
-### BR-010: Pausa com congelamento da conta
+### BR-010: Pause freezes the account
 
-- **Rule:** o VIP pode pausar a assinatura. Antes, aceita os termos da pausa (`pause_terms_accepted_at`).
-  Durante a pausa a conta fica congelada: sem feed, cards, provas ou IA, só o painel da conta, faturas e
-  pedidos LGPD. A retomada só é aceita depois de 15 dias (`min_resume_at`); antes disso o servidor responde
-  `409 PAUSE_MIN_DURATION_NOT_REACHED`. Aos 6 meses (`max_resume_at`) a conta volta sozinha, com aviso por
-  e-mail 7 dias e 24 horas antes. Na volta, o `due_at` de todos os cards é empurrado pelos dias congelados.
-- **Why:** decisão do dono (retenção comercial). O congelamento total impede usar a pausa como plano Free
-  gratuito; empurrar o `due_at` evita uma avalanche de revisões vencidas no retorno.
-- **Enforced in:** `apps/api/app/modules/billing/` (a implementar); o job diário de retomada fica no mesmo
-  módulo.
-- **Exceptions:** none
+- **Rule:** a VIP can pause the subscription after accepting the pause terms (`pause_terms_accepted_at`). While
+  paused the account is frozen: no feed, cards, exams or AI, only the account panel, invoices and data-protection
+  requests. Resuming is accepted only after 15 days (`min_resume_at`); before that the server answers
+  `409 PAUSE_MIN_DURATION_NOT_REACHED`. At 6 months (`max_resume_at`) the account resumes on its own, with an
+  email 7 days and 24 hours before. On resume, every card's `due_at` is pushed forward by the frozen days.
+- **Why:** owner's decision (retention). Freezing everything stops the pause from being used as a free plan;
+  shifting `due_at` avoids an avalanche of overdue reviews on return.
+- **Enforced in:** `apps/api/app/modules/billing/` (todo), including the daily auto-resume job.
 
-### BR-011: Direito de arrependimento de 7 dias
+### BR-011: 7-day right of withdrawal
 
-- **Rule:** compra online pode ser cancelada com reembolso integral em até 7 dias corridos. Depois disso o plano
-  vale até o fim do período pago, com a pausa (BR-010) como alternativa.
-- **Why:** Código de Defesa do Consumidor, art. 49. Nenhuma cláusula dos termos pode anular esse prazo. A
-  redação final dos termos passa por revisão jurídica antes de vender.
-- **Enforced in:** `apps/api/app/modules/billing/` (a implementar, junto com o gateway de pagamento).
-- **Exceptions:** none
+- **Rule:** an online purchase can be canceled with a full refund within 7 calendar days. After that the plan
+  runs until the end of the paid period, with the pause (BR-010) as the alternative.
+- **Why:** Brazilian Consumer Protection Code, art. 49. No clause in the terms can override it. The final terms
+  get a legal review before selling.
+- **Enforced in:** `apps/api/app/modules/billing/` (todo, together with the payment gateway).
 
-### BR-012: Mudança de plano não zera a cota
+### BR-012: Changing plans never resets the quota
 
-- **Rule:** Free → VIP libera a cota diária VIP na hora. VIP → VIP (renovação) mantém o uso do dia. VIP → Free
-  não reseta nada: o saldo que sobrou continua, e a cota cheia do Free só vem na próxima virada semanal. Cancelar
-  mantém o VIP até `current_period_end`. Reembolso, chargeback ou atraso vencido revogam o VIP na hora.
-- **Why:** decisão do dono: trocar de plano não pode virar um jeito de ganhar cota extra.
-- **Enforced in:** `apps/api/app/modules/billing/` (a implementar); a troca apaga a chave
-  `user:{id}:entitlement` no Redis na mesma operação.
-- **Exceptions:** none
+- **Rule:** Free → VIP unlocks the VIP daily quota immediately. VIP → VIP (renewal) keeps the day's usage.
+  VIP → Free resets nothing: the remaining balance stays and the full Free quota only comes at the next weekly
+  reset. Canceling keeps VIP until `current_period_end`. Refund, chargeback or overdue payment revoke VIP
+  immediately.
+- **Why:** owner's decision. Switching plans can't become a way to get extra quota.
+- **Enforced in:** `apps/api/app/modules/billing/` (todo); the change deletes the Redis key
+  `user:{id}:entitlement` in the same operation.
 
-### BR-013: IA e planos só com e-mail verificado
+### BR-013: AI and plans only with a verified email
 
-- **Rule:** nenhuma função de IA ou de plano funciona sem e-mail verificado. O e-mail é normalizado em
-  `canonical_email` (sem `+tag`, sem pontos no Gmail), que é `UNIQUE`, e domínios de e-mail descartável são
-  recusados. Login com Google conta como e-mail verificado.
-- **Why:** sem isso, uma pessoa cria várias contas Free para multiplicar a cota de IA.
-- **Enforced in:** `apps/api/app/modules/auth/` (a implementar); `UNIQUE(canonical_email)` no banco.
-- **Exceptions:** none
+- **Rule:** no AI or plan feature works without a verified email. The email is normalized into
+  `canonical_email` (no `+tag`, no dots for Gmail), which is `UNIQUE`, and disposable email domains are rejected.
+  Google sign-in counts as a verified email.
+- **Why:** otherwise one person creates several Free accounts to multiply the AI quota.
+- **Enforced in:** `apps/api/app/modules/auth/` (todo); `UNIQUE(canonical_email)` in the DB.
 
-### BR-014: IP só para limite de velocidade
+### BR-014: IP only for rate limiting
 
-- **Rule:** o IP serve só para rate limit de janela curta (no máximo 3 cadastros por IP por hora e 5 por dia) e
-  como sinal de risco para pedir captcha. Nunca bane uma conta ou um IP de vez.
-- **Why:** operadoras usam CGNAT e muitas pessoas dividem o mesmo IP; banir por IP bloqueia inocentes.
-- **Enforced in:** `apps/api/app/modules/auth/` (a implementar), contadores no Redis.
-- **Exceptions:** none
+- **Rule:** the IP is used only for short-window rate limits (at most 3 sign-ups per IP per hour and 5 per day)
+  and as a risk signal to ask for a captcha. It never bans an account or an IP permanently.
+- **Why:** carriers use CGNAT and many people share one IP; banning by IP blocks innocent users.
+- **Enforced in:** `apps/api/app/modules/auth/` (todo), counters in Redis.
 
-### BR-015: MVP sem cobrança, domínio de planos já modelado
+### BR-015: MVP without billing, plans already modeled
 
-- **Rule:** nesta fase não há gateway de pagamento. Mesmo assim, `plan_tier` (`free`, `vip`) e
-  `subscription_status` (`active`, `paused`, `canceled`, `expired`) existem no banco e todo limite já lê deles.
-- **Why:** decisão do dono: uso pessoal agora, produto pago depois, sem reescrever as regras de cota e pausa.
-- **Enforced in:** `apps/api/app/modules/billing/` (a implementar); os dois campos são enums no banco e só o
-  servidor os altera.
-- **Exceptions:** none
+- **Rule:** there is no payment gateway in this phase. Even so, `plan_tier` (`free`, `vip`) and
+  `subscription_status` (`active`, `paused`, `canceled`, `expired`) exist in the DB and every limit reads them.
+- **Why:** owner's decision. Personal use now, paid product later, without rewriting quota and pause rules.
+- **Enforced in:** `apps/api/app/modules/billing/` (todo); both fields are DB enums and only the server changes
+  them.
 
 ## Language
 
-**Card**:
-Unidade de estudo do currículo: frente no idioma alvo, verso com tradução, frase de exemplo e áudio.
-_Avoid_: flashcard, carta, nota
+**Card**: a curriculum study unit: front in the target language, back with the translation, an example sentence
+and audio. _Avoid_: flashcard, note.
 
-**Currículo**:
-A trilha oficial e ordenada de cards de um idioma, dividida por nível CEFR.
-_Avoid_: deck, baralho, curso
+**Curriculum**: the official ordered track of cards for a language, split by CEFR level. _Avoid_: deck, course.
 
-**Nível**:
-Um nível CEFR (A1 a C2) de um idioma. Cada usuário tem um nível atual por idioma.
-_Avoid_: fase, estágio, level
+**Level**: a CEFR level (A1 to C2) of a language. Each user has one current level per language. _Avoid_: stage.
 
-**Revisão**:
-Estudar de novo um card já visto cujo `due_at` venceu.
-_Avoid_: repetição, replay (replay é só tocar o áudio de novo)
+**Review**: studying again an already-seen card whose `due_at` has passed. _Avoid_: replay (replay only plays
+the audio again).
 
-**Prova de nível**:
-A prova que, com 75% ou mais, promove o usuário ao próximo nível.
-_Avoid_: teste, quiz, exame final
+**Level exam**: the exam that, at 75% or more, promotes the user to the next level. _Avoid_: quiz, test.
 
-**Tentativa**:
-Uma execução da prova de nível, com questões sorteadas, prazo e uma única submissão.
-_Avoid_: rodada, sessão de prova
+**Attempt**: one run of the level exam, with drawn questions, a deadline and a single submission.
 
-**Áudio de catálogo**:
-Áudio de um card do currículo, gerado uma vez e servido a todos.
-_Avoid_: áudio padrão, áudio grátis
+**Catalog audio**: audio of a curriculum card, generated once and served to everyone.
 
-**Áudio dinâmico**:
-Áudio gerado pela IA para um usuário (chat, comentário, exemplo personalizado); gasta cota.
-_Avoid_: áudio IA (ambíguo, o de catálogo também vem de IA)
+**Dynamic audio**: audio generated by the AI for one user (chat, comment, personalized example); it uses quota.
+_Avoid_: "AI audio" (ambiguous: catalog audio also comes from AI).
 
-**Cota**:
-Quantos áudios dinâmicos o usuário ainda pode gerar no ciclo atual (dia no VIP, semana no Free).
-_Avoid_: créditos (créditos são só os promocionais), limite
+**Quota**: how many dynamic audios the user can still generate in the current cycle (day on VIP, week on Free).
+_Avoid_: credits (credits are only the promotional ones).
 
-**Pausa**:
-Estado `paused` da assinatura VIP, com a conta congelada (BR-010).
-_Avoid_: trancamento, suspensão (suspensão seria punição)
+**Pause**: the `paused` state of a VIP subscription, with the account frozen (BR-010). _Avoid_: suspension
+(suspension would be a penalty).
 
 ## Relationships
 
-- Um **Currículo** tem muitos **Cards**, cada um em um **Nível**.
-- Um usuário tem um **Nível** atual por idioma e um estado SRS (`due_at`) por **Card** já liberado.
-- Uma **Prova de nível** tem muitas **Tentativas**; a **Tentativa** aprovada muda o **Nível** do usuário.
-- O plano do usuário define a **Cota** de **Áudio dinâmico**; o **Áudio de catálogo** não passa pela cota.
+- A **Curriculum** has many **Cards**, each in one **Level**.
+- A user has one current **Level** per language and one SRS state (`due_at`) per released **Card**.
+- A **Level exam** has many **Attempts**; a passing **Attempt** changes the user's **Level**.
+- The user's plan sets the **Quota** for **Dynamic audio**; **Catalog audio** never goes through the quota.
 
-## Example dialogue
+## Open questions
 
-> **Dev:** Se o usuário usar os 10 áudios VIP às 23:50, quando ele ganha mais?
-> **Owner:** À meia-noite do fuso dele, dez minutos depois. Se usar tudo às 00:05, só na meia-noite seguinte.
-
-## Flagged ambiguities
-
-- "Concluir o nível" (BR-004) assume 100% dos cards com uma revisão; o dono pode querer outra porcentagem.
-- Questões abertas corrigidas pela IA na prova: o documento original as trata como opcionais. Ficam fora do
-  MVP até definir como a nota da IA entra no cálculo dos 75%.
+- "Finishing the level" (BR-004) assumes 100% of cards reviewed once; the owner may want another percentage.
+- Open-ended exam questions graded by AI are optional in the original spec. They stay out of the MVP until it is
+  decided how an AI grade enters the 75% calculation.

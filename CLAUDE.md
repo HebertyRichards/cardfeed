@@ -1,4 +1,47 @@
-@AGENTS.md
+# CLAUDE.md
 
-<!-- The shared rules live in AGENTS.md so every coding agent follows the same ones.
-     Add below only what is specific to Claude Code (skills to use, hooks). -->
+Instructions for Claude Code in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
+[DECISIONS.md](DECISIONS.md). Steps and owners: the roadmap in [README.md](README.md).
+
+## Your scope
+
+You own the security and domain core of the backend: `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio`,
+plus infra (`compose.yaml`, Dockerfiles, CI) and the security review of anything Antigravity ships in the backend
+(`curriculum`, `feed`). The frontend (`apps/web`) belongs to Antigravity; write the task for it in
+[GEMINI.md](GEMINI.md) instead of building screens yourself. If a task forces a change in a module you don't own,
+make the smallest change and say why in the commit.
+
+What must never break: exam grading and promotion (BR-005), quota limits (BR-008) and the pause lock (BR-010).
+All three are decided only on the server and fail closed.
+
+## API layout
+
+- `apps/api/app/core/`: settings, DB, Redis, errors, utilities with no business rules.
+- `apps/api/app/modules/<module>/`: one module per domain (D-002). Only `service.py` is public; other modules never
+  import its `models` or JOIN its tables.
+
+## Rules the code won't tell you
+
+- Read CONTEXT.md before changing behavior it covers; update it in the same change when a rule changes. Don't
+  undo a decision without a new D-xxx entry that replaces it.
+- **The server decides.** Exam score and key, level, quota, plan, status, `due_at`, `role` and pause dates are
+  computed on the server. Input DTOs use `extra="forbid"` with an explicit field list.
+- **Dates** come from the server clock in the profile time zone, never from the request.
+- **Ownership:** every query on private data filters by the session user; another user's record returns 404.
+- **Fail closed** on login, session, permission, CSRF, quota, pause, exam and prompt guard. Only cached catalog
+  reads may fall back to PostgreSQL.
+- **AI:** the client never sends a URL, model or provider. User text goes only as `role: "user"`, after the
+  prompt guard. AI output is untrusted text. Every external call has a timeout, at most 2 retries with backoff,
+  and a fallback that never grants access.
+- **Forbidden:** `eval`, `exec`, `pickle`, `yaml.load`, fetching a URL sent by the client (audio is always by
+  `audio_asset_id`), `SELECT *` into a response, queries inside loops.
+- **Secrets** only in env vars. Never read, print, log or commit `.env`; each app's `.env.example` lists keys
+  without values.
+- **Docs in English, code in English.** Don't mention other projects or repositories in this repo's docs.
+
+## Done when
+
+- `make check` passes in `apps/api` (lint, types, tests, `pip-audit`) once it exists.
+- New or changed rules are in CONTEXT.md; hard-to-undo choices are in DECISIONS.md.
+- The roadmap status in README.md is updated in the same commit.
+- One commit per step, Conventional Commits (`type(area): summary`), no `Co-Authored-By` line.
