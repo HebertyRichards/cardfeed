@@ -33,8 +33,8 @@ Each app runs from its own folder. Local services need Docker.
 
 | Task | Command |
 |---|---|
-| Start PostgreSQL and Redis | copy `.env.example` to `.env`, fill in the passwords, then `docker compose up -d --wait` |
-| Same, with Ollama | `docker compose --profile local-ai up -d --wait` |
+| Start PostgreSQL and Redis | set up `apps/api/.env` (below), fill in the passwords, then `docker compose --env-file apps/api/.env up -d --wait` from the repo root |
+| Same, with Ollama | `docker compose --env-file apps/api/.env --profile local-ai up -d --wait` |
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
 | API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
@@ -43,6 +43,8 @@ Each app runs from its own folder. Local services need Docker.
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |
 | Web: all checks | `pnpm check` (lint, typecheck, test, build) |
+| API: image | from `apps/api`: `docker build -t cardfeed-api .` |
+| Web: image | from `apps/web`: `docker build --build-arg SITE_URL=https://... -t cardfeed-web .`; at runtime set `API_URL` (`docker run -p 3000:3000 -e API_URL=... cardfeed-web`) |
 | CI | `.github/workflows/ci.yml` runs the API and web checks, plus Storybook build, e2e and `pnpm audit --prod`, on every pull request and push to `main` or `master` |
 
 `compose.yaml` has not run on a machine with Docker yet; check it the first time.
