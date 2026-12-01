@@ -10,12 +10,14 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.core import health
 from app.core.config import Settings, get_settings
 from app.core.db import make_engine
+from app.core.email import Mailer
 from app.core.errors import RequestIdMiddleware, register_error_handlers
 from app.core.redis.session import make_redis
 from app.modules.ai_audio.chat import ChatModel
 from app.modules.auth.router import router as auth_router
 from app.modules.curriculum.router import router as curriculum_router
 from app.modules.exams.router import router as exams_router
+from app.modules.feed.router import router as feed_router
 from app.modules.srs.router import router as srs_router
 
 
@@ -30,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = async_sessionmaker(app.state.engine, expire_on_commit=False)
         app.state.redis = make_redis(settings)
         app.state.http = httpx.AsyncClient(timeout=10.0)
+        app.state.mailer = Mailer(settings, app.state.http)
         app.state.chat = ChatModel(settings)
         try:
             yield
@@ -66,4 +69,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(curriculum_router)
     app.include_router(srs_router)
     app.include_router(exams_router)
+    app.include_router(feed_router)
     return app

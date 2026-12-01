@@ -1,0 +1,80 @@
+import asyncio
+import logging
+import random
+from typing import Annotated
+
+import httpx
+from fastapi import BackgroundTasks, Depends, Request
+
+from app.core.config import Settings
+
+logger = logging.getLogger("cardfeed.email")
+
+RESEND_URL = "https://api.resend.com/emails"
+TIMEOUT_SECONDS = 10.0
+MAX_RETRIES = 2
+RETRY_STATUS = {429, 500, 502, 503, 504}
+
+
+class Mailer:
+    """Plain-text email through the Resend HTTP API. Sending never raises: callers run it after the
+    response (background task), and a lost email is recovered by asking for a new link."""
+
+    def __init__(self, settings: Settings, http: httpx.AsyncClient) -> None:
+        self._settings = settings
+        self._http = http
+
+    async def send(self, to: str, subject: str, text: str) -> None:
+        key, sender = self._settings.resend_api_key, self._settings.email_from
+        if key is None or not sender:
+            if self._settings.environment == "dev":
+                logger.info("email not sent (no provider) subject=%r\n%s", subject, text)
+            else:
+                logger.warning("email provider not configured; email not sent subject=%r", subject)
+            return
+        payload = {"from": sender, "to": [to], "subject": subject, "text": text}
+        headers = {"Authorization": f"Bearer {key.get_secret_value()}"}
+        for attempt in range(MAX_RETRIES + 1):
+            try:
+                resp = await self._http.post(
+                    RESEND_URL, json=payload, headers=headers, timeout=TIMEOUT_SECONDS
+                )
+            except httpx.TransportError as exc:
+                logger.warning("email transport error attempt=%d type=%s", attempt, type(exc).__name__)
+            else:
+                if resp.is_success:
+                    return
+                # Only the error name: the message can quote the recipient's address.
+                logger.warning("email refused status=%d name=%s", resp.status_code, _error_name(resp))
+                if resp.status_code not in RETRY_STATUS:
+                    return
+            if attempt < MAX_RETRIES:
+                await asyncio.sleep(0.5 * 2**attempt + random.uniform(0, 0.25))  # noqa: S311 (jitter, not crypto)
+        logger.error("email not sent after retries subject=%r", subject)
+
+
+def _error_name(resp: httpx.Response) -> str:
+    try:
+        name = resp.json().get("name")
+    except ValueError, AttributeError:
+        return "unknown"
+    return name if isinstance(name, str) else "unknown"
+
+
+class Outbox:
+    """Queues email to go out after the response, so the response time never depends on (or reveals)
+    whether an email was sent."""
+
+    def __init__(self, mailer: Mailer, tasks: BackgroundTasks) -> None:
+        self._mailer = mailer
+        self._tasks = tasks
+
+    def send(self, to: str, subject: str, text: str) -> None:
+        self._tasks.add_task(self._mailer.send, to, subject, text)
+
+
+def get_outbox(request: Request, tasks: BackgroundTasks) -> Outbox:
+    return Outbox(request.app.state.mailer, tasks)
+
+
+OutboxDep = Annotated[Outbox, Depends(get_outbox)]

@@ -51,3 +51,7 @@ Hybrid model:
 - As built (step 1.8): the admin sends the list as JSON (`rank`, `word`), parsed from the CSV by the admin
   client, so the API takes no file uploads. Drafting runs 25 words per admin call instead of a background job.
   Learners read translations in `pt-BR` until the profile has a native language field.
+- As built (steps 2.4 and 2.6): personal cards live in `srs` (`srs_personal_cards`, plus `source` on
+  `srs_card_states`) rather than in a module of their own, because `srs` already serves the study queue and
+  a separate module would need `srs` while `srs` needed it back. They are due the day they are saved, don't
+  use one of the 5 new cards and are left out of `level_progress`; the daily limit is BR-016.

@@ -21,6 +21,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_session, utcnow
+from app.core.email import Outbox
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
@@ -31,6 +32,8 @@ logger = logging.getLogger("cardfeed.auth")
 
 SESSION_TTL = timedelta(days=30)
 VERIFY_TTL = timedelta(hours=24)
+RESET_TTL = timedelta(minutes=30)
+EMAIL_CHANGE_TTL = timedelta(hours=1)
 TIME_ZONE_LOCK = timedelta(days=30)
 GOOGLE_STATE_TTL = timedelta(minutes=10)
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
@@ -100,14 +103,33 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
     return user
 
 
+def _sessions_key(user_id: uuid.UUID) -> str:
+    return f"sessions:{user_id}"
+
+
 async def create_session(redis: Redis, user: User) -> tuple[str, datetime]:
     raw = secrets.token_urlsafe(32)
-    await kv.put(redis, kv.token_key("session", raw), str(user.id), SESSION_TTL)
+    key = kv.token_key("session", raw)
+    await kv.put(redis, key, str(user.id), SESSION_TTL)
+    # Per-user index of session keys, so a password or email change can sign out every other device.
+    await kv.add_member(redis, _sessions_key(user.id), key, SESSION_TTL)
     return raw, utcnow() + SESSION_TTL
 
 
 async def revoke_session(redis: Redis, raw_token: str) -> None:
-    await kv.delete(redis, kv.token_key("session", raw_token))
+    key = kv.token_key("session", raw_token)
+    user_id = await kv.take(redis, key)
+    if user_id:
+        await kv.remove_member(redis, _sessions_key(uuid.UUID(user_id)), key)
+
+
+async def revoke_all_sessions(redis: Redis, user_id: uuid.UUID, keep_raw: str | None = None) -> None:
+    index = _sessions_key(user_id)
+    keep = kv.token_key("session", keep_raw) if keep_raw else None
+    await kv.delete(redis, *[key for key in await kv.members(redis, index) if key != keep])
+    await kv.delete(redis, index)
+    if keep:
+        await kv.add_member(redis, index, keep, SESSION_TTL)
 
 
 def session_token(authorization: Annotated[str | None, Header()] = None) -> str:
@@ -146,15 +168,18 @@ VerifiedUser = Annotated[User, Depends(verified_user)]
 AdminUser = Annotated[User, Depends(admin_user)]
 
 
-async def send_email_verification(redis: Redis, settings: Settings, user: User) -> None:
+def _link(settings: Settings, path: str, raw_token: str) -> str:
+    return f"{settings.web_base_url.rstrip('/')}/{path}?{urlencode({'token': raw_token})}"
+
+
+async def send_email_verification(redis: Redis, settings: Settings, outbox: Outbox, user: User) -> None:
     raw = secrets.token_urlsafe(32)
     await kv.put(redis, kv.token_key("verify", raw), str(user.id), VERIFY_TTL)
-    link = f"{settings.web_base_url.rstrip('/')}/verify-email?{urlencode({'token': raw})}"
-    # No email provider yet.
-    if settings.environment == "dev":
-        logger.info("email verification link: %s", link)
-    else:
-        logger.warning("email provider not configured; verification email not sent")
+    outbox.send(
+        user.email,
+        "Confirm your email",
+        f"Open this link to confirm your email (valid for 24 hours):\n{_link(settings, 'verify-email', raw)}",
+    )
 
 
 async def confirm_email(db: AsyncSession, redis: Redis, raw_token: str) -> None:
@@ -178,6 +203,106 @@ async def change_time_zone(db: AsyncSession, user: User, time_zone: str) -> User
     user.time_zone_changed_at = now
     await db.commit()
     return user
+
+
+def _check_password(user: User, password: str) -> None:
+    if not user.password_hash:
+        raise AppError(ErrorCode.PASSWORD_NOT_SET)
+    try:
+        _hasher.verify(user.password_hash, password)
+    except VerificationError, InvalidHashError:
+        raise AppError(ErrorCode.WRONG_PASSWORD) from None
+
+
+async def request_password_reset(
+    db: AsyncSession, redis: Redis, settings: Settings, outbox: Outbox, email: str
+) -> None:
+    """Same answer whether or not the account exists; the email goes out after the response."""
+    user = await db.scalar(select(User).where(User.canonical_email == canonical_email(email)))
+    if user is None:
+        return
+    raw = secrets.token_urlsafe(32)
+    await kv.put(redis, kv.token_key("reset", raw), str(user.id), RESET_TTL)
+    outbox.send(
+        user.email,
+        "Reset your password",
+        "Open this link to choose a new password (valid for 30 minutes, single use):\n"
+        f"{_link(settings, 'reset-password', raw)}\n\nIf you didn't ask for it, ignore this email.",
+    )
+
+
+async def reset_password(db: AsyncSession, redis: Redis, raw_token: str, password: str) -> None:
+    user_id = await kv.take(redis, kv.token_key("reset", raw_token))
+    user = await db.get(User, uuid.UUID(user_id)) if user_id else None
+    if user is None:
+        raise AppError(ErrorCode.INVALID_TOKEN)
+    user.password_hash = _hasher.hash(password)
+    # The link reached the inbox, which proves the address.
+    user.email_verified_at = user.email_verified_at or utcnow()
+    await db.commit()
+    await revoke_all_sessions(redis, user.id)
+
+
+async def change_password(
+    db: AsyncSession, redis: Redis, outbox: Outbox, user: User, current: str, new: str, keep_raw: str
+) -> None:
+    _check_password(user, current)
+    user.password_hash = _hasher.hash(new)
+    await db.commit()
+    await revoke_all_sessions(redis, user.id, keep_raw)
+    outbox.send(
+        user.email,
+        "Your password was changed",
+        "Your cardfeed password was just changed and other devices were signed out. If it wasn't you, "
+        "reset your password with 'forgot password'.",
+    )
+
+
+async def request_email_change(
+    db: AsyncSession,
+    redis: Redis,
+    settings: Settings,
+    outbox: Outbox,
+    user: User,
+    new_email: str,
+    password: str,
+) -> None:
+    _check_password(user, password)
+    canonical = canonical_email(new_email)
+    if await db.scalar(select(User.id).where(User.canonical_email == canonical)):
+        raise AppError(ErrorCode.EMAIL_IN_USE)
+    raw = secrets.token_urlsafe(32)
+    data = json.dumps({"user_id": str(user.id), "email": new_email.strip()})
+    await kv.put(redis, kv.token_key("email-change", raw), data, EMAIL_CHANGE_TTL)
+    outbox.send(
+        new_email.strip(),
+        "Confirm your new email",
+        "Open this link to use this address on cardfeed (valid for 1 hour, single use):\n"
+        f"{_link(settings, 'confirm-email-change', raw)}",
+    )
+    outbox.send(
+        user.email,
+        "Email change requested",
+        "Someone signed in to your cardfeed account asked to move it to another email address. Nothing "
+        "changes until the link sent to the new address is opened. If it wasn't you, change your password.",
+    )
+
+
+async def confirm_email_change(db: AsyncSession, redis: Redis, raw_token: str) -> None:
+    stored = await kv.take(redis, kv.token_key("email-change", raw_token))
+    data = json.loads(stored) if stored else {}
+    user = await db.get(User, uuid.UUID(data["user_id"])) if data else None
+    if user is None:
+        raise AppError(ErrorCode.INVALID_TOKEN)
+    user.email = data["email"]
+    user.canonical_email = canonical_email(data["email"])
+    user.email_verified_at = utcnow()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise AppError(ErrorCode.EMAIL_IN_USE) from exc
+    await revoke_all_sessions(redis, user.id)
 
 
 def _google_config(settings: Settings) -> tuple[str, str, str]:

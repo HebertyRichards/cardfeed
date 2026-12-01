@@ -43,7 +43,7 @@ def test_signup_returns_session_and_unverified_user(api: TestClient) -> None:
     assert body["user"]["email_verified"] is False
     me = api.get("/auth/me", headers=auth(body["session_token"]))
     assert me.json()["email"] == "ana@example.com"
-    assert "password" not in me.text
+    assert "password_hash" not in me.text and "argon2" not in me.text
 
 
 @pytest.mark.parametrize(
@@ -176,7 +176,7 @@ def test_admin_dependency(api: TestClient, db_url: str) -> None:
 
 def test_email_verification_link_is_single_use(make_api: Any, caplog: pytest.LogCaptureFixture) -> None:
     api = make_api(environment="dev")
-    with caplog.at_level(logging.INFO, logger="cardfeed.auth"):
+    with caplog.at_level(logging.INFO, logger="cardfeed.email"):
         token = signup(api).json()["session_token"]
     match = re.search(r"https://app\.example/verify-email\?token=([\w-]+)", caplog.text)
     assert match
@@ -186,7 +186,7 @@ def test_email_verification_link_is_single_use(make_api: Any, caplog: pytest.Log
 
 
 def test_verification_link_not_logged_outside_dev(api: TestClient, caplog: pytest.LogCaptureFixture) -> None:
-    with caplog.at_level(logging.INFO, logger="cardfeed.auth"):
+    with caplog.at_level(logging.INFO, logger="cardfeed.email"):
         signup(api)
     assert "token=" not in caplog.text
 

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 import app.modules.auth.models
 import app.modules.curriculum.models
 import app.modules.exams.models
+import app.modules.feed.models
 import app.modules.srs.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base

@@ -140,7 +140,7 @@ implements the rule checks the path and removes the mark in the same change.
   Google sign-in counts as a verified email.
 - **Why:** otherwise one person creates several Free accounts to multiply the AI quota.
 - **Enforced in:** `apps/api/app/modules/auth/service.py` (`canonical_email`, `verified_user`);
-  `UNIQUE(canonical_email)` in the DB.
+  `UNIQUE(canonical_email)` in the DB. The tutor and personal words take `VerifiedUser`.
 
 ### BR-014: IP only for rate limiting
 
@@ -158,12 +158,52 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/billing/` (todo); both fields are DB enums and only the server changes
   them.
 
+### BR-016: Daily limits on AI text
+
+- **Rule:** asking the tutor and saving a personal word have their own limits per local day, resetting at 00:00
+  in the profile time zone (BR-009):
+  - tutor messages: Free 20, VIP 100;
+  - personal words: Free 3, VIP 20;
+  - an unknown plan gets 0 (and a paused account will, when `billing` lands).
+  A refused text (prompt guard), a duplicate word or a failed AI call never uses the limit.
+- **Why:** owner's decision to cap AI text cost per plan. Studying is never limited: the feed, reviews and the
+  exam don't call the AI, so they keep working when it is down. The numbers are a starting point the owner can
+  change.
+- **Enforced in:** `apps/api/app/modules/feed/service.py` (`CHAT_PER_DAY`, `send`) and
+  `apps/api/app/modules/srs/service.py` (`WORDS_PER_DAY`, `add_word`), through `consume` and `refund` in
+  `app/core/ratelimit.py` (Redis, fail closed). Dynamic audio keeps its own quota (BR-008).
+
+### BR-017: Account recovery and changes
+
+- **Rule:**
+  - "Forgot password" always answers the same, whether or not the account exists. The link is single use and
+    valid for 30 minutes. Using it sets the password, confirms the email and signs out every session.
+  - Changing the password needs the current one; it keeps the current session, signs out the others and
+    emails a notice.
+  - Changing the email needs the current password. A link valid for 1 hour goes to the new address and a
+    notice to the old one. Nothing changes until the link is used; then the new address is verified and every
+    session is signed out.
+  - An account that only signs in with Google has no password: it sets one through "forgot password" first.
+- **Why:** account takeover. Whoever holds a stolen session can't lock the owner out without the password, and
+  the owner hears about every change.
+- **Enforced in:** `apps/api/app/modules/auth/service.py` (`request_password_reset`, `reset_password`,
+  `change_password`, `request_email_change`, `confirm_email_change`, `revoke_all_sessions`); tokens live in
+  Redis by hash (ADR 0005); rate limits in `apps/api/app/modules/auth/router.py`. Email goes out after the
+  response through `app/core/email.py`.
+
 ## Language
 
 **Card**: a curriculum study unit: the word in the target language shown inside an example sentence, with the
 translation of both into the learner's native language, an optional usage note and audio. Status `pending`
 → `draft` → `published`, or `dropped` (kept so a later import skips the word). A **flag** marks a card an
 admin must look at. _Avoid_: flashcard, note.
+
+**Personal word**: a word a learner saves; the AI drafts it into a private card in that learner's study.
+It never reaches other learners or the exam and doesn't use one of the day's 5 new cards (ADR 0008,
+BR-016).
+
+**Tutor thread**: a learner's private conversation with the AI tutor about one card in their study. A
+"comment" on a card opens it; nobody else sees it. _Avoid_: chat room, comments section.
 
 **Curriculum**: the official ordered track of cards for a language, split by CEFR level. _Avoid_: deck, course.
 
@@ -196,8 +236,8 @@ _Avoid_: credits (credits are only the promotional ones).
 
 ## Open questions
 
-- Personal words (ADR 0008): daily limit per plan, whether they count toward the 5 new cards, and whether their
-  audio uses the dynamic audio quota.
+- Audio for personal words: none until dynamic audio exists (steps 2.2 and 2.3); then it would use the
+  dynamic audio quota (BR-008).
 - Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
   per language when it is added.
 - Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new

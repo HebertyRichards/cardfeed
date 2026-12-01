@@ -5,14 +5,19 @@ from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.core.email import OutboxDep
 from app.core.ratelimit import enforce
 from app.core.redis.session import RedisDep
 from app.modules.auth import service
 from app.modules.auth.models import User
 from app.modules.auth.schemas import (
+    ChangeEmailIn,
+    ChangePasswordIn,
+    ForgotPasswordIn,
     GoogleCallbackIn,
     GoogleStartOut,
     LoginIn,
+    ResetPasswordIn,
     SessionOut,
     SignupIn,
     TimeZoneIn,
@@ -40,11 +45,11 @@ async def _session_out(redis: Redis, user: User) -> SessionOut:
     "to keep in an HttpOnly cookie. Limited to 3 sign-ups per IP per hour and 5 per day (BR-014). "
     "The email counts as unique after canonicalization (BR-013).",
 )
-async def signup(body: SignupIn, request: Request, db: Db, redis: RedisDep) -> SessionOut:
+async def signup(body: SignupIn, request: Request, db: Db, redis: RedisDep, outbox: OutboxDep) -> SessionOut:
     ip = service.client_ip(request)
     await enforce(redis, [(f"signup:h:{ip}", 3, HOUR), (f"signup:d:{ip}", 5, DAY)])
     user = await service.signup(db, body.email, body.password, body.time_zone)
-    await service.send_email_verification(redis, request.app.state.settings, user)
+    await service.send_email_verification(redis, request.app.state.settings, outbox, user)
     return await _session_out(redis, user)
 
 
@@ -106,11 +111,94 @@ async def verify_email(body: TokenIn, request: Request, db: Db, redis: RedisDep)
     summary="Resend verification email",
     description="Sends a new verification link to the signed-in user. Limited to 3 per hour.",
 )
-async def resend_verification(user: CurrentUser, request: Request, redis: RedisDep) -> Response:
+async def resend_verification(
+    user: CurrentUser, request: Request, redis: RedisDep, outbox: OutboxDep
+) -> Response:
     if user.email_verified_at is None:
         await enforce(redis, [(f"resend:{user.id}", 3, HOUR)])
-        await service.send_email_verification(redis, request.app.state.settings, user)
+        await service.send_email_verification(redis, request.app.state.settings, outbox, user)
     return Response(status_code=202)
+
+
+@router.post(
+    "/password/forgot",
+    status_code=202,
+    summary="Ask for a password reset link",
+    description="Always answers 202, whether or not the account exists. When it does, a single-use link "
+    "valid for 30 minutes goes to its email. Limited per IP and per address.",
+)
+async def forgot_password(
+    body: ForgotPasswordIn, request: Request, db: Db, redis: RedisDep, outbox: OutboxDep
+) -> Response:
+    ip, account = service.client_ip(request), service.canonical_email(body.email)
+    await enforce(redis, [(f"forgot:ip:{ip}", 5, HOUR), (f"forgot:acct:{account}", 3, HOUR)])
+    await service.request_password_reset(db, redis, request.app.state.settings, outbox, body.email)
+    return Response(status_code=202)
+
+
+@router.post(
+    "/password/reset",
+    status_code=204,
+    summary="Set a new password from the reset link",
+    description="Consumes the reset token, sets the password, confirms the email and signs out every session "
+    "of the account. 400 INVALID_TOKEN when the link is expired or used.",
+)
+async def reset_password(body: ResetPasswordIn, request: Request, db: Db, redis: RedisDep) -> Response:
+    await enforce(redis, [(f"reset:{service.client_ip(request)}", 20, HOUR)])
+    await service.reset_password(db, redis, body.token, body.password)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/password/change",
+    status_code=204,
+    summary="Change password",
+    description="Needs the current password (403 WRONG_PASSWORD; 409 PASSWORD_NOT_SET for an account that "
+    "only signs in with Google). Keeps this session, signs out every other one and emails a notice. "
+    "Limited to 5 tries per 15 minutes.",
+)
+async def change_password(
+    body: ChangePasswordIn,
+    user: CurrentUser,
+    token: Annotated[str, Depends(service.session_token)],
+    db: Db,
+    redis: RedisDep,
+    outbox: OutboxDep,
+) -> Response:
+    await enforce(redis, [(f"pwchange:{user.id}", 5, QUARTER)])
+    await service.change_password(db, redis, outbox, user, body.current_password, body.new_password, token)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/email/change",
+    status_code=202,
+    summary="Ask to change email",
+    description="Needs the current password. Sends a confirmation link (1 hour, single use) to the new "
+    "address and a notice to the current one; nothing changes until the link is used. 409 EMAIL_IN_USE "
+    "when the new address already has an account. Limited to 3 per hour.",
+)
+async def change_email(
+    body: ChangeEmailIn, user: CurrentUser, request: Request, db: Db, redis: RedisDep, outbox: OutboxDep
+) -> Response:
+    await enforce(redis, [(f"emailchange:{user.id}", 3, HOUR)])
+    await service.request_email_change(
+        db, redis, request.app.state.settings, outbox, user, body.new_email, body.current_password
+    )
+    return Response(status_code=202)
+
+
+@router.post(
+    "/email/change/confirm",
+    status_code=204,
+    summary="Confirm the new email",
+    description="Consumes the token from the link sent to the new address, switches the account to it as "
+    "verified and signs out every session. 400 INVALID_TOKEN, 409 EMAIL_IN_USE.",
+)
+async def confirm_email_change(body: TokenIn, request: Request, db: Db, redis: RedisDep) -> Response:
+    await enforce(redis, [(f"verify:{service.client_ip(request)}", 20, HOUR)])
+    await service.confirm_email_change(db, redis, body.token)
+    return Response(status_code=204)
 
 
 @router.post(

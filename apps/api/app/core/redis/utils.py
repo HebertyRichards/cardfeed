@@ -38,8 +38,35 @@ async def take(redis: Redis, key: str) -> str | None:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
 
 
-async def delete(redis: Redis, key: str) -> None:
+async def delete(redis: Redis, *keys: str) -> None:
+    if not keys:
+        return
     try:
-        await redis.delete(key)
+        await redis.delete(*keys)
     except RedisError as exc:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+
+
+async def add_member(redis: Redis, key: str, member: str, ttl: timedelta) -> None:
+    try:
+        async with redis.pipeline(transaction=True) as pipe:
+            pipe.sadd(key, member)
+            pipe.expire(key, ttl)
+            await pipe.execute()
+    except RedisError as exc:
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+
+
+async def remove_member(redis: Redis, key: str, member: str) -> None:
+    try:
+        await redis.srem(key, member)
+    except RedisError as exc:
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+
+
+async def members(redis: Redis, key: str) -> list[str]:
+    try:
+        raw = await redis.smembers(key)
+    except RedisError as exc:
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+    return [m.decode() if isinstance(m, bytes) else m for m in raw]

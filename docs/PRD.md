@@ -51,7 +51,7 @@ A language app where studying feels like scrolling a social network:
 | Daily feed | Up to 5 new cards per local day as posts, with collapsible translation and audio | BR-002 |
 | Reviews | Due cards as full-screen stories; the server computes the next `due_at` | BR-003 |
 | Level exam | Unlocks after the level is done; drawn questions, deadline, one submission, server grading, promotion on pass, 12h wait on fail | BR-004 to BR-006 |
-| AI tutor | Comment and chat on a card; text reply always, voice reply within quota; app keeps working when AI is down | BR-008, ADR 0003 |
+| AI tutor | A comment on a card opens a private thread with the tutor; text replies within a daily limit, voice reply within quota; app keeps working when AI is down | BR-008, BR-016, ADR 0003 |
 | Plans and pause | Free (10 audios/week) and VIP (10/day); VIP pause with 15-day minimum and 6-month auto-resume, account frozen while paused | BR-008, BR-010, BR-012, BR-015 |
 
 ## Success metrics (personal MVP)
@@ -99,12 +99,15 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.9 | `curriculum` quality: sentence translation, usage note, cheaper draft model, AI review pass, flags, bulk publish, drop, learner report | BR-001, ADR 0010 | done |
 | 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | done |
 | 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
+| 1.12 | `auth`: email through Resend, password reset, password and email change, sign out other sessions | BR-017 | done |
+| 1.13 | Screens: forgot and reset password, account page (change password and email), confirm new email | BR-017 | todo |
 | 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
 | 2.3 | `ai_audio`: prompt guard, TTS/STT per provider, circuit breaker | ADR 0003 | todo |
-| 2.4 | `feed`: comments and AI chat (routes); Claude reviews security | BR-008 | todo |
+| 2.4 | `feed`: private tutor thread per card (text), prompt guard, daily limit per plan, usage route | BR-013, BR-016 | done |
 | 2.5 | Quota badge, comment drawer, AI-down states | — | todo |
-| 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008 | todo |
+| 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008, BR-016 | done |
+| 2.7 | Screens: personal words (add, list, delete) and the personal tag on cards | ADR 0008 | todo |
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | todo |
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | todo |
 | 3.3 | Pause modal and paused-account banner | BR-010 | todo |

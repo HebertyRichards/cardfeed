@@ -42,6 +42,12 @@ class ErrorCode(StrEnum):
     EXAM_ALREADY_SUBMITTED = "EXAM_ALREADY_SUBMITTED"
     CARD_INCOMPLETE = "CARD_INCOMPLETE"
     LEVEL_BANDS_MISSING = "LEVEL_BANDS_MISSING"
+    WRONG_PASSWORD = "WRONG_PASSWORD"  # noqa: S105 (error code, not a secret)
+    PASSWORD_NOT_SET = "PASSWORD_NOT_SET"  # noqa: S105 (error code, not a secret)
+    PROMPT_REJECTED = "PROMPT_REJECTED"
+    AI_LIMIT_REACHED = "AI_LIMIT_REACHED"
+    AI_UNAVAILABLE = "AI_UNAVAILABLE"
+    WORD_EXISTS = "WORD_EXISTS"
 
 
 class ErrorSpec(NamedTuple):
@@ -81,6 +87,12 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.EXAM_ALREADY_SUBMITTED: ErrorSpec(409, T.CONFLICT, "This attempt was already submitted"),
     E.CARD_INCOMPLETE: ErrorSpec(409, T.CONFLICT, "Add the example and the translation before publishing"),
     E.LEVEL_BANDS_MISSING: ErrorSpec(409, T.CONFLICT, "Set the level bands of this language first"),
+    E.WRONG_PASSWORD: ErrorSpec(403, T.PERMISSION, "The current password is incorrect"),
+    E.PASSWORD_NOT_SET: ErrorSpec(409, T.CONFLICT, "Set a password with 'forgot password' first"),
+    E.PROMPT_REJECTED: ErrorSpec(422, T.VALIDATION, "Rewrite the message and try again"),
+    E.AI_LIMIT_REACHED: ErrorSpec(429, T.RATE_LIMIT, "Today's limit is used up; it resets at midnight"),
+    E.AI_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "The tutor is unavailable, try again in a few minutes"),
+    E.WORD_EXISTS: ErrorSpec(409, T.CONFLICT, "This word is already in your words"),
 }
 
 GENERIC_BY_STATUS = {

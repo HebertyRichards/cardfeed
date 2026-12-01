@@ -24,6 +24,25 @@ class TokenIn(In):
     token: str = Field(max_length=128)
 
 
+class ForgotPasswordIn(In):
+    email: EmailStr
+
+
+class ResetPasswordIn(In):
+    token: str = Field(max_length=128)
+    password: str = Field(min_length=10, max_length=128)
+
+
+class ChangePasswordIn(In):
+    current_password: str = Field(max_length=128)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+class ChangeEmailIn(In):
+    new_email: EmailStr
+    current_password: str = Field(max_length=128)
+
+
 class TimeZoneIn(In):
     time_zone: str = Field(max_length=64)
 
@@ -38,6 +57,7 @@ class UserOut(BaseModel):
 
     email: str
     email_verified: bool
+    has_password: bool
     role: Role
     plan: Plan
     time_zone: str

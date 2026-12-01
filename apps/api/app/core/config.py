@@ -17,6 +17,10 @@ class Settings(BaseSettings):
     # Links in emails use this, never the Host header.
     web_base_url: str
 
+    # Email over the Resend HTTP API (SMTP ports are blocked on the host). Empty key: not sent.
+    resend_api_key: SecretStr | None = None
+    email_from: str | None = None
+
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None
