@@ -12,6 +12,27 @@ in your final message. Start a step only when every step it depends on is `done`
 
 ## Web layout
 
+`apps/web/src`:
+
+```text
+app/
+  layout.tsx              html, fonts, providers (TanStack Query + tRPC), root metadata
+  globals.css             the only stylesheet: Tailwind + tokens (light and dark)
+  not-found.tsx  error.tsx  global-error.tsx  robots.ts  sitemap.ts
+  <route>/
+    page.tsx              Server Component: metadata, session, initial data
+    PageClient.tsx        "use client": the interactive part of the route
+    loading.tsx           skeleton
+  api/trpc/[trpc]/route.ts
+server/trpc/              tRPC init, root router, one router per backend module
+lib/api.ts                server-only FastAPI client (timeout, Zod on every response)
+components/ui/            shadcn/ui components (+ our own when the registry has none), with *.stories.tsx
+components/features/      domain compositions (CardPost, StoryReviewDeck...), with *.stories.tsx
+messages/<locale>.json    i18n strings, loaded on the server
+proxy.ts                  nonce CSP
+e2e/                      Playwright (apps/web/e2e)
+```
+
 - Every route has exactly two files with fixed names: `page.tsx` (Server Component: metadata, session, initial
   data) and `PageClient.tsx` (`"use client"`, the interactive part). Same names in every folder
   (`app/admin/page.tsx` + `app/admin/PageClient.tsx`), never `AdminPage.tsx` or `AdminPageClient.tsx`.

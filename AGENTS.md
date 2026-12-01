@@ -1,0 +1,73 @@
+# AGENTS.md
+
+Rules for any AI agent working in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
+[docs/adr/](docs/adr/). Steps, owners and commands: [README.md](README.md).
+
+## Repo layout
+
+- `apps/api`: FastAPI (Python 3.14), PostgreSQL, Redis. Private; only the Next.js server calls it.
+- `apps/web`: Next.js App Router as BFF (ADR 0004). The browser talks only to this server.
+- `apps/mobile`: Expo, later.
+
+## API pattern (`apps/api/app`)
+
+```text
+core/                     settings, DB, Redis, errors, rate limit; no business rules
+modules/<module>/
+  models.py               SQLAlchemy tables owned by this module
+  schemas.py              request and response DTOs of this module (Pydantic, extra="forbid" on input)
+  service.py              business logic; the only file other modules may import
+  router.py               this module's routes only; no DTOs, no business logic
+alembic/versions/         generated migrations
+tests/test_<module>.py
+```
+
+- Each module has its own `schemas.py` and its own `router.py`. Modules never import another module's `models`
+  or JOIN its tables (ADR 0002).
+- Every route has a `summary` and a `description`; expected errors raise `AppError`.
+- **Migrations are generated, never written or edited by hand:** change `models.py`, run
+  `alembic revision --autogenerate -m "<module> <change>"`, read the result and run `alembic check`. Fix a wrong
+  migration with a new generated one.
+- Short-lived tokens (sessions, email links, OAuth state) live in Redis with a TTL, keyed by their hash.
+- Done when `make check` passes in `apps/api`.
+
+## Web pattern (`apps/web/src`)
+
+```text
+app/
+  layout.tsx              html, fonts, providers (TanStack Query + tRPC), root metadata
+  globals.css             the only stylesheet: Tailwind + tokens (light and dark)
+  not-found.tsx  error.tsx  global-error.tsx  robots.ts  sitemap.ts
+  <route>/
+    page.tsx              Server Component: metadata, session, initial data
+    PageClient.tsx        "use client": the interactive part of the route
+    loading.tsx           skeleton
+  api/trpc/[trpc]/route.ts
+server/trpc/              tRPC init, root router, one router per backend module
+lib/api.ts                server-only FastAPI client (timeout, Zod on every response)
+components/ui/            shadcn/ui components (+ our own when the registry has none), with *.stories.tsx
+components/features/      domain compositions (CardPost, StoryReviewDeck...), with *.stories.tsx
+messages/<locale>.json    i18n strings, loaded on the server
+proxy.ts                  nonce CSP
+e2e/                      Playwright (apps/web/e2e)
+```
+
+- **Every route has exactly `page.tsx` and `PageClient.tsx`, with those names in every folder:**
+  `app/admin/page.tsx` + `app/admin/PageClient.tsx`. Never `AdminPage.tsx` or `AdminPageClient.tsx`.
+- **Data path:** browser → TanStack Query → tRPC on the Next.js server → `lib/api.ts` → FastAPI. The tRPC
+  procedure forwards `Authorization: Bearer` (from the `HttpOnly` session cookie) and `X-Client-IP`. The browser
+  never calls FastAPI and never sees its URL.
+- Tailwind only; no CSS modules. Use the shadcn/ui component when it exists.
+- Every page has `metadata`; every async section has a skeleton.
+- Types come from Zod and tRPC; no interfaces that only forward props, no prop drilling.
+- Tests: Vitest for logic, Storybook for components, Playwright for flows. No markup tests of `PageClient`.
+- Done when `pnpm check` and `pnpm e2e` pass in `apps/web`.
+
+## Rules for everyone
+
+- The server decides score, level, quota, plan, role, dates and `due_at`; clients send ids and answers only.
+- Never read, print or commit `.env`. Secrets only in env vars.
+- Fail closed on login, session, permission, CSRF, quota, pause and exam checks.
+- Docs and code in English. Don't mention other projects or repositories in this repo's docs.
+- One commit per step, Conventional Commits, no `Co-Authored-By` line; stage only your own files, never
+  `git add -A`. Update the step status in the README roadmap in the same commit.
