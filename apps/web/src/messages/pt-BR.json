@@ -214,5 +214,69 @@
       "dialogCancel": "Voltar",
       "dialogConfirm": "Entendi e quero continuar"
     }
+  },
+  "study": {
+    "nav": {
+      "feed": "Feed",
+      "review": "Revisões"
+    },
+    "progress": {
+      "eyebrow": "Progresso de hoje",
+      "newCardsLabel": "Novos cards",
+      "reviewsLabel": "Revisões pendentes",
+      "reviewsEmpty": "Em dia",
+      "startReviews": "Abrir stories",
+      "loading": "Carregando progresso diário...",
+      "retry": "Tentar novamente"
+    },
+    "feed": {
+      "pageTitle": "Feed diário",
+      "heading": "Cards de hoje",
+      "subheading": "Até 5 novos cards por dia no seu nível atual.",
+      "newCardBadge": "Novo card",
+      "audioCaption": "Áudio de catálogo",
+      "gradeAgain": "De novo",
+      "gradeGood": "Entendi",
+      "submitting": "Salvando...",
+      "emptyTitle": "Nada pendente por agora",
+      "emptyDescription": "Você concluiu os novos cards de hoje. Volte amanhã para continuar seu currículo.",
+      "emptyWithReviewsDescription": "Você concluiu os novos cards de hoje, mas ainda há revisões pendentes.",
+      "goToReviews": "Ir para revisões",
+      "errorTitle": "Não foi possível carregar o feed diário",
+      "retry": "Tentar novamente",
+      "loadingLabel": "Carregando feed diário..."
+    },
+    "review": {
+      "pageTitle": "Revisões",
+      "description": "Revise seus cards vencidos em formato de stories.",
+      "closeLabel": "Voltar ao feed",
+      "progressLabel": "Progresso da revisão",
+      "tapToReveal": "Toque para revelar tradução e exemplo",
+      "translationLabel": "Tradução",
+      "exampleLabel": "Exemplo",
+      "gradeAgain": "De novo",
+      "gradeGood": "Bom",
+      "againHint": "←",
+      "goodHint": "→",
+      "swipeHint": "Deslize para a esquerda (De novo) ou direita (Bom), ou use as setas.",
+      "submitting": "Registrando resposta...",
+      "loadingTitle": "Carregando revisões...",
+      "emptyTitle": "Tudo em dia por hoje",
+      "emptyDescription": "Nenhuma revisão pendente agora. Volte amanhã.",
+      "backToFeed": "Voltar ao feed",
+      "errorTitle": "Não foi possível carregar suas revisões",
+      "retry": "Tentar novamente",
+      "audioCaption": "Áudio de catálogo"
+    },
+    "errors": {
+      "CARD_NOT_DUE": "Este card ainda não está vencido para revisão.",
+      "NOT_FOUND": "Este card não está disponível na sua fila de estudo.",
+      "UNAUTHORIZED": "Sua sessão expirou. Faça login novamente.",
+      "FORBIDDEN": "Solicitação não autorizada. Recarregue a página e tente novamente.",
+      "TOO_MANY_REQUESTS": "Muitas solicitações. Tente novamente em instantes.",
+      "TEMPORARILY_UNAVAILABLE": "Serviço temporariamente indisponível. Tente novamente em alguns minutos.",
+      "VALIDATION_ERROR": "Não foi possível validar sua resposta. Tente novamente.",
+      "UNKNOWN_ERROR": "Não foi possível carregar sua fila agora. Tente novamente."
+    }
   }
 }

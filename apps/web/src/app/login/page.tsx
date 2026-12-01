@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { parseGoogleCallbackError } from "@/lib/auth-errors";
 import { getMessages } from "@/lib/i18n";
+import { resolveSafeNextPath } from "@/lib/safe-redirect";
 import { hasSessionCookie } from "@/lib/session";
 import { LoginPageClient } from "./LoginPageClient";
 
@@ -18,13 +19,19 @@ export function generateMetadata(): Metadata {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string | string[] }>;
+  searchParams: Promise<{
+    error?: string | string[];
+    next?: string | string[];
+  }>;
 }) {
+  const params = await searchParams;
+  const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
+  const nextPath = resolveSafeNextPath(rawNext);
+
   if (await hasSessionCookie()) {
-    redirect("/");
+    redirect(nextPath);
   }
 
-  const params = await searchParams;
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
   const initialError = parseGoogleCallbackError(rawError);
   const messages = getMessages();
@@ -34,6 +41,7 @@ export default async function LoginPage({
       appName={messages.app.name}
       messages={messages.auth}
       initialError={initialError}
+      nextPath={nextPath}
     />
   );
 }

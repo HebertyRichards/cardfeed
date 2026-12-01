@@ -92,7 +92,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.2 | Session BFF in web: `HttpOnly` cookie, CSRF, per-request `QueryClient` | ADR 0004 | done |
 | 1.3 | `curriculum`: tables, `en-US` A1 and A2 seed, cached reads, admin-only writes | BR-001 | done |
 | 1.4 | `srs`: per-card state, 5 new per day, review queue | BR-002, BR-003 | done |
-| 1.5 | Screens: daily feed, story review, global audio player | BR-002, BR-003 | todo |
+| 1.5 | Screens: daily feed, story review, global audio player | BR-002, BR-003 | done |
 | 1.6 | `exams`: attempt snapshot, server grading, 75%, 12h cooldown, promotion | BR-004 to BR-006 | done |
 | 1.7 | Exam screen and result | BR-005 | todo |
 | 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | todo |

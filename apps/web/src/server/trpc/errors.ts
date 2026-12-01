@@ -2,11 +2,14 @@ import "server-only";
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
 import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { SrsErrorCode } from "@/lib/srs-errors";
 import type { ErrorCode } from "@/schema/errors";
+
+type AppErrorCode = AuthErrorCode | SrsErrorCode;
 
 const FASTAPI_TO_TRPC: Record<
   ErrorCode,
-  { trpcCode: TRPC_ERROR_CODE_KEY; appCode: AuthErrorCode }
+  { trpcCode: TRPC_ERROR_CODE_KEY; appCode: AppErrorCode }
 > = {
   BAD_REQUEST: { trpcCode: "BAD_REQUEST", appCode: "VALIDATION_ERROR" },
   VALIDATION_ERROR: {
@@ -15,7 +18,7 @@ const FASTAPI_TO_TRPC: Record<
   },
   UNAUTHORIZED: { trpcCode: "UNAUTHORIZED", appCode: "UNAUTHORIZED" },
   FORBIDDEN: { trpcCode: "FORBIDDEN", appCode: "FORBIDDEN" },
-  NOT_FOUND: { trpcCode: "NOT_FOUND", appCode: "UNKNOWN_ERROR" },
+  NOT_FOUND: { trpcCode: "NOT_FOUND", appCode: "NOT_FOUND" },
   METHOD_NOT_ALLOWED: {
     trpcCode: "METHOD_NOT_SUPPORTED",
     appCode: "UNKNOWN_ERROR",
@@ -55,6 +58,7 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "BAD_GATEWAY",
     appCode: "GOOGLE_LOGIN_FAILED",
   },
+  CARD_NOT_DUE: { trpcCode: "CONFLICT", appCode: "CARD_NOT_DUE" },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.
@@ -83,6 +87,12 @@ export function mapApiErrorToTRPCError(error: unknown): TRPCError {
         return new TRPCError({
           code: "UNAUTHORIZED",
           message: "UNAUTHORIZED",
+        });
+      }
+      if (error.status === 404) {
+        return new TRPCError({
+          code: "NOT_FOUND",
+          message: "NOT_FOUND",
         });
       }
       if (error.status === 503) {

@@ -30,10 +30,12 @@ export function LoginPageClient({
   appName,
   messages,
   initialError,
+  nextPath = "/",
 }: {
   appName: string;
   messages: Messages["auth"];
   initialError: GoogleCallbackErrorCode | null;
+  nextPath?: string;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -61,7 +63,7 @@ export function LoginPageClient({
     trpc.auth.login.mutationOptions({
       onSuccess: () => {
         queryClient.clear();
-        router.replace("/");
+        router.replace(nextPath);
         router.refresh();
       },
       onError: (error) => {

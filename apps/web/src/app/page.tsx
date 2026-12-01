@@ -52,6 +52,7 @@ async function HealthStatusSection() {
         appName={messages.app.name}
         messages={messages.health}
         authMessages={messages.auth}
+        studyNavMessages={messages.study.nav}
         session={session}
       />
     </HydrateClient>

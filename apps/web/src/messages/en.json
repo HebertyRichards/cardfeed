@@ -214,5 +214,69 @@
       "dialogCancel": "Go back",
       "dialogConfirm": "I understand and want to continue"
     }
+  },
+  "study": {
+    "nav": {
+      "feed": "Feed",
+      "review": "Reviews"
+    },
+    "progress": {
+      "eyebrow": "Today's progress",
+      "newCardsLabel": "New cards",
+      "reviewsLabel": "Pending reviews",
+      "reviewsEmpty": "All caught up",
+      "startReviews": "Open stories",
+      "loading": "Loading daily progress...",
+      "retry": "Try again"
+    },
+    "feed": {
+      "pageTitle": "Daily feed",
+      "heading": "Today's cards",
+      "subheading": "Up to 5 new cards a day at your current level.",
+      "newCardBadge": "New card",
+      "audioCaption": "Catalog audio",
+      "gradeAgain": "Again",
+      "gradeGood": "Got it",
+      "submitting": "Saving...",
+      "emptyTitle": "Nothing due right now",
+      "emptyDescription": "You finished today's new cards. Come back tomorrow to keep going in your curriculum.",
+      "emptyWithReviewsDescription": "You finished today's new cards, and you still have pending reviews.",
+      "goToReviews": "Go to reviews",
+      "errorTitle": "Could not load your daily feed",
+      "retry": "Try again",
+      "loadingLabel": "Loading daily feed..."
+    },
+    "review": {
+      "pageTitle": "Reviews",
+      "description": "Review your due cards as full-screen stories.",
+      "closeLabel": "Back to feed",
+      "progressLabel": "Review progress",
+      "tapToReveal": "Tap to reveal translation and example",
+      "translationLabel": "Translation",
+      "exampleLabel": "Example",
+      "gradeAgain": "Again",
+      "gradeGood": "Good",
+      "againHint": "←",
+      "goodHint": "→",
+      "swipeHint": "Swipe left (Again) or right (Good), or use arrow keys.",
+      "submitting": "Saving answer...",
+      "loadingTitle": "Loading reviews...",
+      "emptyTitle": "All caught up for today",
+      "emptyDescription": "Nothing due right now. Come back tomorrow.",
+      "backToFeed": "Back to feed",
+      "errorTitle": "Could not load your reviews",
+      "retry": "Try again",
+      "audioCaption": "Catalog audio"
+    },
+    "errors": {
+      "CARD_NOT_DUE": "This card is not due for review yet.",
+      "NOT_FOUND": "This card is not available in your study queue.",
+      "UNAUTHORIZED": "Your session expired. Please sign in again.",
+      "FORBIDDEN": "Request not authorized. Refresh the page and try again.",
+      "TOO_MANY_REQUESTS": "Too many requests. Please try again shortly.",
+      "TEMPORARILY_UNAVAILABLE": "Service temporarily unavailable. Try again in a few minutes.",
+      "VALIDATION_ERROR": "Could not validate your answer. Please try again.",
+      "UNKNOWN_ERROR": "Could not load your queue right now. Please try again."
+    }
   }
 }

@@ -20,11 +20,13 @@ export function HomePageClient({
   appName,
   messages,
   authMessages,
+  studyNavMessages,
   session,
 }: {
   appName: string;
   messages: Messages["health"];
   authMessages: Messages["auth"];
+  studyNavMessages: Messages["study"]["nav"];
   session: {
     signedIn: boolean;
     user: AuthUserOutput | null;
@@ -159,6 +161,15 @@ export function HomePageClient({
                 ) : null}
               </div>
             ) : null}
+
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+              <Button asChild size="sm">
+                <Link href="/feed">{studyNavMessages.feed}</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/review">{studyNavMessages.review}</Link>
+              </Button>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3">
