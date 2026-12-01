@@ -1,5 +1,5 @@
 # Run from apps/api with the virtualenv active.
-.PHONY: install lock check lint format test audit migrate seed run
+.PHONY: install lock check lint format test audit migrate run
 
 install:
 	python -m pip install --require-hashes -r requirements-dev.txt
@@ -28,8 +28,6 @@ check: lint test audit
 migrate:
 	alembic upgrade head
 
-seed:
-	python -m app.modules.curriculum.seed
 
 run:
 	uvicorn app.main:create_app --factory --reload --no-server-header

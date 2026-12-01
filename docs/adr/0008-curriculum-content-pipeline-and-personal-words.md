@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-01
 ---
 
@@ -47,3 +47,6 @@ Hybrid model:
 - Frequency bands are not official CEFR lists; the exam stays fair because everyone gets the same track.
 - Tests build their own cards; no fixture data in the repo pretends to be curriculum.
 - Personal words need a limit rule before they ship (open question in CONTEXT.md).
+- As built (step 1.8): the admin sends the list as JSON (`rank`, `word`), parsed from the CSV by the admin
+  client, so the API takes no file uploads. Drafting runs 25 words per admin call instead of a background job.
+  Learners read translations in `pt-BR` until the profile has a native language field.

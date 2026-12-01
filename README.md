@@ -34,8 +34,9 @@ Each app runs from its own folder. Local services need Docker.
 | Start PostgreSQL and Redis | copy `.env.example` to `.env`, fill in the passwords, then `docker compose up -d --wait` |
 | Same, with Ollama | `docker compose --profile local-ai up -d --wait` |
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
-| API: run | `make migrate`, `make seed` (once, adds the starting cards) then `make run` (http://127.0.0.1:8000/docs) |
+| API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
+| Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts, repeat), then review and `POST /curriculum/cards/{id}/publish` (ADR 0008) |
 | API: update locked deps | edit `requirements*.in`, then `make lock` |
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |

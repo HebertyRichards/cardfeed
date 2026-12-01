@@ -69,9 +69,8 @@ def _retry_at(attempt: Attempt | None, submission: Submission | None, now: datet
     return retry_at if retry_at > now else None
 
 
-async def status(
-    db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: curriculum.Language
-) -> StatusOut:
+async def status(db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: str) -> StatusOut:
+    await curriculum.require_target(db, language)
     now = utcnow()
     level = await srs.current_level(db, user_id, language)
     total, reviewed = await srs.level_progress(db, redis, user_id, language, level)
@@ -126,9 +125,7 @@ def _attempt_out(attempt: Attempt) -> AttemptOut:
     )
 
 
-async def start(
-    db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: curriculum.Language
-) -> AttemptOut:
+async def start(db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: str) -> AttemptOut:
     state = await status(db, redis, user_id, language)
     if not state.unlocked:
         raise AppError(ErrorCode.EXAM_LOCKED)
@@ -173,7 +170,7 @@ async def submit(db: AsyncSession, user_id: uuid.UUID, attempt_id: uuid.UUID, bo
     total = len(attempt.questions)
     score = round(100 * (total - len(wrong)) / total, 2) if total else 0.0
     passed = score >= PASS_PERCENT
-    language = curriculum.Language(attempt.language)
+    language = attempt.language
     next_level = _next_level(attempt.level)
 
     db.add(

@@ -17,12 +17,12 @@ implements the rule checks the path and removes the mark in the same change.
   Every user on a level studies the same cards in the same order. Only an admin creates or edits cards.
 - **Why:** owner's decision. Catalog audio is generated once and served to everyone, keeping AI cost per user near
   zero, and the level exam is only fair if everyone studied the same content.
-- **Enforced in:** `apps/api/app/modules/curriculum/`; `language_code` and `cefr_level` are DB enums, the
-  server appends each new card at the end of its level, and every curriculum route requires the `admin` role.
+- **Enforced in:** `apps/api/app/modules/curriculum/`. Languages are rows (`curriculum_languages`, target or
+  native) and `cefr_level` is a DB enum. Content comes from the ADR 0008 pipeline: an openly licensed frequency
+  list (source and license recorded) becomes `pending` cards placed by rank bands per language, the AI drafts
+  part of speech, translation and example as `draft`, and only an admin publishes. Learners and the exam only
+  get `published` cards; every curriculum route requires the `admin` role. No vocabulary lives in the repo.
   Learners get cards only through the daily feed (BR-002), never a whole level.
-- **Planned change:** ADR 0008 (proposed) replaces the hand-written seed with an import pipeline (frequency list +
-  AI draft + admin publish), makes languages data instead of an enum, and adds private personal words that never
-  enter the exam.
 
 ### BR-002: 5 new cards per calendar day
 
@@ -156,8 +156,9 @@ implements the rule checks the path and removes the mark in the same change.
 
 ## Language
 
-**Card**: a curriculum study unit: front in the target language, back with the translation, an example sentence
-and audio. _Avoid_: flashcard, note.
+**Card**: a curriculum study unit: front in the target language, back with the translation in the learner's
+native language, an example sentence and audio. Status `pending` → `draft` → `published`. _Avoid_: flashcard,
+note.
 
 **Curriculum**: the official ordered track of cards for a language, split by CEFR level. _Avoid_: deck, course.
 

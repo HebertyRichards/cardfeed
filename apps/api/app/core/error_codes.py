@@ -40,6 +40,8 @@ class ErrorCode(StrEnum):
     EXAM_COOLDOWN = "EXAM_COOLDOWN"
     EXAM_EXPIRED = "EXAM_EXPIRED"
     EXAM_ALREADY_SUBMITTED = "EXAM_ALREADY_SUBMITTED"
+    CARD_INCOMPLETE = "CARD_INCOMPLETE"
+    LEVEL_BANDS_MISSING = "LEVEL_BANDS_MISSING"
 
 
 class ErrorSpec(NamedTuple):
@@ -77,6 +79,8 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.EXAM_COOLDOWN: ErrorSpec(409, T.CONFLICT, "A new attempt opens 12 hours after the last one"),
     E.EXAM_EXPIRED: ErrorSpec(409, T.CONFLICT, "This attempt has expired"),
     E.EXAM_ALREADY_SUBMITTED: ErrorSpec(409, T.CONFLICT, "This attempt was already submitted"),
+    E.CARD_INCOMPLETE: ErrorSpec(409, T.CONFLICT, "Add the example and the translation before publishing"),
+    E.LEVEL_BANDS_MISSING: ErrorSpec(409, T.CONFLICT, "Set the level bands of this language first"),
 }
 
 GENERIC_BY_STATUS = {

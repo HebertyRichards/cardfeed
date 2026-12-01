@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.auth.service import CurrentUser
-from app.modules.curriculum.service import Language
+from app.modules.curriculum.schemas import LanguageCode
 from app.modules.exams import service
 from app.modules.exams.schemas import AttemptOut, ResultOut, StatusOut, SubmitIn
 
@@ -22,7 +22,7 @@ Db = Annotated[AsyncSession, Depends(get_session)]
     description="Current level, how many of its cards were reviewed at least once, whether the exam is "
     "unlocked (BR-004), when a failed attempt allows a new one (BR-006) and the open attempt, if any.",
 )
-async def exam_status(language: Language, user: CurrentUser, db: Db, redis: RedisDep) -> StatusOut:
+async def exam_status(language: LanguageCode, user: CurrentUser, db: Db, redis: RedisDep) -> StatusOut:
     return await service.status(db, redis, user.id, language)
 
 
@@ -34,7 +34,7 @@ async def exam_status(language: Language, user: CurrentUser, db: Db, redis: Redi
     "open attempt instead when there is one. Never returns the answer key (BR-005). 409 when locked or "
     "cooling down.",
 )
-async def start_attempt(language: Language, user: CurrentUser, db: Db, redis: RedisDep) -> AttemptOut:
+async def start_attempt(language: LanguageCode, user: CurrentUser, db: Db, redis: RedisDep) -> AttemptOut:
     return await service.start(db, redis, user.id, language)
 
 

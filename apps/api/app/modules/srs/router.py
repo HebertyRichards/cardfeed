@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.auth.service import CurrentUser
-from app.modules.curriculum.service import Language
+from app.modules.curriculum.schemas import LanguageCode
 from app.modules.srs import service
 from app.modules.srs.schemas import ReviewIn, ReviewOut, TodayOut
 
@@ -24,7 +24,7 @@ Db = Annotated[AsyncSession, Depends(get_session)]
     "(BR-003). "
     "Calling it again the same day releases nothing more.",
 )
-async def today(language: Language, user: CurrentUser, db: Db, redis: RedisDep) -> TodayOut:
+async def today(language: LanguageCode, user: CurrentUser, db: Db, redis: RedisDep) -> TodayOut:
     return await service.today(db, redis, user.id, user.time_zone, language)
 
 

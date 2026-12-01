@@ -95,7 +95,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.5 | Screens: daily feed, story review, global audio player | BR-002, BR-003 | done |
 | 1.6 | `exams`: attempt snapshot, server grading, 75%, 12h cooldown, promotion | BR-004 to BR-006 | done |
 | 1.7 | Exam screen and result | BR-005 | todo |
-| 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | todo |
+| 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | done |
 | 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
 | 2.3 | `ai_audio`: prompt guard, TTS/STT per provider, circuit breaker | ADR 0003 | todo |

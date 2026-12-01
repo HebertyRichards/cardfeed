@@ -12,6 +12,7 @@ from app.core.config import Settings, get_settings
 from app.core.db import make_engine
 from app.core.errors import RequestIdMiddleware, register_error_handlers
 from app.core.redis.session import make_redis
+from app.modules.ai_audio.chat import ChatModel
 from app.modules.auth.router import router as auth_router
 from app.modules.curriculum.router import router as curriculum_router
 from app.modules.exams.router import router as exams_router
@@ -29,9 +30,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.sessionmaker = async_sessionmaker(app.state.engine, expire_on_commit=False)
         app.state.redis = make_redis(settings)
         app.state.http = httpx.AsyncClient(timeout=10.0)
+        app.state.chat = ChatModel(settings)
         try:
             yield
         finally:
+            await app.state.chat.aclose()
             await app.state.http.aclose()
             await app.state.redis.aclose()
             await app.state.engine.dispose()

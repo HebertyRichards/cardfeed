@@ -6,11 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import select
 
 import app.modules.srs.service
-from app.modules.curriculum import service as curriculum
-from app.modules.curriculum.models import Card, Language, Level
-from app.modules.curriculum.schemas import CardIn
+from app.modules.curriculum.models import Card, Level
 from tests.test_auth import auth, signup
-from tests.test_curriculum import run_db
+from tests.test_curriculum import add_published, run_db
 
 TODAY = "/srs/en-US/today"
 # 15:00 UTC = 12:00 in America/Sao_Paulo (UTC-3), the profile time zone used by signup().
@@ -32,8 +30,7 @@ def clock(monkeypatch: pytest.MonkeyPatch) -> Clock:
 
 
 def seed(db_url: str, level: Level, count: int) -> None:
-    cards = [CardIn(front=f"{level}-{i}", back=f"b{i}", example=f"e{i}") for i in range(1, count + 1)]
-    run_db(db_url, lambda db: curriculum.seed(db, Language.en_us, level, cards))
+    add_published(db_url, level, count)
 
 
 def login(api: TestClient, email: str = "ana@example.com") -> dict[str, str]:

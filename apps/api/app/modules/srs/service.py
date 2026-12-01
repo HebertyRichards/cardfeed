@@ -31,7 +31,7 @@ def _local_midnight(day: date, time_zone: str) -> datetime:
     return datetime.combine(day, time.min, tzinfo=ZoneInfo(time_zone)).astimezone(UTC)
 
 
-async def current_level(db: AsyncSession, user_id: uuid.UUID, language: curriculum.Language) -> str:
+async def current_level(db: AsyncSession, user_id: uuid.UUID, language: str) -> str:
     level = await db.scalar(
         select(Progress.level).where(Progress.user_id == user_id, Progress.language == language)
     )
@@ -49,7 +49,7 @@ async def _release_new_cards(
     db: AsyncSession,
     redis: Redis,
     user_id: uuid.UUID,
-    language: curriculum.Language,
+    language: str,
     level: str,
     today: date,
     now: datetime,
@@ -90,8 +90,9 @@ async def _release_new_cards(
 
 
 async def today(
-    db: AsyncSession, redis: Redis, user_id: uuid.UUID, time_zone: str, language: curriculum.Language
+    db: AsyncSession, redis: Redis, user_id: uuid.UUID, time_zone: str, language: str
 ) -> TodayOut:
+    await curriculum.require_target(db, language)
     now = utcnow()
     day = _local_day(now, time_zone)
     level = await current_level(db, user_id, language)
@@ -188,7 +189,7 @@ async def review(
 
 
 async def level_progress(
-    db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: curriculum.Language, level: str
+    db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: str, level: str
 ) -> tuple[int, int]:
     """Cards in the level and how many of them the user has reviewed at least once (BR-004)."""
     total = len(await curriculum.level_cards(db, redis, language, curriculum.Level(level)))
@@ -207,7 +208,7 @@ async def level_progress(
 
 
 async def promote(
-    db: AsyncSession, user_id: uuid.UUID, language: curriculum.Language, from_level: str, to_level: str
+    db: AsyncSession, user_id: uuid.UUID, language: str, from_level: str, to_level: str
 ) -> None:
     """Moves the level without committing, so the caller commits it with the passing exam (BR-005)."""
     result = await db.execute(
