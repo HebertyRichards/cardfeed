@@ -2,7 +2,8 @@
 
 Business rules and vocabulary for cardfeed: a spaced-repetition (SRS) language app that looks like a social
 network. Each day's cards show up as posts in a feed and reviews run as stories. Everyone on the same language and
-CEFR level studies the same curriculum, and moving up a level requires passing an exam. Current phase: a personal
+CEFR level studies the same official deck, and moving up a level requires passing an exam. Learners also write
+their own decks, private or public; public ones pass an AI review and moderation before anyone sees them. Current phase: a personal
 MVP with no billing, but with plans (Free, VIP, pause) already modeled so it can become a product without a
 rewrite.
 
@@ -11,31 +12,34 @@ implements the rule checks the path and removes the mark in the same change.
 
 ## Business rules
 
-### BR-001: Shared curriculum per language and level
+### BR-001: Shared official deck per language and level
 
-- **Rule:** each language has one official, ordered track of cards per CEFR level (A1 → A2 → B1 → B2 → C1 → C2).
-  Every user on a level studies the same cards in the same order. Only an admin creates or edits cards.
+- **Rule:** each language has one official deck: an ordered track of cards per CEFR level (A1 → A2 → B1 → B2 →
+  C1 → C2). Every user on a level studies the same cards in the same order. Only an admin creates or edits
+  official deck cards; learners write their own decks instead (BR-016).
 - **Why:** owner's decision. Catalog audio is generated once and served to everyone, keeping AI cost per user near
   zero, and the level exam is only fair if everyone studied the same content.
-- **Enforced in:** `apps/api/app/modules/curriculum/`. Languages are rows (`curriculum_languages`, target or
+- **Enforced in:** `apps/api/app/modules/curriculum/` (renamed in step 4.1, ADR 0011). Languages are rows (`curriculum_languages`, target or
   native) and `cefr_level` is a DB enum. Content comes from the ADR 0008 pipeline: an openly licensed frequency
   list (source and license recorded) becomes `pending` cards placed by rank bands per language; a cheaper AI
   model drafts part of speech, translation, an example sentence with its translation and, when the word has
   a trap, a usage note, then reviews its own drafts (ADR 0010). Drafts that fail a server check, are an
   inflected form, get an objection or fall in a 10% sample are flagged; an admin publishes the rest of a
   level in bulk and looks at flagged cards one by one. Learners and the exam only get `published` cards;
-  every curriculum write requires the `admin` role, except a learner's report, which only flags a published
+  every official deck write requires the `admin` role, except a learner's report, which only flags a published
   card (20 a day per user). No vocabulary lives in the repo.
   Learners get cards only through the daily feed (BR-002), never a whole level.
 
 ### BR-002: 5 new cards per calendar day
 
-- **Rule:** at most 5 new cards per user calendar day, released in sequence within the current level.
+- **Rule:** at most 5 new cards per user calendar day, released in sequence within the current level. Cards from
+  the user's own decks (BR-016) count toward the same 5; there is no separate allowance for them.
 - **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
 - **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`). The day comes from the profile time zone
   (BR-009), never from a date or time sent by the client. `released_on` stores that local day; `UNIQUE (user_id,
   card_id)` keeps two concurrent requests from releasing the same cards twice. A released card nobody answered
-  stays in the next day's "new" list and does not free a slot.
+  stays in the next day's "new" list and does not free a slot. User deck cards join through the `source` column
+  of `srs_card_states` (todo, step 4.2).
 
 ### BR-003: Reviews don't count against the new-card limit
 
@@ -49,8 +53,8 @@ implements the rule checks the path and removes the mark in the same change.
 
 ### BR-004: Level exam only after finishing the level
 
-- **Rule:** the exam to advance (e.g. A1 → A2) unlocks only when every card of the current level has been
-  released and reviewed at least once.
+- **Rule:** the exam to advance (e.g. A1 → A2) unlocks only when every official deck card of the current level
+  has been released and reviewed at least once. User deck cards don't count toward it.
 - **Why:** owner's decision. The exam measures what was studied; unlocking it earlier invites guessing.
 - **Enforced in:** `apps/api/app/modules/exams/service.py` (`status`, `start`), counting through
   `srs.service.level_progress`. There is no exam after C2.
@@ -62,9 +66,9 @@ implements the rule checks the path and removes the mark in the same change.
   records the attempt and promotes the level in the same transaction.
 - **Why:** owner's decision (cutoff); a key or score computed on the client can be forged.
 - **Enforced in:** `apps/api/app/modules/exams/service.py` (`start`, `submit`); `UNIQUE` on
-  `exam_submissions.exam_attempt_id`. Up to 20 multiple-choice questions drawn from the level's cards
-  (meaning, reverse and fill-the-gap from the example), 30 minutes per attempt; asking to start while an attempt
-  is open returns that same attempt, and only the newest attempt of a level can be submitted. Unanswered
+  `exam_submissions.exam_attempt_id`. Up to 20 multiple-choice questions drawn only from the level's official deck
+  cards, never from user decks (meaning, reverse and fill-the-gap from the example), 30 minutes per attempt;
+  asking to start while an attempt is open returns that same attempt, and only the newest attempt of a level can be submitted. Unanswered
   questions count as wrong. The promotion runs through `srs.service.promote` in the submission's transaction.
 
 ### BR-006: Failing keeps the level and waits 12 hours
@@ -77,7 +81,7 @@ implements the rule checks the path and removes the mark in the same change.
 
 ### BR-007: Catalog audio doesn't use quota
 
-- **Rule:** audio for curriculum cards (new cards, reviews, replays and exam listening questions) is generated
+- **Rule:** audio for official deck cards (new cards, reviews, replays and exam listening questions) is generated
   once per card and served from storage; it never counts against the user's AI quota.
 - **Why:** it is shared content; charging quota for it would punish basic study.
 - **Enforced in:** `apps/api/app/modules/curriculum/` and `apps/api/app/modules/quota/` (todo).
@@ -158,14 +162,65 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/billing/` (todo); both fields are DB enums and only the server changes
   them.
 
+### BR-016: User decks, private or public
+
+- **Rule:** a learner with a verified email (BR-013) creates decks of cards in a target language. A **private**
+  deck is visible only to its owner; anyone else gets 404. A **public** deck is visible to everyone, but each of
+  its texts (title, description, every card) shows up only after moderation (BR-018) and, for cards, the AI
+  review (BR-017). Making a private deck public, or editing a public one, runs both again on what changed. User
+  deck cards count toward the daily 5 (BR-002) and never enter the level exam (BR-004, BR-005).
+- **Why:** owner's decision. Learners study what they meet outside the app; the exam stays fair because it only
+  uses the official deck.
+- **Enforced in:** `apps/api/app/modules/decks/` (todo, ADR 0011).
+
+### BR-017: AI review against the declared register
+
+- **Rule:** the author of a deck card declares its register (`formal`, `neutral`, `informal`, `slang`,
+  `vulgar`) and variety (e.g. `en-US`, `en-GB`). Server checks run first (the example contains the word, no
+  link or markup, length limits). Then the AI judges whether the card is correct **for the declared register**,
+  not against the formal standard, and returns a verdict (`ok`, `likely_error`, `unsure`), the register it
+  detects and, when it disagrees, a suggestion with a reason. On a private deck the result is advice: the card
+  is saved either way and the author decides. On a public deck `likely_error`, `unsure` or a register mismatch
+  flags the card for an admin and it stays hidden; if the AI call fails, the card stays `pending`. Learners see
+  the register as a label on the card.
+- **Why:** owner's decision. Real language includes contractions, slang and regional forms (`gonna`, `ain't`,
+  `there's two cars`); a reviewer that only knows the standard "corrects" valid cards. Public cards reach other
+  learners, so doubt goes to a human; private cards only affect their author.
+- **Enforced in:** `apps/api/app/modules/decks/` (todo). The public review is grounded by retrieval (ADR 0012).
+  Card text goes to the AI only as `role: "user"`, after the prompt guard; the verdict is untrusted text that
+  can flag or hide a card but never publish one.
+
+### BR-018: Moderation before anything goes public
+
+- **Rule:** every text shown to other users (public deck title, description and cards; later posts, comments,
+  usernames and bios) passes an external moderation model before it is visible. Insults, harassment, hate,
+  threats, sexual content, personal data and spam are always blocked. Profanity depends on the case: it is
+  allowed only as the word being studied, in a card whose declared register is `slang` or `vulgar`, and never
+  aimed at a person. A blocked text shows the category, not the score. If the moderation call fails, the text
+  stays `pending` and is not published. The author can appeal a block once; the appeal goes to the admin queue.
+- **Why:** owner's decision. A word list would block valid study content (a slang deck) and miss insults that use
+  no listed word; moderation by categories fits a language app. Failing closed keeps an outage from publishing
+  unchecked text.
+- **Enforced in:** `apps/api/app/modules/moderation/` (todo, ADR 0013). Only the content text is sent to the
+  provider, never account data.
+
 ## Language
 
-**Card**: a curriculum study unit: the word in the target language shown inside an example sentence, with the
-translation of both into the learner's native language, an optional usage note and audio. Status `pending`
-→ `draft` → `published`, or `dropped` (kept so a later import skips the word). A **flag** marks a card an
-admin must look at. _Avoid_: flashcard, note.
+**Card**: a study unit in a deck: the word in the target language shown inside an example sentence, with the
+translation of both into the learner's native language, an optional usage note and audio. Official deck cards go
+`pending` → `draft` → `published`, or `dropped` (kept so a later import skips the word). A **flag** marks a card
+an admin must look at. _Avoid_: flashcard, note.
 
-**Curriculum**: the official ordered track of cards for a language, split by CEFR level. _Avoid_: deck, course.
+**Deck**: a set of cards in one target language. The **official deck** is the admin-written, ordered track for a
+language, split by CEFR level, and the only source of the level exam (BR-001). A **user deck** is written by a
+learner and is **private** (owner only) or **public** (everyone, after review and moderation) (BR-016).
+_Avoid_: curriculum, course.
+
+**Register**: the style a card's text is written in: `formal`, `neutral`, `informal`, `slang` or `vulgar`,
+declared by the author of a user deck card and checked by the AI review (BR-017).
+
+**Moderation**: the external check that blocks insults, harassment and other harmful text before it is public
+(BR-018). _Avoid_: review (review is the SRS step, and the AI review checks language, not safety).
 
 **Level**: a CEFR level (A1 to C2) of a language. Each user has one current level per language. _Avoid_: stage.
 
@@ -176,7 +231,7 @@ replay (replay only plays the audio again).
 
 **Attempt**: one run of the level exam, with drawn questions, a deadline and a single submission.
 
-**Catalog audio**: audio of a curriculum card, generated once and served to everyone.
+**Catalog audio**: audio of an official deck card, generated once and served to everyone.
 
 **Dynamic audio**: audio generated by the AI for one user (chat, comment, personalized example); it uses quota.
 _Avoid_: "AI audio" (ambiguous: catalog audio also comes from AI).
@@ -189,7 +244,7 @@ _Avoid_: credits (credits are only the promotional ones).
 
 ## Relationships
 
-- A **Curriculum** has many **Cards**, each in one **Level**.
+- The **official deck** has many **Cards**, each in one **Level**. A **user deck** has many **Cards** and one owner.
 - A user has one current **Level** per language and one SRS state (`due_at`) per released **Card**.
 - A **Level exam** has many **Attempts**; a passing **Attempt** changes the user's **Level**.
 - The user's plan sets the **Quota** for **Dynamic audio**; **Catalog audio** never goes through the quota.
@@ -202,6 +257,10 @@ _Avoid_: credits (credits are only the promotional ones).
   per language when it is added.
 - Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new
   content type; not planned yet.
+- User decks (BR-016): how the daily 5 split between official and user deck cards, deck and card limits per
+  plan, and whether user deck card audio uses the dynamic audio quota.
+- Personal words (ADR 0008, step 2.6) overlap with private decks; whether a saved word lands in a private deck.
+- The moderation provider and the embedding provider per deployment (ADR 0012, ADR 0013).
 
 - "Finishing the level" (BR-004) assumes 100% of cards reviewed once; the owner may want another percentage.
 - Open-ended exam questions graded by AI are optional in the original spec. They stay out of the MVP until it is

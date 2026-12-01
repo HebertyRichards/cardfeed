@@ -1,11 +1,13 @@
 # cardfeed
 
-Spaced-repetition language app that looks like a social network. CEFR curriculum cards show up as posts in a
-feed, reviews run as stories, and a level exam moves the learner up.
+Spaced-repetition language app that looks like a social network. Cards from the official CEFR deck and the
+learner's own decks show up as posts in a feed, reviews run as stories, and a level exam moves the learner up.
 
 ## Scope
 
-- **Curriculum:** cards per language and CEFR level, in a fixed order.
+- **Official deck:** cards per language and CEFR level (A1 to C2), in a fixed order, written by admins.
+- **User decks:** private or public decks written by learners; an AI review checks each card against its
+  declared register, and public decks pass moderation first.
 - **Daily study:** 5 new cards a day plus the spaced-repetition reviews that are due.
 - **Level exam:** graded on the server; 75% or more moves the learner to the next level.
 - **AI:** comments and chat on cards with audio replies, limited by plan (Free 10 a week, VIP 10 a day,

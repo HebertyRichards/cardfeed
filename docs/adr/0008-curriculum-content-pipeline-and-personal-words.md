@@ -1,5 +1,5 @@
 ---
-status: accepted (review step replaced by ADR 0010)
+status: accepted (review step replaced by ADR 0010; the official track is the official deck and user decks are added by ADR 0011)
 date: 2026-12-01
 ---
 
