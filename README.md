@@ -36,7 +36,7 @@ Each app runs from its own folder. Local services need Docker.
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
 | API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
-| Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts, repeat), then review and `POST /curriculum/cards/{id}/publish` (ADR 0008) |
+| Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts and checks 50 cards, repeat), `GET .../cards?flagged=true` to review flagged ones, then `POST /curriculum/{language}/{level}/publish` (ADR 0008, ADR 0010) |
 | API: update locked deps | edit `requirements*.in`, then `make lock` |
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |

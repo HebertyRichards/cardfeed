@@ -24,6 +24,8 @@ class Settings(BaseSettings):
     ai_provider: Literal["groq", "google", "ollama"]
     llm_api_url: str
     llm_model: str
+    # Cheaper model for curriculum drafting and checking (ADR 0010); empty means llm_model.
+    llm_draft_model: str | None = None
     llm_api_key: SecretStr | None = None
 
     @field_validator("cors_origins", mode="before")

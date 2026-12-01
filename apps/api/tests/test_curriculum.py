@@ -15,9 +15,10 @@ from app.modules.curriculum import service
 from app.modules.curriculum.models import Card, CardStatus, CardTranslation, Language, Level
 from tests.test_auth import auth, signup, sync_db
 
-CARD = {"front": "hello", "back": "olá", "example": "Hello, Ana."}
+CARD = {"front": "hello", "back": "olá", "example": "Hello, Ana.", "example_back": "Olá, Ana."}
 URL = "/curriculum/en-US/A1/cards"
 BANDS = {"bands": {"A1": 3, "A2": 5}}
+WIDE = {"bands": {"A1": 10, "A2": 20}}
 
 
 def run_db(db_url: str, fn: Any) -> Any:
@@ -55,7 +56,9 @@ def add_published(db_url: str, level: Level, count: int) -> None:
             )
             db.add(card)
             await db.flush()
-            db.add(CardTranslation(card_id=card.id, native_language="pt-BR", back=f"b{i}"))
+            db.add(
+                CardTranslation(card_id=card.id, native_language="pt-BR", back=f"b{i}", example_back=f"eb{i}")
+            )
         await db.commit()
 
     run_db(db_url, go)
@@ -72,26 +75,57 @@ def admin(api: TestClient, db_url: str) -> dict[str, str]:
 
 
 class FakeChat:
-    def __init__(self, reply: str | None) -> None:
-        self.reply = reply
+    """Answers each call with the next reply: the draft first, then the review."""
+
+    def __init__(self, *replies: str | None) -> None:
+        self.replies = list(replies)
         self.calls: list[list[ChatMessage]] = []
+        self.tiers: list[str] = []
 
-    async def complete(self, messages: list[ChatMessage], max_tokens: int = 512) -> str | None:
+    async def complete(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: str = "main"
+    ) -> str | None:
         self.calls.append(messages)
-        return self.reply
+        self.tiers.append(tier)
+        return self.replies.pop(0) if self.replies else None
 
 
-def use_chat(api: TestClient, reply: str | None) -> FakeChat:
-    chat = FakeChat(reply)
+def use_chat(api: TestClient, *replies: str | None) -> FakeChat:
+    chat = FakeChat(*replies)
     api.app.dependency_overrides[get_chat] = lambda: chat  # type: ignore[attr-defined]
     return chat
 
 
-def drafts(*words: str) -> str:
-    items = [
-        {"word": w, "part_of_speech": "noun", "translation": f"t-{w}", "example": f"A {w}."} for w in words
-    ]
+@pytest.fixture
+def no_sample(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(service, "SAMPLE_RATE", 0.0)
+
+
+def draft(word: str, **changes: Any) -> dict[str, Any]:
+    return {
+        "word": word,
+        "lemma": word,
+        "part_of_speech": "noun",
+        "translation": f"t-{word}",
+        "example": f"A {word}.",
+        "example_translation": f"Um t-{word}.",
+        "usage_note": None,
+        **changes,
+    }
+
+
+def drafts(*words: str | dict[str, Any]) -> str:
+    items = [w if isinstance(w, dict) else draft(w) for w in words]
     return "Here you go:\n```json\n" + json.dumps({"items": items}) + "\n```"
+
+
+def verdicts(*words: str, bad: dict[str, str] | None = None) -> str:
+    bad = bad or {}
+    return json.dumps({"items": [{"word": w, "ok": w not in bad, "reason": bad.get(w)} for w in words]})
+
+
+def fill(api: TestClient, headers: dict[str, str]) -> Any:
+    return api.post("/curriculum/en-US/drafts/fill", headers=headers)
 
 
 def import_words(api: TestClient, headers: dict[str, str], *words: str) -> Any:
@@ -152,32 +186,136 @@ def test_import_refuses_text_that_is_not_a_word(api: TestClient, db_url: str) ->
     assert import_words(api, headers, "x" * 61).status_code == 422
 
 
-def test_ai_drafts_pending_cards_as_user_data(api: TestClient, db_url: str) -> None:
+def test_ai_drafts_and_checks_pending_cards_as_user_data(
+    api: TestClient, db_url: str, no_sample: None
+) -> None:
     headers = admin(api, db_url)
     api.put("/curriculum/en-US/bands", json=BANDS, headers=headers)
     import_words(api, headers, "cat", "dog")
-    chat = use_chat(api, drafts("cat", "dog", "intruder"))
-    result = api.post("/curriculum/en-US/drafts/fill", headers=headers).json()
-    assert result == {"filled": 2, "pending": 0}
-    system, user = chat.calls[0]
-    assert (system["role"], user["role"]) == ("system", "user")
-    assert json.loads(user["content"]) == [{"word": "cat", "level": "A1"}, {"word": "dog", "level": "A1"}]
+    have = draft("dog", usage_note="Não use para idade.")
+    chat = use_chat(api, drafts("cat", have, "intruder"), verdicts("cat", "dog"))
+    assert fill(api, headers).json() == {"filled": 2, "flagged": 0, "pending": 0}
+    assert chat.tiers == ["draft", "draft"]
+    for system, user in chat.calls:
+        assert (system["role"], user["role"]) == ("system", "user")
+    sent = json.loads(chat.calls[0][1]["content"])
+    assert sent == [{"word": "cat", "level": "A1"}, {"word": "dog", "level": "A1"}]
+    assert [c["word"] for c in json.loads(chat.calls[1][1]["content"])] == ["cat", "dog"]
     cards = api.get(URL, headers=headers).json()
-    assert [(c["front"], c["status"], c["back"]) for c in cards] == [
-        ("cat", "draft", "t-cat"),
-        ("dog", "draft", "t-dog"),
+    assert [(c["front"], c["status"], c["back"], c["example_back"], c["usage_note"]) for c in cards] == [
+        ("cat", "draft", "t-cat", "Um t-cat.", None),
+        ("dog", "draft", "t-dog", "Um t-dog.", "Não use para idade."),
     ]
 
 
-@pytest.mark.parametrize("reply", [None, "not json", '{"items": [{"word": "cat"}]}'])
-def test_ai_failure_keeps_cards_pending(api: TestClient, db_url: str, reply: str | None) -> None:
+@pytest.mark.parametrize(
+    "replies",
+    [
+        (None,),
+        ("not json",),
+        ('{"items": [{"word": "cat"}]}',),
+        (drafts("cat"), None),
+        (drafts("cat"), "not json"),
+    ],
+)
+def test_ai_failure_keeps_cards_pending(
+    api: TestClient, db_url: str, replies: tuple[str | None, ...]
+) -> None:
     headers = admin(api, db_url)
     api.put("/curriculum/en-US/bands", json=BANDS, headers=headers)
     import_words(api, headers, "cat")
-    use_chat(api, reply)
-    resp = api.post("/curriculum/en-US/drafts/fill", headers=headers)
-    assert resp.status_code == 503
+    use_chat(api, *replies)
+    assert fill(api, headers).status_code == 503
     assert api.get(URL, headers=headers).json()[0]["status"] == "pending"
+
+
+def test_checks_flag_what_needs_an_admin(api: TestClient, db_url: str, no_sample: None) -> None:
+    headers = admin(api, db_url)
+    api.put("/curriculum/en-US/bands", json=WIDE, headers=headers)
+    import_words(api, headers, "cat", "dog", "went", "bird", "fish", "ant")
+    use_chat(
+        api,
+        drafts(
+            "cat",
+            draft("dog", example="A puppy."),
+            draft("went", lemma="go"),
+            "bird",
+            draft("fish", example_translation="Veja http://x.io"),
+            "ant",
+        ),
+        verdicts("cat", "dog", "went", "bird", "fish", bad={"bird": "unnatural example"}),
+    )
+    assert fill(api, headers).json() == {"filled": 6, "flagged": 5, "pending": 0}
+    flags = {c["front"]: (c["flag"], c["flag_note"]) for c in api.get(URL, headers=headers).json()}
+    assert flags == {
+        "cat": (None, None),
+        "dog": ("check", "the example does not contain the word"),
+        "went": ("inflected", "form of go"),
+        "bird": ("ai_review", "unnatural example"),
+        "fish": ("check", "link or markup in the text"),
+        "ant": ("ai_review", "no verdict"),
+    }
+
+
+def test_a_sample_of_clean_drafts_goes_to_an_admin(
+    api: TestClient, db_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "SAMPLE_RATE", 1.0)
+    headers = admin(api, db_url)
+    api.put("/curriculum/en-US/bands", json=BANDS, headers=headers)
+    import_words(api, headers, "cat")
+    use_chat(api, drafts("cat"), verdicts("cat"))
+    assert fill(api, headers).json()["flagged"] == 1
+    assert api.get(URL, headers=headers).json()[0]["flag"] == "sample"
+
+
+def test_bulk_publish_skips_flagged_drafts(api: TestClient, db_url: str, no_sample: None) -> None:
+    headers = admin(api, db_url)
+    api.put("/curriculum/en-US/bands", json=WIDE, headers=headers)
+    import_words(api, headers, "cat", "dog", "went")
+    use_chat(api, drafts("cat", "dog", draft("went", lemma="go")), verdicts("cat", "dog", "went"))
+    fill(api, headers)
+    assert api.post("/curriculum/en-US/A1/publish", headers=headers).json() == {"published": 2, "flagged": 1}
+    redis = fakeredis.FakeAsyncRedis()
+    learner = run_db(db_url, lambda db: service.level_cards(db, redis, "en-US", Level.A1))
+    assert [(c.front, c.example_back) for c in learner] == [("cat", "Um t-cat."), ("dog", "Um t-dog.")]
+    assert api.post("/curriculum/en-US/A1/publish", headers=headers).json() == {"published": 0, "flagged": 1}
+
+    went = next(c for c in api.get(URL, headers=headers).json() if c["front"] == "went")
+    published = api.post(f"/curriculum/cards/{went['id']}/publish", headers=headers).json()
+    assert (published["status"], published["flag"]) == ("published", None)
+
+
+def test_dropped_card_is_never_published_or_imported_again(api: TestClient, db_url: str) -> None:
+    headers = admin(api, db_url)
+    api.put("/curriculum/en-US/bands", json=BANDS, headers=headers)
+    import_words(api, headers, "went")
+    card_id = api.get(URL, headers=headers).json()[0]["id"]
+    assert api.post(f"/curriculum/cards/{card_id}/drop", headers=headers).json()["status"] == "dropped"
+    assert api.post(f"/curriculum/cards/{card_id}/publish", headers=headers).status_code == 409
+    assert import_words(api, headers, "went").json() == {"added": 0, "skipped": 1}
+
+    live = api.post(URL, json=CARD, headers=headers).json()
+    api.post(f"/curriculum/cards/{live['id']}/publish", headers=headers)
+    assert api.post(f"/curriculum/cards/{live['id']}/drop", headers=headers).status_code == 409
+
+
+def test_learner_reports_a_published_card(api: TestClient, db_url: str) -> None:
+    headers = admin(api, db_url)
+    unpublished = api.post(URL, json=CARD, headers=headers).json()
+    live = api.post(URL, json={**CARD, "front": "bye", "example": "Bye, Ana."}, headers=headers).json()
+    api.post(f"/curriculum/cards/{live['id']}/publish", headers=headers)
+    report = f"/curriculum/cards/{live['id']}/report"
+    assert api.post(report).status_code == 401
+
+    learner = auth(signup(api, email="bia@example.com").json()["session_token"])
+    assert api.post(f"/curriculum/cards/{unpublished['id']}/report", headers=learner).status_code == 404
+    assert api.post(report, headers=learner).status_code == 204
+    flagged = api.get(URL, params={"flagged": True}, headers=headers).json()
+    assert [(c["front"], c["status"], c["flag"]) for c in flagged] == [("bye", "published", "reported")]
+    for _ in range(19):  # 20 reports a day are allowed
+        api.post(report, headers=learner)
+    assert api.post(report, headers=learner).status_code == 429
 
 
 def test_only_complete_cards_publish(api: TestClient, db_url: str) -> None:
@@ -188,6 +326,9 @@ def test_only_complete_cards_publish(api: TestClient, db_url: str) -> None:
     resp = api.post(f"/curriculum/cards/{card_id}/publish", headers=headers)
     assert resp.json()["error"]["code"] == "CARD_INCOMPLETE"
     api.patch(f"/curriculum/cards/{card_id}", json={"back": "gato", "example": "A cat."}, headers=headers)
+    resp = api.post(f"/curriculum/cards/{card_id}/publish", headers=headers)
+    assert resp.json()["error"]["code"] == "CARD_INCOMPLETE"  # the sentence has no translation yet
+    api.patch(f"/curriculum/cards/{card_id}", json={"example_back": "Um gato."}, headers=headers)
     assert api.post(f"/curriculum/cards/{card_id}/publish", headers=headers).json()["status"] == "published"
 
 

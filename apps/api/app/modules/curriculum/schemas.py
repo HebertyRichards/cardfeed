@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.modules.curriculum.models import CardStatus, Level
+from app.modules.curriculum.models import CardFlag, CardStatus, Level
 
 LanguageCode = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}(-[A-Z]{2})?$")]
 # Letters and digits in any script, spaces, apostrophes and hyphens: no braces, quotes or punctuation that
@@ -71,7 +71,13 @@ class ImportOut(BaseModel):
 
 class FillOut(BaseModel):
     filled: int
+    flagged: int
     pending: int
+
+
+class PublishOut(BaseModel):
+    published: int
+    flagged: int
 
 
 class CardIn(BaseModel):
@@ -80,6 +86,8 @@ class CardIn(BaseModel):
     front: str = Field(min_length=1, max_length=200)
     back: str = Field(min_length=1, max_length=200)
     example: str = Field(min_length=1, max_length=500)
+    example_back: str = Field(min_length=1, max_length=500)
+    usage_note: str | None = Field(default=None, min_length=1, max_length=300)
     part_of_speech: str | None = Field(default=None, min_length=1, max_length=32)
 
 
@@ -89,6 +97,8 @@ class CardPatchIn(BaseModel):
     front: str | None = Field(default=None, min_length=1, max_length=200)
     back: str | None = Field(default=None, min_length=1, max_length=200)
     example: str | None = Field(default=None, min_length=1, max_length=500)
+    example_back: str | None = Field(default=None, min_length=1, max_length=500)
+    usage_note: str | None = Field(default=None, min_length=1, max_length=300)
     part_of_speech: str | None = Field(default=None, min_length=1, max_length=32)
 
 
@@ -102,6 +112,8 @@ class CardOut(BaseModel):
     front: str
     back: str
     example: str
+    example_back: str
+    usage_note: str | None
     part_of_speech: str | None
 
 
@@ -110,10 +122,14 @@ class AdminCardOut(BaseModel):
     level: Level
     position: int
     status: CardStatus
+    flag: CardFlag | None
+    flag_note: str | None
     rank: int | None
     front: str
     back: str | None
     example: str | None
+    example_back: str | None
+    usage_note: str | None
     part_of_speech: str | None
 
 
@@ -123,12 +139,31 @@ class DraftItem(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     word: Text
+    lemma: str = Field(min_length=1, max_length=60)
     part_of_speech: str = Field(min_length=1, max_length=32)
     translation: str = Field(min_length=1, max_length=200)
     example: str = Field(min_length=1, max_length=500)
+    example_translation: str = Field(min_length=1, max_length=500)
+    usage_note: str | None = Field(default=None, min_length=1, max_length=300)
 
 
 class DraftBatch(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     items: list[DraftItem] = Field(max_length=100)
+
+
+class VerdictItem(BaseModel):
+    """The reviewing model's answer for one card: untrusted, only ever shown to an admin."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    word: Text
+    ok: bool
+    reason: str | None = Field(default=None, max_length=300)
+
+
+class VerdictBatch(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    items: list[VerdictItem] = Field(max_length=100)

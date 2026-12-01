@@ -55,6 +55,7 @@ def test_releases_five_new_cards_in_order_once_per_day(api: TestClient, db_url: 
     body = api.get(TODAY, headers=headers).json()
     assert fronts(body["new"]) == ["A1-1", "A1-2", "A1-3", "A1-4", "A1-5"]
     assert (body["released_today"], body["new_limit"], body["level"]) == (5, 5, "A1")
+    assert (body["new"][0]["example"], body["new"][0]["example_back"]) == ("e1", "eb1")
     for card in body["new"]:
         assert answer(api, headers, card).status_code == 200
 

@@ -121,7 +121,15 @@ async def today(
 
     def study(ids: list[uuid.UUID]) -> list[StudyCardOut]:
         return [
-            StudyCardOut(card_id=c.id, level=c.level, front=c.front, back=c.back, example=c.example)
+            StudyCardOut(
+                card_id=c.id,
+                level=c.level,
+                front=c.front,
+                back=c.back,
+                example=c.example,
+                example_back=c.example_back,
+                usage_note=c.usage_note,
+            )
             for i in ids
             if (c := cards.get(i)) is not None
         ]

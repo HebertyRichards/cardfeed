@@ -5,9 +5,10 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
+from app.core.ratelimit import enforce
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
-from app.modules.auth.service import AdminUser
+from app.modules.auth.service import AdminUser, CurrentUser
 from app.modules.curriculum import service
 from app.modules.curriculum.models import CardStatus, Level
 from app.modules.curriculum.schemas import (
@@ -21,6 +22,7 @@ from app.modules.curriculum.schemas import (
     LanguageCode,
     LanguageIn,
     LanguageOut,
+    PublishOut,
 )
 
 router = APIRouter(prefix="/curriculum", tags=["curriculum"])
@@ -72,8 +74,10 @@ async def import_words(language: LanguageCode, body: ImportIn, _: AdminUser, db:
 @router.post(
     "/{language}/drafts/fill",
     summary="Draft the next pending cards",
-    description="Admin only. Asks the AI for part of speech, translation and example of the next 25 pending "
-    "cards. The result is a draft an admin reviews and publishes; 503 when the AI is unavailable.",
+    description="Admin only. The cheaper AI model drafts the next 50 pending cards (translation, example "
+    "sentence and its translation, usage note when there is a trap), then checks them. Cards that fail a "
+    "server check, an inflected form, the model's objections and a random sample are flagged for an admin "
+    "(ADR 0010). 503, with nothing saved, when the AI is unavailable.",
 )
 async def fill_drafts(
     language: LanguageCode, _: AdminUser, db: Db, chat: ChatDep, native: Native = service.DEFAULT_NATIVE
@@ -93,9 +97,10 @@ async def list_cards(
     _: AdminUser,
     db: Db,
     status: CardStatus | None = None,
+    flagged: bool | None = None,
     native: Native = service.DEFAULT_NATIVE,
 ) -> list[AdminCardOut]:
-    return await service.admin_cards(db, language, level, status, native)
+    return await service.admin_cards(db, language, level, status, flagged, native)
 
 
 @router.post(
@@ -136,10 +141,50 @@ async def update_card(
 @router.post(
     "/cards/{card_id}/publish",
     summary="Publish a card",
-    description="Admin only. Learners only get published cards. 409 when the example or the translation in "
-    "`native` is missing.",
+    description="Admin only. Publishes one card after an admin looked at it and clears its flag. Learners "
+    "only get published cards. 409 when the example or its translation in `native` is missing.",
 )
 async def publish_card(
     card_id: uuid.UUID, _: AdminUser, db: Db, redis: RedisDep, native: Native = service.DEFAULT_NATIVE
 ) -> AdminCardOut:
     return await service.publish(db, redis, card_id, native)
+
+
+@router.post(
+    "/cards/{card_id}/drop",
+    summary="Drop a card",
+    description="Admin only. Takes an unpublished card out of the track (an inflected form, a name); the "
+    "word stays so a later import skips it. 409 for a published card.",
+)
+async def drop_card(card_id: uuid.UUID, _: AdminUser, db: Db) -> AdminCardOut:
+    return await service.drop(db, card_id)
+
+
+@router.post(
+    "/cards/{card_id}/report",
+    status_code=204,
+    summary="Report a card",
+    description="Any learner. Flags a published card for an admin (wrong translation, odd example); the card "
+    "stays published. No free text is taken. Limited to 20 reports a day per user.",
+)
+async def report_card(card_id: uuid.UUID, user: CurrentUser, db: Db, redis: RedisDep) -> None:
+    await enforce(redis, [(f"card-report:{user.id}", 20, 24 * 3600)])
+    await service.report(db, card_id)
+
+
+# Registered last: `/{language}/{level}/publish` would otherwise also match `/cards/{card_id}/publish`.
+@router.post(
+    "/{language}/{level}/publish",
+    summary="Publish a level's checked drafts",
+    description="Admin only. Publishes every complete draft of the level that has no flag; flagged drafts "
+    "wait for an admin to edit, publish or drop them one by one (ADR 0010).",
+)
+async def publish_level(
+    language: LanguageCode,
+    level: Level,
+    _: AdminUser,
+    db: Db,
+    redis: RedisDep,
+    native: Native = service.DEFAULT_NATIVE,
+) -> PublishOut:
+    return await service.publish_level(db, redis, language, level, native)

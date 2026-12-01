@@ -30,6 +30,17 @@ class CardStatus(enum.StrEnum):
     pending = "pending"  # imported word, no content yet
     draft = "draft"  # content drafted, waiting for an admin
     published = "published"
+    dropped = "dropped"  # kept so a later import skips the word, never shown to learners
+
+
+class CardFlag(enum.StrEnum):
+    """Why a card needs a human look; bulk publishing skips flagged cards (ADR 0010)."""
+
+    check = "check"  # failed a server check
+    ai_review = "ai_review"  # the reviewing model objected or gave no verdict
+    inflected = "inflected"  # an inflected form of another headword
+    sample = "sample"  # random share of clean drafts kept for a human look
+    reported = "reported"  # a learner reported the published card
 
 
 class Language(Base):
@@ -86,6 +97,10 @@ class Card(Base):
         Enum(CardStatus, name="card_status", values_callable=lambda e: [m.value for m in e]),
         default=CardStatus.draft,
     )
+    flag: Mapped[CardFlag | None] = mapped_column(
+        Enum(CardFlag, name="card_flag", values_callable=lambda e: [m.value for m in e])
+    )
+    flag_note: Mapped[str | None] = mapped_column(String(300))
     rank: Mapped[int | None] = mapped_column(Integer)
     source_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("curriculum_word_sources.id"))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -98,3 +113,5 @@ class CardTranslation(Base):
     card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("curriculum_cards.id"), primary_key=True)
     native_language: Mapped[str] = mapped_column(ForeignKey("curriculum_languages.code"), primary_key=True)
     back: Mapped[str] = mapped_column(String(200))
+    example_back: Mapped[str | None] = mapped_column(String(500))
+    usage_note: Mapped[str | None] = mapped_column(String(300))

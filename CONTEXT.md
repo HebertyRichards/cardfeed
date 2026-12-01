@@ -19,9 +19,13 @@ implements the rule checks the path and removes the mark in the same change.
   zero, and the level exam is only fair if everyone studied the same content.
 - **Enforced in:** `apps/api/app/modules/curriculum/`. Languages are rows (`curriculum_languages`, target or
   native) and `cefr_level` is a DB enum. Content comes from the ADR 0008 pipeline: an openly licensed frequency
-  list (source and license recorded) becomes `pending` cards placed by rank bands per language, the AI drafts
-  part of speech, translation and example as `draft`, and only an admin publishes. Learners and the exam only
-  get `published` cards; every curriculum route requires the `admin` role. No vocabulary lives in the repo.
+  list (source and license recorded) becomes `pending` cards placed by rank bands per language; a cheaper AI
+  model drafts part of speech, translation, an example sentence with its translation and, when the word has
+  a trap, a usage note, then reviews its own drafts (ADR 0010). Drafts that fail a server check, are an
+  inflected form, get an objection or fall in a 10% sample are flagged; an admin publishes the rest of a
+  level in bulk and looks at flagged cards one by one. Learners and the exam only get `published` cards;
+  every curriculum write requires the `admin` role, except a learner's report, which only flags a published
+  card (20 a day per user). No vocabulary lives in the repo.
   Learners get cards only through the daily feed (BR-002), never a whole level.
 
 ### BR-002: 5 new cards per calendar day
@@ -156,9 +160,10 @@ implements the rule checks the path and removes the mark in the same change.
 
 ## Language
 
-**Card**: a curriculum study unit: front in the target language, back with the translation in the learner's
-native language, an example sentence and audio. Status `pending` → `draft` → `published`. _Avoid_: flashcard,
-note.
+**Card**: a curriculum study unit: the word in the target language shown inside an example sentence, with the
+translation of both into the learner's native language, an optional usage note and audio. Status `pending`
+→ `draft` → `published`, or `dropped` (kept so a later import skips the word). A **flag** marks a card an
+admin must look at. _Avoid_: flashcard, note.
 
 **Curriculum**: the official ordered track of cards for a language, split by CEFR level. _Avoid_: deck, course.
 
@@ -195,6 +200,8 @@ _Avoid_: credits (credits are only the promotional ones).
   audio uses the dynamic audio quota.
 - Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
   per language when it is added.
+- Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new
+  content type; not planned yet.
 
 - "Finishing the level" (BR-004) assumes 100% of cards reviewed once; the owner may want another percentage.
 - Open-ended exam questions graded by AI are optional in the original spec. They stay out of the MVP until it is

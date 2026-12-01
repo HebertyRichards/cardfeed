@@ -47,7 +47,7 @@ A language app where studying feels like scrolling a social network:
 | Area | MVP behavior | Rules |
 |---|---|---|
 | Account | Email and password (Argon2id) or Google sign-in; email verification; IANA time zone with a 30-day change lock | BR-009, BR-013, BR-014, ADR 0005 |
-| Curriculum | Ordered cards per language and CEFR level, with catalog audio; `en-US` A1 and A2 seeded | BR-001, BR-007 |
+| Curriculum | Ordered cards per language and CEFR level, each word inside a translated sentence with a usage note when it has a trap; AI-drafted, checked, admin-published; catalog audio | BR-001, BR-007, ADR 0008, ADR 0010 |
 | Daily feed | Up to 5 new cards per local day as posts, with collapsible translation and audio | BR-002 |
 | Reviews | Due cards as full-screen stories; the server computes the next `due_at` | BR-003 |
 | Level exam | Unlocks after the level is done; drawn questions, deadline, one submission, server grading, promotion on pass, 12h wait on fail | BR-004 to BR-006 |
@@ -96,6 +96,9 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.6 | `exams`: attempt snapshot, server grading, 75%, 12h cooldown, promotion | BR-004 to BR-006 | done |
 | 1.7 | Exam screen and result | BR-005 | todo |
 | 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | done |
+| 1.9 | `curriculum` quality: sentence translation, usage note, cheaper draft model, AI review pass, flags, bulk publish, drop, learner report | BR-001, ADR 0010 | done |
+| 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | todo |
+| 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
 | 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
 | 2.3 | `ai_audio`: prompt guard, TTS/STT per provider, circuit breaker | ADR 0003 | todo |
@@ -105,6 +108,8 @@ Steps in order. A step is set to `done` when it is finished.
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | todo |
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | todo |
 | 3.3 | Pause modal and paused-account banner | BR-010 | todo |
+| 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-008, BR-012 | todo |
+| 3.5 | Admin console screens and the in-app "what's new" from the changelog | — | todo |
 
 Before opening to other people: payment gateway and BR-011, legal review of the terms, cost per user vs plan
 price, midnight spike plan, load test (100 to 500 users), mobile app with a public API entry point (ADR 0004, ADR 0005).

@@ -20,6 +20,10 @@ MAX_RETRIES = 2
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
+# "draft" is a cheaper model for bulk work where a check follows (curriculum drafts).
+Tier = Literal["main", "draft"]
+
+
 class ChatMessage(TypedDict):
     role: Literal["system", "user", "assistant"]
     content: str
@@ -28,15 +32,17 @@ class ChatMessage(TypedDict):
 class ChatModel:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._url = settings.llm_api_url.rstrip("/") + "/chat/completions"
-        self._model = settings.llm_model
+        self._models = {"main": settings.llm_model, "draft": settings.llm_draft_model or settings.llm_model}
         headers = {}
         if settings.llm_api_key is not None:
             headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
         self._client = client or httpx.AsyncClient(timeout=TIMEOUT_SECONDS)
         self._headers = headers
 
-    async def complete(self, messages: list[ChatMessage], max_tokens: int = 512) -> str | None:
-        payload = {"model": self._model, "messages": messages, "max_tokens": max_tokens}
+    async def complete(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: Tier = "main"
+    ) -> str | None:
+        payload = {"model": self._models[tier], "messages": messages, "max_tokens": max_tokens}
         for attempt in range(MAX_RETRIES + 1):
             try:
                 resp = await self._client.post(self._url, json=payload, headers=self._headers)

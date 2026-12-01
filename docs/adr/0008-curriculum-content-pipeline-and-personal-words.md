@@ -1,5 +1,5 @@
 ---
-status: accepted
+status: accepted (review step replaced by ADR 0010)
 date: 2026-12-01
 ---
 
@@ -25,6 +25,7 @@ Hybrid model:
      CEFR levels (an approximation, documented per language with the list's source and license);
   2. the AI drafts the translation into each supported native language, part of speech and example sentence;
   3. cards stay `draft` until an admin reviews and publishes them; learners only get published cards.
+     ADR 0010 replaces the review of every card with checks, flags and a sample.
 - **Languages are data, not code:** target languages and native languages are rows checked by the server, not an
   enum that needs a migration per language. A card has one front (target language) and one translation per
   native language. The MVP ships `en-US` → `pt-BR`.

@@ -11,6 +11,8 @@ class StudyCardOut(BaseModel):
     front: str
     back: str
     example: str
+    example_back: str
+    usage_note: str | None
 
 
 class TodayOut(BaseModel):
