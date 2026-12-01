@@ -54,7 +54,7 @@ describe("tRPC health.ready procedure", () => {
     }
   });
 
-  it("forwards Authorization Bearer from session cookie and X-Client-IP", async () => {
+  it("forwards Authorization from the session cookie and the proxy-appended client IP", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -67,7 +67,7 @@ describe("tRPC health.ready procedure", () => {
 
     const requestHeaders = new Headers({
       cookie: `${SESSION_COOKIE_NAME}=opaque-token-123; other=value`,
-      "x-forwarded-for": "198.51.100.7, 10.0.0.1",
+      "x-forwarded-for": "6.6.6.6, 198.51.100.7",
     });
 
     const ctx = await createTRPCContext({ headers: requestHeaders });
@@ -86,7 +86,7 @@ describe("tRPC health.ready procedure", () => {
     });
   });
 
-  it("omits Authorization when session cookie is absent", async () => {
+  it("omits Authorization without a cookie and ignores X-Real-IP sent by the client", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(
         JSON.stringify({
@@ -98,7 +98,7 @@ describe("tRPC health.ready procedure", () => {
     );
 
     const requestHeaders = new Headers({
-      "x-real-ip": "203.0.113.9",
+      "x-real-ip": "6.6.6.6",
     });
 
     const ctx = await createTRPCContext({ headers: requestHeaders });
@@ -108,7 +108,7 @@ describe("tRPC health.ready procedure", () => {
     const [, init] = fetchSpy.mock.calls[0]!;
     const forwardedHeaders = init?.headers as Record<string, string>;
     expect(forwardedHeaders.Authorization).toBeUndefined();
-    expect(forwardedHeaders["X-Client-IP"]).toBe("203.0.113.9");
+    expect(forwardedHeaders["X-Client-IP"]).toBeUndefined();
   });
 
   it("returns unreachable when API_URL is missing", async () => {

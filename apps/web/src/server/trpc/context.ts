@@ -24,17 +24,10 @@ function parseCookieHeader(
   return null;
 }
 
+// The browser can write any X-Forwarded-For value; only the last entry, appended by the hosting proxy, is real.
 export function extractClientIp(requestHeaders: Headers): string | null {
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-  if (forwardedFor) {
-    const first = forwardedFor.split(",")[0]?.trim();
-    if (first) return first;
-  }
-
-  const realIp = requestHeaders.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
-
-  return null;
+  const last = requestHeaders.get("x-forwarded-for")?.split(",").at(-1)?.trim();
+  return last || null;
 }
 
 export function buildApiForwardHeaders(params: {

@@ -44,6 +44,7 @@ Commands are in the README table. Run `make check` from `apps/api` with the virt
 - **Comments** only where the code can't say why (a security reason, a spec, a non-obvious limit). No section
   banners, no comments that repeat the code.
 - **Client IP** comes from the `X-Client-IP` header set by the BFF, trusted only because the API is private.
+  The BFF takes the last `X-Forwarded-For` entry (the one the hosting proxy appends), never the first.
   Before the API gets a public entry point (mobile), replace this with a trusted-proxy check.
 - **Auth dependencies:** other modules use `CurrentUser`, `VerifiedUser` (BR-013) and `AdminUser` from
   `modules/auth/service.py`.
