@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 const securityHeaders = [
@@ -31,4 +32,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+const hasSentryAuthToken = Boolean(process.env.SENTRY_AUTH_TOKEN);
+
+export default withSentryConfig(nextConfig, {
+  telemetry: false,
+  silent: !process.env.CI,
+  sourcemaps: {
+    upload: hasSentryAuthToken,
+    injectDebugIds: hasSentryAuthToken,
+  },
+});
