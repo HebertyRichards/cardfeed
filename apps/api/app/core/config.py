@@ -18,6 +18,14 @@ class Settings(BaseSettings):
     # (ADR 0004); never "*". Comma-separated in env: CORS_ORIGINS=https://a.example,https://b.example
     cors_origins: Annotated[list[str], NoDecode] = []
 
+    # Public web URL, used to build links in emails (never the Host header).
+    web_base_url: str
+
+    # Google sign-in (ADR 0005). Leave empty to turn it off.
+    google_client_id: str | None = None
+    google_client_secret: SecretStr | None = None
+    google_redirect_uri: str | None = None  # the BFF callback, e.g. https://app.example/api/auth/google
+
     # ADR 0003: one AI provider per deployment, all values from env.
     ai_provider: Literal["groq", "google", "ollama"]
     llm_api_url: str

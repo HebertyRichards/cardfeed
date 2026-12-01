@@ -1,8 +1,11 @@
 alembic
+argon2-cffi
 asyncpg
+email-validator
 fastapi
 httpx
 pydantic-settings
 redis
 sqlalchemy[asyncio]
+tzdata
 uvicorn

@@ -4,10 +4,10 @@ from logging.config import fileConfig
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
+# Import each module's models here as they are created, so autogenerate sees them.
+import app.modules.auth.models  # noqa: F401
 from app.core.config import get_settings
 from app.core.db import Base
-
-# Import each module's models here as they are created, so autogenerate sees them.
 
 config = context.config
 if config.config_file_name is not None:

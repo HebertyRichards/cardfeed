@@ -85,7 +85,7 @@ implements the rule checks the path and removes the mark in the same change.
 - **Rule:** the time zone is an IANA name checked against a closed list on the server (e.g. `America/Sao_Paulo`).
   It can only change 30 days after the last change.
 - **Why:** every daily limit depends on the time zone; changing it freely would grant extra quota.
-- **Enforced in:** `apps/api/app/modules/auth/` (profile, todo).
+- **Enforced in:** `apps/api/app/modules/auth/service.py` (`change_time_zone`).
 
 ### BR-010: Pause freezes the account
 
@@ -122,14 +122,16 @@ implements the rule checks the path and removes the mark in the same change.
   `canonical_email` (no `+tag`, no dots for Gmail), which is `UNIQUE`, and disposable email domains are rejected.
   Google sign-in counts as a verified email.
 - **Why:** otherwise one person creates several Free accounts to multiply the AI quota.
-- **Enforced in:** `apps/api/app/modules/auth/` (todo); `UNIQUE(canonical_email)` in the DB.
+- **Enforced in:** `apps/api/app/modules/auth/service.py` (`canonical_email`, `verified_user`);
+  `UNIQUE(canonical_email)` in the DB.
 
 ### BR-014: IP only for rate limiting
 
 - **Rule:** the IP is used only for short-window rate limits (at most 3 sign-ups per IP per hour and 5 per day)
   and as a risk signal to ask for a captcha. It never bans an account or an IP permanently.
 - **Why:** carriers use CGNAT and many people share one IP; banning by IP blocks innocent users.
-- **Enforced in:** `apps/api/app/modules/auth/` (todo), counters in Redis.
+- **Enforced in:** `apps/api/app/modules/auth/router.py` with `app/core/ratelimit.py` (Redis counters, fail
+  closed). Captcha is not built yet.
 
 ### BR-015: MVP without billing, plans already modeled
 

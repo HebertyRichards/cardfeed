@@ -30,6 +30,10 @@ Commands are in the README table. Run `make check` from `apps/api` with the virt
   computed on the server. Input DTOs use `extra="forbid"` with an explicit field list.
 - **API docs:** every route has a `summary` and a `description` (a test fails otherwise). The API version stays `0.x` until the
   owner sets 1.0. Errors always use the envelope in `app/core/errors.py`.
+- **Client IP** comes from the `X-Client-IP` header set by the BFF, trusted only because the API is private.
+  Before the API gets a public entry point (mobile), replace this with a trusted-proxy check.
+- **Auth dependencies:** other modules use `CurrentUser`, `VerifiedUser` (BR-013) and `AdminUser` from
+  `modules/auth/service.py`.
 - **CORS** stays off while the web goes through the BFF. Enable it only with explicit `CORS_ORIGINS`, never `*`.
 - **Dates** come from the server clock in the profile time zone, never from the request.
 - **Ownership:** every query on private data filters by the session user; another user's record returns 404.

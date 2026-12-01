@@ -2,6 +2,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from redis.asyncio import Redis
@@ -11,6 +12,7 @@ from app.core import health
 from app.core.config import Settings, get_settings
 from app.core.db import make_engine
 from app.core.errors import RequestIdMiddleware, register_error_handlers
+from app.modules.auth.router import router as auth_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -25,9 +27,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.redis = Redis.from_url(
             settings.redis_url.get_secret_value(), socket_timeout=2, socket_connect_timeout=2
         )
+        app.state.http = httpx.AsyncClient(timeout=10.0)
         try:
             yield
         finally:
+            await app.state.http.aclose()
             await app.state.redis.aclose()
             await app.state.engine.dispose()
 
@@ -55,4 +59,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_middleware(RequestIdMiddleware)
     register_error_handlers(app)
     app.include_router(health.router)
+    app.include_router(auth_router)
     return app

@@ -5,3 +5,5 @@ pip-audit
 pip-tools
 pytest
 ruff
+aiosqlite
+fakeredis
