@@ -32,6 +32,94 @@
       "invalid_response": "The API returned an unexpected response."
     }
   },
+  "auth": {
+    "common": {
+      "emailLabel": "Email",
+      "emailPlaceholder": "you@example.com",
+      "passwordLabel": "Password",
+      "passwordPlaceholder": "At least 10 characters",
+      "passwordHint": "Use between 10 and 128 characters.",
+      "showPassword": "Show password",
+      "hidePassword": "Hide password",
+      "orDivider": "or",
+      "googleButton": "Continue with Google",
+      "googleLoading": "Redirecting...",
+      "backHome": "Back to home"
+    },
+    "validation": {
+      "emailInvalid": "Enter a valid email address.",
+      "passwordTooShort": "Password must be at least 10 characters.",
+      "passwordTooLong": "Password must be at most 128 characters."
+    },
+    "login": {
+      "pageTitle": "Sign in",
+      "heading": "Sign in to your account",
+      "subheading": "Pick up your daily study where you left off.",
+      "submit": "Sign in",
+      "submitting": "Signing in...",
+      "noAccount": "Don't have an account?",
+      "createAccountLink": "Create account"
+    },
+    "signup": {
+      "pageTitle": "Create account",
+      "heading": "Create your account",
+      "subheading": "Start with 5 new cards a day in your local time zone.",
+      "submit": "Create account",
+      "submitting": "Creating account...",
+      "hasAccount": "Already have an account?",
+      "signInLink": "Sign in"
+    },
+    "verifyEmail": {
+      "pageTitle": "Verify email",
+      "heading": "Email verification",
+      "verifying": "Verifying your email address...",
+      "successTitle": "Email verified",
+      "successDescription": "Your account is verified and ready to use.",
+      "missingToken": "Verification link is missing or incomplete.",
+      "goToLogin": "Go to sign in"
+    },
+    "account": {
+      "signedInAs": "Signed in as",
+      "sessionActive": "Active session",
+      "planFree": "Free",
+      "planVip": "VIP",
+      "emailVerified": "Email verified",
+      "emailUnverified": "Verify your email to unlock all features.",
+      "resendVerification": "Resend email",
+      "resendingVerification": "Sending...",
+      "verificationResent": "We sent a new verification link.",
+      "signOut": "Sign out",
+      "signingOut": "Signing out...",
+      "signIn": "Sign in",
+      "signUp": "Create account"
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "Incorrect email or password.",
+      "EMAIL_IN_USE": "This email already has an account.",
+      "EMAIL_NOT_VERIFIED": "Verify your email to continue.",
+      "INVALID_TIME_ZONE": "Could not recognize your time zone.",
+      "INVALID_TOKEN": "This link is invalid or has expired.",
+      "INVALID_STATE": "Sign-in expired. Please try again.",
+      "ACCOUNT_EXISTS": "This account uses a password. Sign in with email and password.",
+      "TOO_MANY_REQUESTS": "Too many attempts. Try again later.",
+      "GOOGLE_LOGIN_DISABLED": "Google sign-in is currently unavailable.",
+      "GOOGLE_LOGIN_FAILED": "Could not complete Google sign-in.",
+      "TEMPORARILY_UNAVAILABLE": "Service temporarily unavailable. Try again in a few minutes.",
+      "UNAUTHORIZED": "Sign in to continue.",
+      "FORBIDDEN": "Request not authorized. Refresh the page and try again.",
+      "VALIDATION_ERROR": "Check your input and try again.",
+      "UNKNOWN_ERROR": "Could not complete the request. Please try again."
+    },
+    "googleErrors": {
+      "cancelled": "Google sign-in was cancelled.",
+      "invalid_state": "Google sign-in expired. Please try again.",
+      "account_exists": "This email already has a password account. Sign in with email and password.",
+      "rate_limited": "Too many attempts. Try again later.",
+      "google_disabled": "Google sign-in is currently unavailable.",
+      "google_failed": "Could not complete Google sign-in. Please try again.",
+      "unavailable": "Service temporarily unavailable. Try again in a few minutes."
+    }
+  },
   "notFound": {
     "title": "Page not found",
     "heading": "Page not found",

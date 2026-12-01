@@ -1,7 +1,8 @@
 import "server-only";
 import { cookies, headers } from "next/headers";
+import { SESSION_COOKIE_NAME } from "@/lib/auth-cookies";
 
-export const SESSION_COOKIE_NAME = "cardfeed_session";
+export { SESSION_COOKIE_NAME };
 
 function parseCookieHeader(
   cookieHeader: string | null,
@@ -52,16 +53,21 @@ export function buildApiForwardHeaders(params: {
 export type TRPCContext = {
   sessionId: string | null;
   clientIp: string | null;
+  origin: string | null;
   apiHeaders: Record<string, string>;
+  resHeaders: Headers;
 };
 
 export async function createTRPCContext(opts?: {
   headers?: Headers;
+  resHeaders?: Headers;
   sessionId?: string | null;
   clientIp?: string | null;
+  origin?: string | null;
 }): Promise<TRPCContext> {
   let sessionId: string | null;
   let clientIp: string | null;
+  let origin: string | null;
 
   if (opts) {
     sessionId =
@@ -77,6 +83,10 @@ export async function createTRPCContext(opts?: {
         : opts.headers
           ? extractClientIp(opts.headers)
           : null;
+    origin =
+      opts.origin !== undefined
+        ? opts.origin
+        : (opts.headers?.get("origin") ?? null);
   } else {
     const [requestHeaders, cookieStore] = await Promise.all([
       headers(),
@@ -84,11 +94,14 @@ export async function createTRPCContext(opts?: {
     ]);
     sessionId = cookieStore.get(SESSION_COOKIE_NAME)?.value ?? null;
     clientIp = extractClientIp(requestHeaders);
+    origin = requestHeaders.get("origin");
   }
 
   return {
     sessionId,
     clientIp,
+    origin,
     apiHeaders: buildApiForwardHeaders({ sessionId, clientIp }),
+    resHeaders: opts?.resHeaders ?? new Headers(),
   };
 }

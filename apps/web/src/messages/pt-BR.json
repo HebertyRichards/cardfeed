@@ -32,6 +32,94 @@
       "invalid_response": "A API retornou uma resposta inesperada."
     }
   },
+  "auth": {
+    "common": {
+      "emailLabel": "E-mail",
+      "emailPlaceholder": "voce@exemplo.com",
+      "passwordLabel": "Senha",
+      "passwordPlaceholder": "Mínimo de 10 caracteres",
+      "passwordHint": "Use entre 10 e 128 caracteres.",
+      "showPassword": "Mostrar senha",
+      "hidePassword": "Ocultar senha",
+      "orDivider": "ou",
+      "googleButton": "Continuar com Google",
+      "googleLoading": "Redirecionando...",
+      "backHome": "Voltar ao início"
+    },
+    "validation": {
+      "emailInvalid": "Informe um e-mail válido.",
+      "passwordTooShort": "A senha deve ter pelo menos 10 caracteres.",
+      "passwordTooLong": "A senha deve ter no máximo 128 caracteres."
+    },
+    "login": {
+      "pageTitle": "Entrar",
+      "heading": "Entrar na sua conta",
+      "subheading": "Continue seu estudo diário de onde parou.",
+      "submit": "Entrar",
+      "submitting": "Entrando...",
+      "noAccount": "Ainda não tem conta?",
+      "createAccountLink": "Criar conta"
+    },
+    "signup": {
+      "pageTitle": "Criar conta",
+      "heading": "Crie sua conta",
+      "subheading": "Comece com 5 novos cards por dia no seu fuso horário.",
+      "submit": "Criar conta",
+      "submitting": "Criando conta...",
+      "hasAccount": "Já tem uma conta?",
+      "signInLink": "Entrar"
+    },
+    "verifyEmail": {
+      "pageTitle": "Confirmar e-mail",
+      "heading": "Confirmação de e-mail",
+      "verifying": "Confirmando seu endereço de e-mail...",
+      "successTitle": "E-mail confirmado",
+      "successDescription": "Sua conta está verificada e pronta para uso.",
+      "missingToken": "Link de confirmação ausente ou incompleto.",
+      "goToLogin": "Ir para o login"
+    },
+    "account": {
+      "signedInAs": "Conectado como",
+      "sessionActive": "Sessão ativa",
+      "planFree": "Free",
+      "planVip": "VIP",
+      "emailVerified": "E-mail verificado",
+      "emailUnverified": "Confirme seu e-mail para liberar todos os recursos.",
+      "resendVerification": "Reenviar e-mail",
+      "resendingVerification": "Enviando...",
+      "verificationResent": "Enviamos um novo link de confirmação.",
+      "signOut": "Sair",
+      "signingOut": "Saindo...",
+      "signIn": "Entrar",
+      "signUp": "Criar conta"
+    },
+    "errors": {
+      "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
+      "EMAIL_IN_USE": "Este e-mail já possui uma conta.",
+      "EMAIL_NOT_VERIFIED": "Confirme seu e-mail para continuar.",
+      "INVALID_TIME_ZONE": "Não foi possível reconhecer seu fuso horário.",
+      "INVALID_TOKEN": "Este link é inválido ou expirou.",
+      "INVALID_STATE": "A sessão de login expirou. Tente novamente.",
+      "ACCOUNT_EXISTS": "Esta conta usa senha. Entre com e-mail e senha.",
+      "TOO_MANY_REQUESTS": "Muitas tentativas. Tente novamente mais tarde.",
+      "GOOGLE_LOGIN_DISABLED": "O login com Google não está disponível no momento.",
+      "GOOGLE_LOGIN_FAILED": "Não foi possível concluir o login com Google.",
+      "TEMPORARILY_UNAVAILABLE": "Serviço temporariamente indisponível. Tente em alguns minutos.",
+      "UNAUTHORIZED": "Faça login para continuar.",
+      "FORBIDDEN": "Solicitação não autorizada. Recarregue a página e tente novamente.",
+      "VALIDATION_ERROR": "Verifique os dados informados e tente novamente.",
+      "UNKNOWN_ERROR": "Não foi possível concluir a solicitação. Tente novamente."
+    },
+    "googleErrors": {
+      "cancelled": "Login com Google cancelado.",
+      "invalid_state": "A sessão de login com Google expirou. Tente novamente.",
+      "account_exists": "Este e-mail já está cadastrado com senha. Entre com e-mail e senha.",
+      "rate_limited": "Muitas tentativas. Tente novamente mais tarde.",
+      "google_disabled": "O login com Google não está disponível no momento.",
+      "google_failed": "Não foi possível concluir o login com Google. Tente novamente.",
+      "unavailable": "Serviço temporariamente indisponível. Tente em alguns minutos."
+    }
+  },
   "notFound": {
     "title": "Página não encontrada",
     "heading": "Página não encontrada",

@@ -24,5 +24,8 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
+    env: {
+      SITE_URL: BASE_URL,
+    },
   },
 });

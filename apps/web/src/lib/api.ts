@@ -1,5 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import {
+  fastApiErrorCodeSchema,
+  type FastApiErrorCode,
+} from "@/lib/auth-errors";
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -10,15 +14,30 @@ export type ApiErrorCode =
   | "http_error"
   | "invalid_response";
 
+export const fastApiErrorEnvelopeSchema = z.object({
+  error: z.object({
+    code: fastApiErrorCodeSchema,
+    type: z.string(),
+    message: z.string(),
+    request_id: z.string(),
+  }),
+});
+
 export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly status?: number;
+  readonly apiCode?: FastApiErrorCode;
 
-  constructor(code: ApiErrorCode, message: string, status?: number) {
+  constructor(
+    code: ApiErrorCode,
+    message: string,
+    options?: { status?: number; apiCode?: FastApiErrorCode },
+  ) {
     super(message);
     this.name = "ApiError";
     this.code = code;
-    this.status = status;
+    this.status = options?.status;
+    this.apiCode = options?.apiCode;
   }
 }
 
@@ -51,11 +70,22 @@ function getApiBaseUrl(): string {
   return raw.replace(/\/+$/, "");
 }
 
-export async function apiRequest<TSchema extends z.ZodType>(
+async function parseErrorEnvelopeCode(
+  response: Response,
+): Promise<FastApiErrorCode | undefined> {
+  try {
+    const rawBody: unknown = await response.json();
+    const parsed = fastApiErrorEnvelopeSchema.safeParse(rawBody);
+    return parsed.success ? parsed.data.error.code : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function executeApiFetch(
   path: string,
-  schema: TSchema,
   options: ApiRequestOptions = {},
-): Promise<{ status: number; data: z.infer<TSchema> }> {
+): Promise<{ response: Response; normalizedPath: string }> {
   const baseUrl = getApiBaseUrl();
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const url = `${baseUrl}${normalizedPath}`;
@@ -86,7 +116,10 @@ export async function apiRequest<TSchema extends z.ZodType>(
     response = await fetch(url, init);
   } catch (error: unknown) {
     if (error instanceof Error && error.name === "AbortError") {
-      throw new ApiError("timeout", `Request to ${normalizedPath} timed out after ${timeoutMs}ms`);
+      throw new ApiError(
+        "timeout",
+        `Request to ${normalizedPath} timed out after ${timeoutMs}ms`,
+      );
     }
     throw new ApiError("network", `Network error calling ${normalizedPath}`);
   } finally {
@@ -98,12 +131,23 @@ export async function apiRequest<TSchema extends z.ZodType>(
     : response.ok;
 
   if (!isAccepted) {
+    const apiCode = await parseErrorEnvelopeCode(response);
     throw new ApiError(
       "http_error",
       `API returned unexpected status ${response.status}`,
-      response.status,
+      { status: response.status, apiCode },
     );
   }
+
+  return { response, normalizedPath };
+}
+
+export async function apiRequest<TSchema extends z.ZodType>(
+  path: string,
+  schema: TSchema,
+  options: ApiRequestOptions = {},
+): Promise<{ status: number; data: z.infer<TSchema> }> {
+  const { response, normalizedPath } = await executeApiFetch(path, options);
 
   let rawJson: unknown;
   try {
@@ -112,7 +156,7 @@ export async function apiRequest<TSchema extends z.ZodType>(
     throw new ApiError(
       "invalid_response",
       `API returned non-JSON body for ${normalizedPath}`,
-      response.status,
+      { status: response.status },
     );
   }
 
@@ -121,11 +165,19 @@ export async function apiRequest<TSchema extends z.ZodType>(
     throw new ApiError(
       "invalid_response",
       `API response for ${normalizedPath} failed schema validation`,
-      response.status,
+      { status: response.status },
     );
   }
 
   return { status: response.status, data: parsed.data };
+}
+
+export async function apiRequestVoid(
+  path: string,
+  options: ApiRequestOptions = {},
+): Promise<{ status: number }> {
+  const { response } = await executeApiFetch(path, options);
+  return { status: response.status };
 }
 
 export const healthCheckStatusSchema = z.enum(["ok", "fail"]);
