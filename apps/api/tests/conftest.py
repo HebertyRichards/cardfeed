@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
-import app.main
+import app.core.redis.session
 import app.modules.auth.models
 from app.core.config import Settings
 from app.core.db import Base
@@ -59,7 +59,7 @@ def make_api(
         def from_url(*_: object, **__: object) -> fakeredis.FakeAsyncRedis:
             return fakeredis.FakeAsyncRedis(server=redis_server)
 
-    monkeypatch.setattr(app.main, "Redis", FakeRedisFactory)
+    monkeypatch.setattr(app.core.redis.session, "Redis", FakeRedisFactory)
     opened: list[TestClient] = []
 
     def factory(**overrides: object) -> TestClient:

@@ -34,8 +34,6 @@ class GoogleCallbackIn(In):
 
 
 class UserOut(BaseModel):
-    """Only what the screens need; the internal user id is never sent."""
-
     model_config = ConfigDict(from_attributes=True)
 
     email: str

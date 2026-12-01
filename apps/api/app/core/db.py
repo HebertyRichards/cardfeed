@@ -8,11 +8,11 @@ from sqlalchemy.orm import DeclarativeBase
 
 
 class Base(DeclarativeBase):
-    """Every module's models inherit from this so Alembic sees all tables."""
+    pass
 
 
 class UTCDateTime(TypeDecorator[datetime]):
-    """timestamptz that always comes back timezone-aware in UTC (SQLite in tests drops the zone)."""
+    """SQLite in tests drops the time zone; this keeps values aware and in UTC."""
 
     impl = DateTime(timezone=True)
     cache_ok = True

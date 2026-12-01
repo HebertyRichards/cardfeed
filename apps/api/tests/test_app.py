@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from pydantic import BaseModel, ValidationError
 
 from app.core import health
+from app.core.error_codes import ERRORS, ErrorCode
 from app.main import create_app
 from tests.conftest import make_settings
 
@@ -38,7 +39,12 @@ def test_not_found_uses_error_envelope(client: TestClient) -> None:
     body = resp.json()["error"]
     assert resp.status_code == 404
     assert body["code"] == "NOT_FOUND"
+    assert body["type"] == "not_found"
     assert body["request_id"] == resp.headers["x-request-id"]
+
+
+def test_every_error_code_has_a_spec() -> None:
+    assert set(ERRORS) == set(ErrorCode)
 
 
 class Payload(BaseModel):

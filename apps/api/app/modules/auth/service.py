@@ -1,5 +1,3 @@
-"""Public API of the auth module (ADR 0002). Other modules import only from this file."""
-
 import base64
 import hashlib
 import json
@@ -17,35 +15,33 @@ from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Header, Request
 from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_session, utcnow
+from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
+from app.core.redis import utils as kv
+from app.core.redis.session import RedisDep
 from app.modules.auth.models import Role, User
 
 logger = logging.getLogger("cardfeed.auth")
 
 SESSION_TTL = timedelta(days=30)
 VERIFY_TTL = timedelta(hours=24)
-TIME_ZONE_LOCK = timedelta(days=30)  # BR-009
-GOOGLE_STATE_TTL_SECONDS = 600
+TIME_ZONE_LOCK = timedelta(days=30)
+GOOGLE_STATE_TTL = timedelta(minutes=10)
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (URL, not a secret)
 GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
 
-_hasher = PasswordHasher()  # Argon2id
+_hasher = PasswordHasher()
 _DUMMY_HASH = _hasher.hash("timing-equalizer")
 
 
-# ---------- helpers ----------
-
-
 def canonical_email(email: str) -> str:
-    """BR-013: lowercase, drop +tag, drop dots for Gmail."""
     local, _, domain = email.strip().lower().rpartition("@")
     local = local.split("+", 1)[0]
     if domain in {"gmail.com", "googlemail.com"}:
@@ -60,34 +56,13 @@ def _time_zones() -> frozenset[str]:
 
 def _check_time_zone(time_zone: str) -> None:
     if time_zone not in _time_zones():
-        raise AppError(422, "INVALID_TIME_ZONE", "Unknown time zone")
-
-
-def _hash_token(raw: str) -> str:
-    """Redis keys hold only the hash, so a Redis dump has no usable token."""
-    return hashlib.sha256(raw.encode()).hexdigest()
-
-
-def get_redis(request: Request) -> Redis:
-    redis: Redis = request.app.state.redis
-    return redis
-
-
-def _as_uuid(value: bytes | str) -> uuid.UUID:
-    return uuid.UUID(value.decode() if isinstance(value, bytes) else value)
-
-
-def _unavailable() -> AppError:
-    return AppError(503, "TEMPORARILY_UNAVAILABLE", "Try again in a few minutes")
+        raise AppError(ErrorCode.INVALID_TIME_ZONE)
 
 
 def client_ip(request: Request) -> str:
-    """Only the BFF reaches the API (ADR 0004); it forwards the browser IP in X-Client-IP."""
+    """Trusted only while the API is private and reached through the BFF (ADR 0004)."""
     forwarded = request.headers.get("x-client-ip", "").strip()
     return forwarded or (request.client.host if request.client else "unknown")
-
-
-# ---------- password accounts ----------
 
 
 async def signup(db: AsyncSession, email: str, password: str, time_zone: str) -> User:
@@ -97,14 +72,14 @@ async def signup(db: AsyncSession, email: str, password: str, time_zone: str) ->
         canonical_email=canonical_email(email),
         password_hash=_hasher.hash(password),
         time_zone=time_zone,
-        free_reset_weekday=datetime.now(ZoneInfo(time_zone)).weekday(),  # BR-008
+        free_reset_weekday=datetime.now(ZoneInfo(time_zone)).weekday(),
     )
     db.add(user)
     try:
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise AppError(409, "EMAIL_IN_USE", "This email already has an account") from exc
+        raise AppError(ErrorCode.EMAIL_IN_USE) from exc
     return user
 
 
@@ -118,66 +93,51 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
     except VerificationError, InvalidHashError:
         ok = False
     if not ok or user is None or stored is None:
-        raise AppError(401, "INVALID_CREDENTIALS", "Incorrect email or password")
+        raise AppError(ErrorCode.INVALID_CREDENTIALS)
     if _hasher.check_needs_rehash(stored):
         user.password_hash = _hasher.hash(password)
         await db.commit()
     return user
 
 
-# ---------- sessions (ADR 0005) ----------
-# A session is one Redis key, session:{sha256(token)} -> user id, expiring with the session. Redis down means
-# nobody is signed in (fail closed).
-
-
 async def create_session(redis: Redis, user: User) -> tuple[str, datetime]:
     raw = secrets.token_urlsafe(32)
-    try:
-        await redis.set(f"session:{_hash_token(raw)}", str(user.id), ex=SESSION_TTL)
-    except RedisError as exc:
-        raise _unavailable() from exc
+    await kv.put(redis, kv.token_key("session", raw), str(user.id), SESSION_TTL)
     return raw, utcnow() + SESSION_TTL
 
 
 async def revoke_session(redis: Redis, raw_token: str) -> None:
-    try:
-        await redis.delete(f"session:{_hash_token(raw_token)}")
-    except RedisError as exc:
-        raise _unavailable() from exc
+    await kv.delete(redis, kv.token_key("session", raw_token))
 
 
 def session_token(authorization: Annotated[str | None, Header()] = None) -> str:
     scheme, _, token = (authorization or "").partition(" ")
     if scheme.lower() != "bearer" or not token:
-        raise AppError(401, "UNAUTHORIZED", "Sign in to continue")
+        raise AppError(ErrorCode.UNAUTHORIZED)
     return token
 
 
 async def current_user(
     token: Annotated[str, Depends(session_token)],
-    redis: Annotated[Redis, Depends(get_redis)],
+    redis: RedisDep,
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
-    try:
-        user_id = await redis.get(f"session:{_hash_token(token)}")
-    except RedisError as exc:
-        raise _unavailable() from exc
-    user = await db.get(User, _as_uuid(user_id)) if user_id else None
+    user_id = await kv.get(redis, kv.token_key("session", token))
+    user = await db.get(User, uuid.UUID(user_id)) if user_id else None
     if user is None:
-        raise AppError(401, "UNAUTHORIZED", "Sign in to continue")
+        raise AppError(ErrorCode.UNAUTHORIZED)
     return user
 
 
 async def verified_user(user: Annotated[User, Depends(current_user)]) -> User:
-    """BR-013: AI and plan features require a verified email."""
     if user.email_verified_at is None:
-        raise AppError(403, "EMAIL_NOT_VERIFIED", "Verify your email to use this feature")
+        raise AppError(ErrorCode.EMAIL_NOT_VERIFIED)
     return user
 
 
 async def admin_user(user: Annotated[User, Depends(current_user)]) -> User:
     if user.role != Role.admin:
-        raise AppError(403, "FORBIDDEN", "Forbidden")
+        raise AppError(ErrorCode.FORBIDDEN)
     return user
 
 
@@ -186,18 +146,11 @@ VerifiedUser = Annotated[User, Depends(verified_user)]
 AdminUser = Annotated[User, Depends(admin_user)]
 
 
-# ---------- email verification ----------
-# verify:{sha256(token)} -> user id, 24 h, read with GETDEL so the link works once.
-
-
 async def send_email_verification(redis: Redis, settings: Settings, user: User) -> None:
     raw = secrets.token_urlsafe(32)
-    try:
-        await redis.set(f"verify:{_hash_token(raw)}", str(user.id), ex=VERIFY_TTL)
-    except RedisError as exc:
-        raise _unavailable() from exc
+    await kv.put(redis, kv.token_key("verify", raw), str(user.id), VERIFY_TTL)
     link = f"{settings.web_base_url.rstrip('/')}/verify-email?{urlencode({'token': raw})}"
-    # No email provider yet: in dev the link goes to the console so the owner can open it.
+    # No email provider yet.
     if settings.environment == "dev":
         logger.info("email verification link: %s", link)
     else:
@@ -205,19 +158,13 @@ async def send_email_verification(redis: Redis, settings: Settings, user: User) 
 
 
 async def confirm_email(db: AsyncSession, redis: Redis, raw_token: str) -> None:
-    try:
-        user_id = await redis.getdel(f"verify:{_hash_token(raw_token)}")
-    except RedisError as exc:
-        raise _unavailable() from exc
-    user = await db.get(User, _as_uuid(user_id)) if user_id else None
+    user_id = await kv.take(redis, kv.token_key("verify", raw_token))
+    user = await db.get(User, uuid.UUID(user_id)) if user_id else None
     if user is None:
-        raise AppError(400, "INVALID_TOKEN", "This link is invalid or has expired")
+        raise AppError(ErrorCode.INVALID_TOKEN)
     if user.email_verified_at is None:
         user.email_verified_at = utcnow()
         await db.commit()
-
-
-# ---------- profile ----------
 
 
 async def change_time_zone(db: AsyncSession, user: User, time_zone: str) -> User:
@@ -226,19 +173,16 @@ async def change_time_zone(db: AsyncSession, user: User, time_zone: str) -> User
         return user
     now = utcnow()
     if user.time_zone_changed_at is not None and now < user.time_zone_changed_at + TIME_ZONE_LOCK:
-        raise AppError(409, "TIME_ZONE_CHANGE_LOCKED", "The time zone can change once every 30 days")
+        raise AppError(ErrorCode.TIME_ZONE_CHANGE_LOCKED)
     user.time_zone = time_zone
     user.time_zone_changed_at = now
     await db.commit()
     return user
 
 
-# ---------- Google sign-in (ADR 0005) ----------
-
-
 def _google_config(settings: Settings) -> tuple[str, str, str]:
     if not (settings.google_client_id and settings.google_client_secret and settings.google_redirect_uri):
-        raise AppError(503, "GOOGLE_LOGIN_DISABLED", "Google sign-in is not available")
+        raise AppError(ErrorCode.GOOGLE_LOGIN_DISABLED)
     return (
         settings.google_client_id,
         settings.google_client_secret.get_secret_value(),
@@ -247,16 +191,12 @@ def _google_config(settings: Settings) -> tuple[str, str, str]:
 
 
 async def google_start(settings: Settings, redis: Redis, time_zone: str) -> tuple[str, str]:
-    """Returns (authorization_url, state). The BFF keeps the state in a cookie and compares it on return."""
     client_id, _, redirect_uri = _google_config(settings)
     _check_time_zone(time_zone)
     state, verifier, nonce = secrets.token_urlsafe(32), secrets.token_urlsafe(48), secrets.token_urlsafe(16)
     challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
     data = json.dumps({"verifier": verifier, "nonce": nonce, "time_zone": time_zone})
-    try:
-        await redis.set(f"oauth:google:{state}", data, ex=GOOGLE_STATE_TTL_SECONDS)
-    except RedisError as exc:
-        raise _unavailable() from exc
+    await kv.put(redis, f"oauth:google:{state}", data, GOOGLE_STATE_TTL)
     query = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -275,15 +215,12 @@ async def google_finish(
     db: AsyncSession, redis: Redis, settings: Settings, http: httpx.AsyncClient, code: str, state: str
 ) -> User:
     client_id, client_secret, redirect_uri = _google_config(settings)
-    try:
-        stored = await redis.getdel(f"oauth:google:{state}")  # single use
-    except RedisError as exc:
-        raise _unavailable() from exc
+    stored = await kv.take(redis, f"oauth:google:{state}")
     if stored is None:
-        raise AppError(400, "INVALID_STATE", "Sign-in expired, start again")
+        raise AppError(ErrorCode.INVALID_STATE)
     saved = json.loads(stored)
 
-    failed = AppError(502, "GOOGLE_LOGIN_FAILED", "Google sign-in failed, try again")
+    failed = AppError(ErrorCode.GOOGLE_LOGIN_FAILED)
     try:
         # No retry: the authorization code is single use.
         resp = await http.post(
@@ -321,14 +258,13 @@ async def google_finish(
         return user
     email: str = claims["email"]
     if await db.scalar(select(User.id).where(User.canonical_email == canonical_email(email))):
-        # Never link by email alone (ADR 0005).
-        raise AppError(409, "ACCOUNT_EXISTS", "This email already has an account; sign in with your password")
+        raise AppError(ErrorCode.ACCOUNT_EXISTS)
     time_zone: str = saved["time_zone"]
     user = User(
         email=email,
         canonical_email=canonical_email(email),
         google_sub=claims["sub"],
-        email_verified_at=utcnow(),  # BR-013: Google sign-in counts as verified
+        email_verified_at=utcnow(),
         time_zone=time_zone,
         free_reset_weekday=datetime.now(ZoneInfo(time_zone)).weekday(),
     )
@@ -337,7 +273,7 @@ async def google_finish(
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
-        raise AppError(409, "ACCOUNT_EXISTS", "This email already has an account") from exc
+        raise AppError(ErrorCode.ACCOUNT_EXISTS) from exc
     return user
 
 

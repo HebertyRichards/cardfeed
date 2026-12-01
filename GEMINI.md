@@ -68,12 +68,15 @@ e2e/                      Playwright (apps/web/e2e)
 - Redirects only to internal paths (start with `/`, not `//`).
 - Mobile first: base CSS is the phone, media queries use `min-width`; check at 360px. Contrast WCAG AA. Avoid
   the generic AI-template look (purple gradients, identical cards, emoji as icons).
+- Comments only where the code can't say why (a security reason, a spec, a non-obvious limit). No section
+  banners, no comments that repeat the code.
 - User-facing text goes through i18n (pt-BR first). Code, comments and docs in English. Don't mention other
   projects or repositories in this repo's docs.
 - Backend modules you own follow ADR 0002: own tables, `models.py`, its own `schemas.py` (DTOs) and `router.py`
   (routes only), public `service.py`, no JOIN into other modules' tables. Migrations are generated with
   `alembic revision --autogenerate`, never written or edited by hand.
-  Every route has a `summary` and a `description`, raises `AppError` for expected errors and passes
+  Every route has a `summary` and a `description`, raises `AppError(ErrorCode.X)` with the id added to
+  `app/core/error_codes.py`, uses Redis only through `app/core/redis/utils.py`, and passes
   `make check` in `apps/api`.
 - One commit per step, Conventional Commits, no `Co-Authored-By` line. Set the step to `done` in the README
   roadmap in the same commit.

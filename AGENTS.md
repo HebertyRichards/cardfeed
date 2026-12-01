@@ -12,7 +12,10 @@ Rules for any AI agent working in this repo. Business rules: [CONTEXT.md](CONTEX
 ## API pattern (`apps/api/app`)
 
 ```text
-core/                     settings, DB, Redis, errors, rate limit; no business rules
+core/                     settings, DB, errors, rate limit; no business rules
+  error_codes.py          every error id with its status, type and message
+  redis/session.py        Redis client and dependency
+  redis/utils.py          fail-closed helpers used by the modules
 modules/<module>/
   models.py               SQLAlchemy tables owned by this module
   schemas.py              request and response DTOs of this module (Pydantic, extra="forbid" on input)
@@ -24,7 +27,11 @@ tests/test_<module>.py
 
 - Each module has its own `schemas.py` and its own `router.py`. Modules never import another module's `models`
   or JOIN its tables (ADR 0002).
-- Every route has a `summary` and a `description`; expected errors raise `AppError`.
+- Every route has a `summary` and a `description`.
+- Errors: every error id lives in `app/core/error_codes.py` with its status, type and message; services raise
+  `AppError(ErrorCode.X)`, never a status or message written inline.
+- Redis: the client and dependency are in `app/core/redis/session.py`, the fail-closed helpers (`put`, `get`,
+  `take`, `delete`, `token_key`) in `app/core/redis/utils.py`; modules import those, never `redis` directly.
 - **Migrations are generated, never written or edited by hand:** change `models.py`, run
   `alembic revision --autogenerate -m "<module> <change>"`, read the result and run `alembic check`. Fix a wrong
   migration with a new generated one.
@@ -69,6 +76,8 @@ e2e/                      Playwright (apps/web/e2e)
 
 ## Rules for everyone
 
+- Comments only where the code can't say why (a security reason, a spec, a non-obvious limit). No section
+  banners, no comments that repeat the code.
 - The server decides score, level, quota, plan, role, dates and `due_at`; clients send ids and answers only.
 - Never read, print or commit `.env`. Secrets only in env vars.
 - Fail closed on login, session, permission, CSRF, quota, pause and exam checks.

@@ -6,31 +6,25 @@ from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    """Runtime config from environment variables. No defaults for anything that points at a service."""
-
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     environment: Literal["dev", "test", "prod"] = "prod"
     database_url: SecretStr
     redis_url: SecretStr
 
-    # Browser origins allowed to call the API directly. Empty while the web goes through the BFF
-    # (ADR 0004); never "*". Comma-separated in env: CORS_ORIGINS=https://a.example,https://b.example
     cors_origins: Annotated[list[str], NoDecode] = []
 
-    # Public web URL, used to build links in emails (never the Host header).
+    # Links in emails use this, never the Host header.
     web_base_url: str
 
-    # Google sign-in (ADR 0005). Leave empty to turn it off.
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
-    google_redirect_uri: str | None = None  # the BFF callback, e.g. https://app.example/api/auth/google
+    google_redirect_uri: str | None = None
 
-    # ADR 0003: one AI provider per deployment, all values from env.
     ai_provider: Literal["groq", "google", "ollama"]
     llm_api_url: str
     llm_model: str
-    llm_api_key: SecretStr | None = None  # Ollama runs without a key.
+    llm_api_key: SecretStr | None = None
 
     @field_validator("cors_origins", mode="before")
     @classmethod
@@ -55,4 +49,4 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    return Settings()  # values come from env
+    return Settings()

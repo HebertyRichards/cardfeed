@@ -1,0 +1,83 @@
+from enum import StrEnum
+from typing import NamedTuple
+
+
+class ErrorType(StrEnum):
+    VALIDATION = "validation"
+    AUTHENTICATION = "authentication"
+    PERMISSION = "permission"
+    NOT_FOUND = "not_found"
+    CONFLICT = "conflict"
+    RATE_LIMIT = "rate_limit"
+    UNAVAILABLE = "unavailable"
+    UPSTREAM = "upstream"
+    INTERNAL = "internal"
+
+
+class ErrorCode(StrEnum):
+    BAD_REQUEST = "BAD_REQUEST"
+    VALIDATION_ERROR = "VALIDATION_ERROR"
+    UNAUTHORIZED = "UNAUTHORIZED"
+    FORBIDDEN = "FORBIDDEN"
+    NOT_FOUND = "NOT_FOUND"
+    METHOD_NOT_ALLOWED = "METHOD_NOT_ALLOWED"
+    CONFLICT = "CONFLICT"
+    TOO_MANY_REQUESTS = "TOO_MANY_REQUESTS"
+    TEMPORARILY_UNAVAILABLE = "TEMPORARILY_UNAVAILABLE"
+    INTERNAL_ERROR = "INTERNAL_ERROR"
+    INVALID_CREDENTIALS = "INVALID_CREDENTIALS"
+    EMAIL_IN_USE = "EMAIL_IN_USE"
+    EMAIL_NOT_VERIFIED = "EMAIL_NOT_VERIFIED"
+    INVALID_TIME_ZONE = "INVALID_TIME_ZONE"
+    TIME_ZONE_CHANGE_LOCKED = "TIME_ZONE_CHANGE_LOCKED"
+    INVALID_TOKEN = "INVALID_TOKEN"  # noqa: S105 (error code, not a secret)
+    INVALID_STATE = "INVALID_STATE"
+    ACCOUNT_EXISTS = "ACCOUNT_EXISTS"
+    GOOGLE_LOGIN_DISABLED = "GOOGLE_LOGIN_DISABLED"
+    GOOGLE_LOGIN_FAILED = "GOOGLE_LOGIN_FAILED"
+
+
+class ErrorSpec(NamedTuple):
+    status: int
+    type: ErrorType
+    message: str
+
+
+E = ErrorCode
+T = ErrorType
+
+ERRORS: dict[ErrorCode, ErrorSpec] = {
+    E.BAD_REQUEST: ErrorSpec(400, T.VALIDATION, "Bad request"),
+    E.VALIDATION_ERROR: ErrorSpec(422, T.VALIDATION, "Invalid fields"),
+    E.UNAUTHORIZED: ErrorSpec(401, T.AUTHENTICATION, "Sign in to continue"),
+    E.FORBIDDEN: ErrorSpec(403, T.PERMISSION, "Forbidden"),
+    E.NOT_FOUND: ErrorSpec(404, T.NOT_FOUND, "Not found"),
+    E.METHOD_NOT_ALLOWED: ErrorSpec(405, T.VALIDATION, "Method not allowed"),
+    E.CONFLICT: ErrorSpec(409, T.CONFLICT, "Conflict"),
+    E.TOO_MANY_REQUESTS: ErrorSpec(429, T.RATE_LIMIT, "Too many attempts, try again later"),
+    E.TEMPORARILY_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "Try again in a few minutes"),
+    E.INTERNAL_ERROR: ErrorSpec(500, T.INTERNAL, "Something went wrong"),
+    E.INVALID_CREDENTIALS: ErrorSpec(401, T.AUTHENTICATION, "Incorrect email or password"),
+    E.EMAIL_IN_USE: ErrorSpec(409, T.CONFLICT, "This email already has an account"),
+    E.EMAIL_NOT_VERIFIED: ErrorSpec(403, T.PERMISSION, "Verify your email to use this feature"),
+    E.INVALID_TIME_ZONE: ErrorSpec(422, T.VALIDATION, "Unknown time zone"),
+    E.TIME_ZONE_CHANGE_LOCKED: ErrorSpec(409, T.CONFLICT, "The time zone can change once every 30 days"),
+    E.INVALID_TOKEN: ErrorSpec(400, T.VALIDATION, "This link is invalid or has expired"),
+    E.INVALID_STATE: ErrorSpec(400, T.VALIDATION, "Sign-in expired, start again"),
+    E.ACCOUNT_EXISTS: ErrorSpec(409, T.CONFLICT, "Sign in with your password instead"),
+    E.GOOGLE_LOGIN_DISABLED: ErrorSpec(503, T.UNAVAILABLE, "Google sign-in is not available"),
+    E.GOOGLE_LOGIN_FAILED: ErrorSpec(502, T.UPSTREAM, "Google sign-in failed, try again"),
+}
+
+GENERIC_BY_STATUS = {
+    ERRORS[code].status: code
+    for code in (
+        E.BAD_REQUEST,
+        E.UNAUTHORIZED,
+        E.FORBIDDEN,
+        E.NOT_FOUND,
+        E.METHOD_NOT_ALLOWED,
+        E.CONFLICT,
+        E.TOO_MANY_REQUESTS,
+    )
+}

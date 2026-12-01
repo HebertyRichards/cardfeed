@@ -5,13 +5,13 @@ from contextlib import asynccontextmanager
 import httpx
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from app.core import health
 from app.core.config import Settings, get_settings
 from app.core.db import make_engine
 from app.core.errors import RequestIdMiddleware, register_error_handlers
+from app.core.redis.session import make_redis
 from app.modules.auth.router import router as auth_router
 
 
@@ -24,9 +24,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.engine = make_engine(settings.database_url.get_secret_value())
         app.state.sessionmaker = async_sessionmaker(app.state.engine, expire_on_commit=False)
-        app.state.redis = Redis.from_url(
-            settings.redis_url.get_secret_value(), socket_timeout=2, socket_connect_timeout=2
-        )
+        app.state.redis = make_redis(settings)
         app.state.http = httpx.AsyncClient(timeout=10.0)
         try:
             yield
@@ -35,11 +33,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             await app.state.redis.aclose()
             await app.state.engine.dispose()
 
-    # The API is private (ADR 0004); interactive docs only outside production.
     docs = not settings.is_prod
     app = FastAPI(
         title="cardfeed API",
-        version="0.0.0",  # stays 0.x until the owner sets 1.0
+        version="0.0.0",
         description="cardfeed API",
         lifespan=lifespan,
         docs_url="/docs" if docs else None,
