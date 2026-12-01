@@ -18,14 +18,14 @@ from argon2.exceptions import InvalidHashError, VerificationError
 from fastapi import Depends, Header, Request
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
-from sqlalchemy import delete, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import Settings
 from app.core.db import get_session, utcnow
 from app.core.errors import AppError
-from app.modules.auth.models import AuthSession, EmailVerification, Role, User
+from app.modules.auth.models import Role, User
 
 logger = logging.getLogger("cardfeed.auth")
 
@@ -36,15 +36,6 @@ GOOGLE_STATE_TTL_SECONDS = 600
 GOOGLE_AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"
 GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token"  # noqa: S105 (URL, not a secret)
 GOOGLE_ISSUERS = {"https://accounts.google.com", "accounts.google.com"}
-
-# BR-013. Short list of the most common throwaway providers; extend as abuse shows up.
-DISPOSABLE_DOMAINS = frozenset(
-    {
-        "mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "temp-mail.org",
-        "yopmail.com", "trashmail.com", "sharklasers.com", "getnada.com", "dispostable.com",
-        "maildrop.cc", "throwawaymail.com", "fakeinbox.com", "mintemail.com", "mohmal.com",
-    }
-)  # fmt: skip
 
 _hasher = PasswordHasher()  # Argon2id
 _DUMMY_HASH = _hasher.hash("timing-equalizer")
@@ -62,11 +53,6 @@ def canonical_email(email: str) -> str:
     return f"{local}@{domain}"
 
 
-def _check_email_domain(email: str) -> None:
-    if email.rpartition("@")[2].lower() in DISPOSABLE_DOMAINS:
-        raise AppError(422, "DISPOSABLE_EMAIL", "Use a permanent email address")
-
-
 @cache
 def _time_zones() -> frozenset[str]:
     return frozenset(available_timezones())
@@ -77,13 +63,22 @@ def _check_time_zone(time_zone: str) -> None:
         raise AppError(422, "INVALID_TIME_ZONE", "Unknown time zone")
 
 
-def _new_token() -> tuple[str, bytes]:
-    raw = secrets.token_urlsafe(32)
-    return raw, _hash_token(raw)
+def _hash_token(raw: str) -> str:
+    """Redis keys hold only the hash, so a Redis dump has no usable token."""
+    return hashlib.sha256(raw.encode()).hexdigest()
 
 
-def _hash_token(raw: str) -> bytes:
-    return hashlib.sha256(raw.encode()).digest()
+def get_redis(request: Request) -> Redis:
+    redis: Redis = request.app.state.redis
+    return redis
+
+
+def _as_uuid(value: bytes | str) -> uuid.UUID:
+    return uuid.UUID(value.decode() if isinstance(value, bytes) else value)
+
+
+def _unavailable() -> AppError:
+    return AppError(503, "TEMPORARILY_UNAVAILABLE", "Try again in a few minutes")
 
 
 def client_ip(request: Request) -> str:
@@ -96,7 +91,6 @@ def client_ip(request: Request) -> str:
 
 
 async def signup(db: AsyncSession, email: str, password: str, time_zone: str) -> User:
-    _check_email_domain(email)
     _check_time_zone(time_zone)
     user = User(
         email=email.strip(),
@@ -132,25 +126,24 @@ async def authenticate(db: AsyncSession, email: str, password: str) -> User:
 
 
 # ---------- sessions (ADR 0005) ----------
+# A session is one Redis key, session:{sha256(token)} -> user id, expiring with the session. Redis down means
+# nobody is signed in (fail closed).
 
 
-async def create_session(db: AsyncSession, user: User) -> tuple[str, datetime]:
-    raw, token_hash = _new_token()
-    expires_at = utcnow() + SESSION_TTL
-    db.add(AuthSession(token_hash=token_hash, user_id=user.id, expires_at=expires_at))
-    await db.commit()
-    return raw, expires_at
+async def create_session(redis: Redis, user: User) -> tuple[str, datetime]:
+    raw = secrets.token_urlsafe(32)
+    try:
+        await redis.set(f"session:{_hash_token(raw)}", str(user.id), ex=SESSION_TTL)
+    except RedisError as exc:
+        raise _unavailable() from exc
+    return raw, utcnow() + SESSION_TTL
 
 
-async def revoke_session(db: AsyncSession, raw_token: str) -> None:
-    await db.execute(delete(AuthSession).where(AuthSession.token_hash == _hash_token(raw_token)))
-    await db.commit()
-
-
-async def revoke_all_sessions(db: AsyncSession, user_id: uuid.UUID) -> None:
-    """For password change, chargeback and account deletion."""
-    await db.execute(delete(AuthSession).where(AuthSession.user_id == user_id))
-    await db.commit()
+async def revoke_session(redis: Redis, raw_token: str) -> None:
+    try:
+        await redis.delete(f"session:{_hash_token(raw_token)}")
+    except RedisError as exc:
+        raise _unavailable() from exc
 
 
 def session_token(authorization: Annotated[str | None, Header()] = None) -> str:
@@ -162,13 +155,14 @@ def session_token(authorization: Annotated[str | None, Header()] = None) -> str:
 
 async def current_user(
     token: Annotated[str, Depends(session_token)],
+    redis: Annotated[Redis, Depends(get_redis)],
     db: Annotated[AsyncSession, Depends(get_session)],
 ) -> User:
-    user = await db.scalar(
-        select(User)
-        .join(AuthSession, AuthSession.user_id == User.id)
-        .where(AuthSession.token_hash == _hash_token(token), AuthSession.expires_at > utcnow())
-    )
+    try:
+        user_id = await redis.get(f"session:{_hash_token(token)}")
+    except RedisError as exc:
+        raise _unavailable() from exc
+    user = await db.get(User, _as_uuid(user_id)) if user_id else None
     if user is None:
         raise AppError(401, "UNAUTHORIZED", "Sign in to continue")
     return user
@@ -193,12 +187,15 @@ AdminUser = Annotated[User, Depends(admin_user)]
 
 
 # ---------- email verification ----------
+# verify:{sha256(token)} -> user id, 24 h, read with GETDEL so the link works once.
 
 
-async def send_email_verification(db: AsyncSession, settings: Settings, user: User) -> None:
-    raw, token_hash = _new_token()
-    db.add(EmailVerification(token_hash=token_hash, user_id=user.id, expires_at=utcnow() + VERIFY_TTL))
-    await db.commit()
+async def send_email_verification(redis: Redis, settings: Settings, user: User) -> None:
+    raw = secrets.token_urlsafe(32)
+    try:
+        await redis.set(f"verify:{_hash_token(raw)}", str(user.id), ex=VERIFY_TTL)
+    except RedisError as exc:
+        raise _unavailable() from exc
     link = f"{settings.web_base_url.rstrip('/')}/verify-email?{urlencode({'token': raw})}"
     # No email provider yet: in dev the link goes to the console so the owner can open it.
     if settings.environment == "dev":
@@ -207,22 +204,17 @@ async def send_email_verification(db: AsyncSession, settings: Settings, user: Us
         logger.warning("email provider not configured; verification email not sent")
 
 
-async def confirm_email(db: AsyncSession, raw_token: str) -> None:
-    now = utcnow()
-    row = await db.scalar(
-        select(EmailVerification).where(
-            EmailVerification.token_hash == _hash_token(raw_token),
-            EmailVerification.used_at.is_(None),
-            EmailVerification.expires_at > now,
-        )
-    )
-    if row is None:
+async def confirm_email(db: AsyncSession, redis: Redis, raw_token: str) -> None:
+    try:
+        user_id = await redis.getdel(f"verify:{_hash_token(raw_token)}")
+    except RedisError as exc:
+        raise _unavailable() from exc
+    user = await db.get(User, _as_uuid(user_id)) if user_id else None
+    if user is None:
         raise AppError(400, "INVALID_TOKEN", "This link is invalid or has expired")
-    row.used_at = now
-    user = await db.get(User, row.user_id)
-    if user is not None and user.email_verified_at is None:
-        user.email_verified_at = now
-    await db.commit()
+    if user.email_verified_at is None:
+        user.email_verified_at = utcnow()
+        await db.commit()
 
 
 # ---------- profile ----------
@@ -264,7 +256,7 @@ async def google_start(settings: Settings, redis: Redis, time_zone: str) -> tupl
     try:
         await redis.set(f"oauth:google:{state}", data, ex=GOOGLE_STATE_TTL_SECONDS)
     except RedisError as exc:
-        raise AppError(503, "TEMPORARILY_UNAVAILABLE", "Try again in a few minutes") from exc
+        raise _unavailable() from exc
     query = {
         "client_id": client_id,
         "redirect_uri": redirect_uri,
@@ -286,7 +278,7 @@ async def google_finish(
     try:
         stored = await redis.getdel(f"oauth:google:{state}")  # single use
     except RedisError as exc:
-        raise AppError(503, "TEMPORARILY_UNAVAILABLE", "Try again in a few minutes") from exc
+        raise _unavailable() from exc
     if stored is None:
         raise AppError(400, "INVALID_STATE", "Sign-in expired, start again")
     saved = json.loads(stored)

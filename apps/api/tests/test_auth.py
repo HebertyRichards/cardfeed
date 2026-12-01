@@ -3,7 +3,6 @@ import json
 import logging
 import re
 import time
-from datetime import timedelta
 from typing import Any
 from urllib.parse import parse_qs, urlparse
 
@@ -13,8 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, update
 
-from app.core.db import utcnow
-from app.modules.auth.models import AuthSession, Role, User
+from app.modules.auth.models import Role, User
 from app.modules.auth.service import AdminUser, canonical_email
 
 PASSWORD = "correct horse battery"
@@ -65,11 +63,6 @@ def test_same_canonical_email_cannot_sign_up_twice(api: TestClient) -> None:
     resp = signup(api, "anasilva@googlemail.com", ip="2.2.2.2")
     assert resp.status_code == 409
     assert resp.json()["error"]["code"] == "EMAIL_IN_USE"
-
-
-def test_disposable_email_is_refused(api: TestClient) -> None:
-    resp = signup(api, "x@mailinator.com")
-    assert resp.json()["error"]["code"] == "DISPOSABLE_EMAIL"
 
 
 def test_unknown_time_zone_is_refused(api: TestClient) -> None:
@@ -134,13 +127,28 @@ def test_logout_revokes_the_session(api: TestClient) -> None:
     assert api.get("/auth/me", headers=auth(token)).status_code == 401
 
 
-def test_expired_session_is_rejected(api: TestClient, db_url: str) -> None:
+def test_session_lives_in_redis_with_ttl(api: TestClient, redis_server: fakeredis.FakeServer) -> None:
     token = signup(api).json()["session_token"]
-    engine = sync_db(db_url)
-    with engine.begin() as conn:
-        conn.execute(update(AuthSession).values(expires_at=utcnow() - timedelta(seconds=1)))
-    engine.dispose()
+    r = fakeredis.FakeRedis(server=redis_server)
+    (key,) = r.keys("session:*")
+    assert token not in key.decode()  # only the hash is stored
+    assert 0 < r.ttl(key) <= 30 * 86400
+    r.delete(key)  # what expiry does
     assert api.get("/auth/me", headers=auth(token)).status_code == 401
+
+
+def test_session_check_fails_closed_when_redis_is_down(
+    api: TestClient, redis_server: fakeredis.FakeServer
+) -> None:
+    token = signup(api).json()["session_token"]
+    redis_server.connected = False
+    assert api.get("/auth/me", headers=auth(token)).status_code == 503
+
+
+def test_user_response_has_plan_and_no_internal_id(api: TestClient) -> None:
+    user = signup(api).json()["user"]
+    assert user["plan"] == "free"
+    assert "id" not in user
 
 
 @pytest.mark.parametrize("header", [None, "Bearer", "Basic abc", "Bearer not-a-session"])

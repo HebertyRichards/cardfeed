@@ -17,8 +17,11 @@ All three are decided only on the server and fail closed.
 ## API layout
 
 - `apps/api/app/core/`: settings, DB, Redis, errors, utilities with no business rules.
-- `apps/api/app/modules/<module>/`: one module per domain (ADR 0002). Only `service.py` is public; other modules never
-  import its `models` or JOIN its tables.
+- `apps/api/app/modules/<module>/`: one module per domain (ADR 0002): `models.py`, `schemas.py` (request and
+  response DTOs), `service.py`, `router.py` (routes only, no DTOs). Only `service.py` is public; other modules
+  never import its `models` or JOIN its tables.
+- Short-lived tokens (sessions, email links, OAuth state) live in Redis with a TTL, stored by hash; no tables
+  for them (ADR 0005). Responses never include internal ids the screen doesn't need.
 
 Commands are in the README table. Run `make check` from `apps/api` with the virtualenv active.
 

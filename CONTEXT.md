@@ -119,7 +119,7 @@ implements the rule checks the path and removes the mark in the same change.
 ### BR-013: AI and plans only with a verified email
 
 - **Rule:** no AI or plan feature works without a verified email. The email is normalized into
-  `canonical_email` (no `+tag`, no dots for Gmail), which is `UNIQUE`, and disposable email domains are rejected.
+  `canonical_email` (no `+tag`, no dots for Gmail), which is `UNIQUE`.
   Google sign-in counts as a verified email.
 - **Why:** otherwise one person creates several Free accounts to multiply the AI quota.
 - **Enforced in:** `apps/api/app/modules/auth/service.py` (`canonical_email`, `verified_user`);

@@ -74,7 +74,7 @@ A language app where studying feels like scrolling a social network:
 
 - **AI cost at scale:** quota and catalog audio cap it; cost per user vs plan price is checked before launch.
 - **Midnight spike:** every quota resets at local midnight; spread across time zones, measured in the load test.
-- **Fake accounts for extra quota:** canonical email, disposable-domain block and verified email (BR-013).
+- **Fake accounts for extra quota:** canonical email, verified email and sign-up rate limits (BR-013, BR-014).
 - **Legal:** terms and pause rules need a legal review before selling (BR-011).
 
 ## Release plan
