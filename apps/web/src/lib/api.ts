@@ -1,9 +1,11 @@
 import "server-only";
-import { z } from "zod";
+import type { z } from "zod";
+import { ApiErrorEnvelopeSchema, type ErrorCode } from "@/schema/errors";
 import {
-  fastApiErrorCodeSchema,
-  type FastApiErrorCode,
-} from "@/lib/auth-errors";
+  HealthReadyOutSchema,
+  type HealthReadyOut,
+  type HealthUnreachableReason,
+} from "@/schema/health";
 
 const DEFAULT_TIMEOUT_MS = 5000;
 
@@ -14,24 +16,15 @@ export type ApiErrorCode =
   | "http_error"
   | "invalid_response";
 
-export const fastApiErrorEnvelopeSchema = z.object({
-  error: z.object({
-    code: fastApiErrorCodeSchema,
-    type: z.string(),
-    message: z.string(),
-    request_id: z.string(),
-  }),
-});
-
 export class ApiError extends Error {
   readonly code: ApiErrorCode;
   readonly status?: number;
-  readonly apiCode?: FastApiErrorCode;
+  readonly apiCode?: ErrorCode;
 
   constructor(
     code: ApiErrorCode,
     message: string,
-    options?: { status?: number; apiCode?: FastApiErrorCode },
+    options?: { status?: number; apiCode?: ErrorCode },
   ) {
     super(message);
     this.name = "ApiError";
@@ -72,10 +65,10 @@ function getApiBaseUrl(): string {
 
 async function parseErrorEnvelopeCode(
   response: Response,
-): Promise<FastApiErrorCode | undefined> {
+): Promise<ErrorCode | undefined> {
   try {
     const rawBody: unknown = await response.json();
-    const parsed = fastApiErrorEnvelopeSchema.safeParse(rawBody);
+    const parsed = ApiErrorEnvelopeSchema.safeParse(rawBody);
     return parsed.success ? parsed.data.error.code : undefined;
   } catch {
     return undefined;
@@ -180,34 +173,16 @@ export async function apiRequestVoid(
   return { status: response.status };
 }
 
-export const healthCheckStatusSchema = z.enum(["ok", "fail"]);
-
-export const healthReadySchema = z.object({
-  status: z.enum(["ok", "unavailable"]),
-  checks: z.object({
-    database: healthCheckStatusSchema,
-    redis: healthCheckStatusSchema,
-  }),
-});
-
-export type HealthReadyResponse = z.infer<typeof healthReadySchema>;
-
-export type HealthUnreachableReason =
-  | "missing_config"
-  | "timeout"
-  | "network"
-  | "invalid_response";
-
 export type HealthState =
-  | { state: "ready"; data: HealthReadyResponse }
-  | { state: "degraded"; data: HealthReadyResponse }
+  | { state: "ready"; data: HealthReadyOut }
+  | { state: "degraded"; data: HealthReadyOut }
   | { state: "unreachable"; reason: HealthUnreachableReason };
 
 export async function getHealthReady(options?: {
   headers?: Record<string, string>;
 }): Promise<HealthState> {
   try {
-    const { data } = await apiRequest("/health/ready", healthReadySchema, {
+    const { data } = await apiRequest("/health/ready", HealthReadyOutSchema, {
       acceptStatuses: [200, 503],
       headers: options?.headers,
     });

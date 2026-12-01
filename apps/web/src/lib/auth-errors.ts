@@ -1,31 +1,3 @@
-import { z } from "zod";
-
-export const FASTAPI_ERROR_CODES = [
-  "BAD_REQUEST",
-  "VALIDATION_ERROR",
-  "UNAUTHORIZED",
-  "FORBIDDEN",
-  "NOT_FOUND",
-  "METHOD_NOT_ALLOWED",
-  "CONFLICT",
-  "TOO_MANY_REQUESTS",
-  "TEMPORARILY_UNAVAILABLE",
-  "INTERNAL_ERROR",
-  "INVALID_CREDENTIALS",
-  "EMAIL_IN_USE",
-  "EMAIL_NOT_VERIFIED",
-  "INVALID_TIME_ZONE",
-  "TIME_ZONE_CHANGE_LOCKED",
-  "INVALID_TOKEN",
-  "INVALID_STATE",
-  "ACCOUNT_EXISTS",
-  "GOOGLE_LOGIN_DISABLED",
-  "GOOGLE_LOGIN_FAILED",
-] as const;
-
-export const fastApiErrorCodeSchema = z.enum(FASTAPI_ERROR_CODES);
-export type FastApiErrorCode = z.infer<typeof fastApiErrorCodeSchema>;
-
 export const AUTH_ERROR_CODES = [
   "INVALID_CREDENTIALS",
   "EMAIL_IN_USE",

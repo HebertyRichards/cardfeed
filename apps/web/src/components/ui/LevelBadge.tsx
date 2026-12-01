@@ -1,10 +1,9 @@
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import type { Language, Level } from "@/schema/curriculum";
 import { Skeleton } from "./skeleton";
 
-export type CefrLevel = "A1" | "A2" | "B1" | "B2" | "C1" | "C2";
-
-const LEVEL_STYLES: Record<CefrLevel, string> = {
+const LEVEL_STYLES: Record<Level, string> = {
   A1: "bg-level-a1-bg text-level-a1-text",
   A2: "bg-level-a2-bg text-level-a2-text",
   B1: "bg-level-b1-bg text-level-b1-text",
@@ -29,8 +28,8 @@ export function LevelBadge({
   loadingLabel = "Carregando",
   className,
 }: {
-  level: CefrLevel;
-  language?: string;
+  level: Level;
+  language?: Language;
   size?: keyof typeof SIZE_STYLES;
   loading?: boolean;
   error?: string | null;

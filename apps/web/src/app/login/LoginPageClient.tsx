@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -24,6 +23,7 @@ import {
 } from "@/lib/auth-errors";
 import { getBrowserTimeZone } from "@/lib/browser-time-zone";
 import type { Messages } from "@/lib/i18n";
+import { createLoginFormSchema, type LoginFormValues } from "@/schema/auth";
 import { useTRPC } from "@/server/trpc/client";
 
 export function LoginPageClient({
@@ -45,18 +45,11 @@ export function LoginPageClient({
   );
 
   const schema = useMemo(
-    () =>
-      z.object({
-        email: z.email(messages.validation.emailInvalid),
-        password: z
-          .string()
-          .min(10, messages.validation.passwordTooShort)
-          .max(128, messages.validation.passwordTooLong),
-      }),
+    () => createLoginFormSchema(messages.validation),
     [messages.validation],
   );
 
-  const form = useForm<z.infer<typeof schema>>({
+  const form = useForm<LoginFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       email: "",
@@ -96,7 +89,7 @@ export function LoginPageClient({
 
   const isBusy = loginMutation.isPending || googleStartMutation.isPending;
 
-  function onSubmit(values: z.infer<typeof schema>) {
+  function onSubmit(values: LoginFormValues) {
     setFormError(null);
     loginMutation.mutate({
       email: values.email.trim(),

@@ -1,10 +1,11 @@
 import "server-only";
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
-import type { AuthErrorCode, FastApiErrorCode } from "@/lib/auth-errors";
+import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { ErrorCode } from "@/schema/errors";
 
 const FASTAPI_TO_TRPC: Record<
-  FastApiErrorCode,
+  ErrorCode,
   { trpcCode: TRPC_ERROR_CODE_KEY; appCode: AuthErrorCode }
 > = {
   BAD_REQUEST: { trpcCode: "BAD_REQUEST", appCode: "VALIDATION_ERROR" },

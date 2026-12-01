@@ -14,14 +14,15 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { type CefrLevel, LevelBadge } from "@/components/ui/LevelBadge";
+import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Progress } from "@/components/ui/progress";
 import { QuotaBadge } from "@/components/ui/QuotaBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { TextReveal } from "@/components/ui/TextReveal";
 import type { Messages } from "@/lib/i18n";
+import { LevelSchema } from "@/schema/curriculum";
 
-const CEFR_LEVELS: readonly CefrLevel[] = ["A1", "A2", "B1", "B2", "C1", "C2"];
+const CEFR_LEVELS = LevelSchema.options;
 
 const COLOR_SWATCHES = [
   { name: "Background", token: "--background", bgClass: "bg-background" },

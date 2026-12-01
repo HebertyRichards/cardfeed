@@ -1,6 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { ApiError, apiRequest } from "@/lib/api";
-import { SessionOutSchema } from "@/schema/auth";
+import { GoogleCallbackInSchema, SessionOutSchema } from "@/schema/auth";
 import {
   buildClearGoogleStateCookieOptions,
   buildSessionCookieOptions,
@@ -72,17 +72,16 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const code = searchParams.get("code")?.trim() ?? "";
-  const state = searchParams.get("state")?.trim() ?? "";
+  const parsedCallback = GoogleCallbackInSchema.safeParse({
+    code: searchParams.get("code") ?? "",
+    state: searchParams.get("state") ?? "",
+  });
   const cookieState =
     request.cookies.get(GOOGLE_STATE_COOKIE_NAME)?.value ?? "";
 
   if (
-    !code ||
-    !state ||
-    code.length > 2048 ||
-    state.length > 128 ||
-    !constantTimeEqual(state, cookieState)
+    !parsedCallback.success ||
+    !constantTimeEqual(parsedCallback.data.state, cookieState)
   ) {
     return redirectToLoginError("invalid_state");
   }
@@ -93,7 +92,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       SessionOutSchema,
       {
         method: "POST",
-        body: { code, state },
+        body: parsedCallback.data,
         headers: buildApiForwardHeaders({
           sessionId: null,
           clientIp: extractClientIp(request.headers),

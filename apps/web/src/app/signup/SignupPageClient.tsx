@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, EyeOff } from "lucide-react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import {
   Form,
@@ -22,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { extractSafeAuthErrorCode } from "@/lib/auth-errors";
 import { getBrowserTimeZone } from "@/lib/browser-time-zone";
 import type { Messages } from "@/lib/i18n";
+import { createSignupFormSchema, type SignupFormValues } from "@/schema/auth";
 import { useTRPC } from "@/server/trpc/client";
 
 export function SignupPageClient({
@@ -39,18 +39,11 @@ export function SignupPageClient({
   const [formError, setFormError] = useState<string | null>(null);
 
   const schema = useMemo(
-    () =>
-      z.object({
-        email: z.email(messages.validation.emailInvalid),
-        password: z
-          .string()
-          .min(10, messages.validation.passwordTooShort)
-          .max(128, messages.validation.passwordTooLong),
-      }),
+    () => createSignupFormSchema(messages.validation),
     [messages.validation],
   );
 
-  const form = useForm<z.infer<typeof schema>>({
+  const form = useForm<SignupFormValues>({
     resolver: zodResolver(schema),
     defaultValues: {
       email: "",
@@ -86,7 +79,7 @@ export function SignupPageClient({
 
   const isBusy = signupMutation.isPending || googleStartMutation.isPending;
 
-  function onSubmit(values: z.infer<typeof schema>) {
+  function onSubmit(values: SignupFormValues) {
     setFormError(null);
     signupMutation.mutate({
       email: values.email.trim(),

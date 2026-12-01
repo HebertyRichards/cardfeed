@@ -1,6 +1,5 @@
 import "server-only";
 import { TRPCError } from "@trpc/server";
-import { z } from "zod";
 import { apiRequest, apiRequestVoid } from "@/lib/api";
 import {
   buildClearSessionCookieOptions,
@@ -13,6 +12,7 @@ import {
 import {
   AuthSessionOutputSchema,
   AuthUserOutputSchema,
+  AuthVoidInputSchema,
   GoogleStartClientOutputSchema,
   GoogleStartOutSchema,
   LoginInSchema,
@@ -108,7 +108,7 @@ export const authRouter = createTRPCRouter({
     }),
 
   logout: publicProcedure
-    .input(z.void())
+    .input(AuthVoidInputSchema)
     .output(LogoutOutputSchema)
     .mutation(async ({ ctx }) => {
       try {
@@ -136,7 +136,7 @@ export const authRouter = createTRPCRouter({
     }),
 
   me: protectedProcedure
-    .input(z.void())
+    .input(AuthVoidInputSchema)
     .output(AuthUserOutputSchema)
     .query(async ({ ctx }) => {
       try {
@@ -169,7 +169,7 @@ export const authRouter = createTRPCRouter({
     }),
 
   resendVerification: protectedProcedure
-    .input(z.void())
+    .input(AuthVoidInputSchema)
     .output(ResendVerificationOutputSchema)
     .mutation(async ({ ctx }) => {
       try {
