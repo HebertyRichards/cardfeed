@@ -4,389 +4,457 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Mail, RefreshCw } from "lucide-react";
-import { useTranslations } from "next-intl";
-import { ChangeEmailCard } from "@/components/features/ChangeEmailCard";
-import { ChangePasswordCard } from "@/components/features/ChangePasswordCard";
+import {
+  AlertCircle,
+  CirclePause,
+  CirclePlay,
+  Crown,
+  RefreshCw,
+  UserRound,
+} from "lucide-react";
+import { useFormatter, useTimeZone, useTranslations } from "next-intl";
+import { PauseDialog } from "@/components/features/PauseDialog";
+import { PausedBanner } from "@/components/features/PausedBanner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Toast } from "@/components/ui/Toast";
+import { formatApiDateTime } from "@/i18n/format";
 import {
-  extractSafeAuthErrorCode,
-  type AuthErrorCode,
-} from "@/lib/auth-errors";
+  extractSafeBillingErrorCode,
+  type BillingErrorCode,
+} from "@/lib/billing-errors";
 import { useTRPC } from "@/server/trpc/client";
+
+const ACCOUNT_LOGIN_PATH = "/login?next=/account";
 
 export function AccountPageClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const trpc = useTRPC();
 
+  const format = useFormatter();
+  const timeZone = useTimeZone();
   const tApp = useTranslations("app");
   const tNav = useTranslations("study.nav");
-  const tCommon = useTranslations("auth.common");
-  const tValidation = useTranslations("auth.validation");
-  const tAccount = useTranslations("auth.account");
-  const tSettings = useTranslations("auth.accountSettings");
-  const tChangePassword = useTranslations("auth.accountSettings.changePassword");
-  const tChangeEmail = useTranslations("auth.accountSettings.changeEmail");
-  const tErrors = useTranslations("auth.errors");
+  const tAccount = useTranslations("account");
+  const tPause = useTranslations("account.pause");
+  const tPaused = useTranslations("account.paused");
+  const tSuccess = useTranslations("account.success");
+  const tErrors = useTranslations("account.errors");
+  const tUi = useTranslations("ui");
 
-  const [passwordErrorCode, setPasswordErrorCode] =
-    useState<AuthErrorCode | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
-  const [passwordResetKey, setPasswordResetKey] = useState(0);
-
-  const [emailErrorCode, setEmailErrorCode] = useState<AuthErrorCode | null>(
+  const [pauseDialogOpen, setPauseDialogOpen] = useState(false);
+  const [pauseErrorCode, setPauseErrorCode] = useState<BillingErrorCode | null>(
     null,
   );
-  const [emailSent, setEmailSent] = useState(false);
-  const [emailResetKey, setEmailResetKey] = useState(0);
-  const [resendFeedback, setResendFeedback] = useState<
-    { kind: "success" } | { kind: "error"; code: AuthErrorCode } | null
-  >(null);
+  const [resumeErrorCode, setResumeErrorCode] =
+    useState<BillingErrorCode | null>(null);
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(
+    null,
+  );
 
-  const meQuery = useQuery({
-    ...trpc.auth.me.queryOptions(),
+  const statusQuery = useQuery({
+    ...trpc.billing.status.queryOptions(),
     retry: false,
   });
 
-  const resendVerificationMutation = useMutation(
-    trpc.auth.resendVerification.mutationOptions({
-      onSuccess: () => {
-        setResendFeedback({ kind: "success" });
-      },
-      onError: (error) => {
-        setResendFeedback({
-          kind: "error",
-          code: extractSafeAuthErrorCode(error),
-        });
-      },
-    }),
-  );
-
-  const changePasswordMutation = useMutation(
-    trpc.auth.changePassword.mutationOptions({
-      onSuccess: () => {
-        setPasswordErrorCode(null);
-        setPasswordSuccess(true);
-        setPasswordResetKey((prev) => prev + 1);
-      },
-      onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        if (code === "UNAUTHORIZED") {
-          queryClient.clear();
-          router.replace("/login?next=/account");
-          return;
-        }
-        setPasswordSuccess(false);
-        setPasswordErrorCode(code);
-        if (code === "PASSWORD_NOT_SET") {
-          void meQuery.refetch();
-        }
-      },
-    }),
-  );
-
-  const changeEmailMutation = useMutation(
-    trpc.auth.changeEmail.mutationOptions({
-      onSuccess: () => {
-        setEmailErrorCode(null);
-        setEmailSent(true);
-        setEmailResetKey((prev) => prev + 1);
-      },
-      onError: (error) => {
-        const code = extractSafeAuthErrorCode(error);
-        if (code === "UNAUTHORIZED") {
-          queryClient.clear();
-          router.replace("/login?next=/account");
-          return;
-        }
-        setEmailSent(false);
-        setEmailErrorCode(code);
-        if (code === "PASSWORD_NOT_SET") {
-          void meQuery.refetch();
-        }
-      },
-    }),
-  );
+  const pauseMutation = useMutation(trpc.billing.pause.mutationOptions());
+  const resumeMutation = useMutation(trpc.billing.resume.mutationOptions());
 
   useEffect(() => {
-    if (!meQuery.isError) return;
-    if (extractSafeAuthErrorCode(meQuery.error) === "UNAUTHORIZED") {
+    if (!statusQuery.isError) return;
+    if (extractSafeBillingErrorCode(statusQuery.error) === "UNAUTHORIZED") {
       queryClient.clear();
-      router.replace("/login?next=/account");
+      router.replace(ACCOUNT_LOGIN_PATH);
     }
-  }, [meQuery.error, meQuery.isError, queryClient, router]);
+  }, [queryClient, router, statusQuery.error, statusQuery.isError]);
 
-  const user = meQuery.data;
-  const loadErrorMessage = meQuery.isError
-    ? tErrors(extractSafeAuthErrorCode(meQuery.error))
-    : null;
+  function handleOpenPauseDialog() {
+    if (pauseMutation.isPending) return;
+    setPauseErrorCode(null);
+    setPauseDialogOpen(true);
+  }
+
+  async function handleConfirmPause() {
+    if (pauseMutation.isPending) return;
+    setPauseErrorCode(null);
+
+    try {
+      const nextStatus = await pauseMutation.mutateAsync({
+        accept_terms: true,
+      });
+      queryClient.setQueryData(trpc.billing.status.queryKey(), nextStatus);
+      setPauseDialogOpen(false);
+      setResumeErrorCode(null);
+      setToast({ id: Date.now(), message: tSuccess("paused") });
+    } catch (error: unknown) {
+      const code = extractSafeBillingErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace(ACCOUNT_LOGIN_PATH);
+        return;
+      }
+      setPauseErrorCode(code);
+      if (
+        code === "ALREADY_PAUSED" ||
+        code === "PAUSE_NOT_ALLOWED" ||
+        code === "EMAIL_NOT_VERIFIED"
+      ) {
+        void statusQuery.refetch();
+      }
+    }
+  }
+
+  async function handleResume() {
+    if (resumeMutation.isPending) return;
+    setResumeErrorCode(null);
+
+    try {
+      const nextStatus = await resumeMutation.mutateAsync();
+      queryClient.setQueryData(trpc.billing.status.queryKey(), nextStatus);
+      setToast({ id: Date.now(), message: tSuccess("resumed") });
+    } catch (error: unknown) {
+      const code = extractSafeBillingErrorCode(error);
+      if (code === "UNAUTHORIZED") {
+        queryClient.clear();
+        router.replace(ACCOUNT_LOGIN_PATH);
+        return;
+      }
+      setResumeErrorCode(code);
+      if (code === "NOT_PAUSED" || code === "PAUSE_MIN_DURATION_NOT_REACHED") {
+        void statusQuery.refetch();
+      }
+    }
+  }
+
+  function formatDate(iso: string | null): string | null {
+    return iso ? formatApiDateTime(format, iso, timeZone) : null;
+  }
+
+  const status = statusQuery.data;
+  const isPaused = status?.status === "paused";
+  const pausedDates = status
+    ? [
+        {
+          key: "paused-at",
+          label: tPaused("pausedSinceLabel"),
+          iso: status.paused_at,
+        },
+        {
+          key: "min-resume-at",
+          label: tPaused("minResumeLabel"),
+          iso: status.min_resume_at,
+        },
+        {
+          key: "max-resume-at",
+          label: tPaused("maxResumeLabel"),
+          iso: status.max_resume_at,
+        },
+      ].flatMap((entry) => {
+        const formatted = formatDate(entry.iso);
+        return entry.iso && formatted
+          ? [{ ...entry, iso: entry.iso, formatted }]
+          : [];
+      })
+    : [];
 
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
+        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-3 px-4">
           <Link
             href="/"
-            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
+            className="font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
             {tApp("name")}
           </Link>
 
-          <nav
-            aria-label={tApp("name")}
-            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
-          >
+          <nav aria-label={tApp("name")} className="flex items-center gap-1">
             <Link
               href="/feed"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {tNav("feed")}
             </Link>
             <Link
               href="/review"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {tNav("review")}
             </Link>
             <Link
-              href="/words"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("words")}
-            </Link>
-            <Link
               href="/exam"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {tNav("exam")}
             </Link>
             <Link
               href="/account"
               aria-current="page"
-              className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
+              className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
             >
-              {tNav("account")}
+              <UserRound className="size-4 sm:hidden" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
             </Link>
           </nav>
         </div>
       </header>
 
       <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
+        {status && isPaused ? (
+          <PausedBanner maxResumeAt={status.max_resume_at} />
+        ) : null}
+
         <div className="space-y-1">
           <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-widest text-primary">
-            {tSettings("eyebrow")}
+            {tAccount("eyebrow")}
           </p>
           <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
-            {tSettings("heading")}
+            {tAccount("heading")}
           </h1>
           <p className="text-sm text-muted-foreground">
-            {tSettings("subheading")}
+            {tAccount("subheading")}
           </p>
+          <Link
+            href="/account/security"
+            data-testid="account-security-link"
+            className="inline-flex min-h-11 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+          >
+            {tAccount("securityLink")}
+          </Link>
         </div>
 
-        {meQuery.isPending ? (
-          <div
-            aria-label={tSettings("loadingLabel")}
+        {statusQuery.isPending ? (
+          <section
+            aria-label={tAccount("loadingLabel")}
             aria-busy="true"
-            className="space-y-5"
+            data-testid="account-status-loading"
+            className="space-y-4 rounded-xl border border-border bg-card p-6 shadow-xs"
           >
-            <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
-              <Skeleton className="h-3.5 w-24" />
-              <Skeleton className="mt-2 h-5 w-52" />
-            </section>
-            <ChangePasswordCard loading />
-            <ChangeEmailCard loading />
-          </div>
-        ) : meQuery.isError ? (
+            <div className="flex items-center gap-3">
+              <Skeleton className="h-7 w-20 rounded-full" />
+              <Skeleton className="h-7 w-20 rounded-full" />
+            </div>
+            <Skeleton className="h-6 w-48" />
+            <Skeleton className="h-4 w-full" />
+            <Skeleton className="h-11 w-full rounded-md" />
+          </section>
+        ) : statusQuery.isError ? (
           <section
             role="alert"
-            data-testid="account-error"
+            data-testid="account-status-error"
             className="rounded-xl border border-destructive/40 bg-card p-6 text-center shadow-xs"
           >
             <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-danger-soft text-danger-text">
               <AlertCircle className="size-5" aria-hidden="true" />
             </div>
             <h2 className="mt-3 font-display text-lg font-semibold text-card-foreground">
-              {tSettings("errorTitle")}
+              {tAccount("errorTitle")}
             </h2>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {loadErrorMessage}
+              {tErrors(extractSafeBillingErrorCode(statusQuery.error))}
             </p>
             <div className="mt-5">
               <Button
                 type="button"
-                className="min-h-12"
+                loading={statusQuery.isFetching}
                 onClick={() => {
-                  void meQuery.refetch();
+                  void statusQuery.refetch();
                 }}
               >
-                <RefreshCw className="size-4" aria-hidden="true" />
-                <span>{tSettings("retry")}</span>
+                {!statusQuery.isFetching ? (
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                ) : null}
+                <span>{tAccount("retry")}</span>
               </Button>
             </div>
           </section>
-        ) : user ? (
+        ) : status ? (
           <>
             <section
-              aria-label={tSettings("currentEmailLabel")}
-              data-testid="account-summary"
-              className="rounded-xl border border-border bg-card p-5 shadow-xs"
+              data-testid="account-plan"
+              className="rounded-xl border border-border bg-card p-6 shadow-xs"
             >
-              <p className="text-xs font-medium text-muted-foreground">
-                {tSettings("currentEmailLabel")}
-              </p>
-              <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                <p className="break-all text-base font-semibold text-card-foreground">
-                  {user.email}
-                </p>
-                <Badge variant={user.email_verified ? "success" : "secondary"}>
-                  {user.email_verified
-                    ? tSettings("verifiedBadge")
-                    : tSettings("unverifiedBadge")}
-                </Badge>
-                <Badge variant={user.plan === "vip" ? "default" : "secondary"}>
-                  {user.plan === "vip"
-                    ? tAccount("planVip")
-                    : tAccount("planFree")}
-                </Badge>
-              </div>
-              {!user.email_verified ? (
-                <div className="mt-3 rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-warning-text">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="size-3.5 shrink-0" aria-hidden="true" />
-                      {tAccount("emailUnverified")}
-                    </span>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="min-h-12"
-                      loading={resendVerificationMutation.isPending}
-                      onClick={() => {
-                        setResendFeedback(null);
-                        resendVerificationMutation.mutate();
-                      }}
+              <dl className="grid grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {tAccount("planLabel")}
+                  </dt>
+                  <dd>
+                    <Badge
+                      data-testid="account-plan-badge"
+                      variant={status.plan === "vip" ? "default" : "secondary"}
                     >
-                      {resendVerificationMutation.isPending
-                        ? tAccount("resendingVerification")
-                        : tAccount("resendVerification")}
-                    </Button>
-                  </div>
-                  {resendFeedback ? (
-                    <p
-                      role={resendFeedback.kind === "error" ? "alert" : "status"}
-                      className="mt-2 font-medium"
-                    >
-                      {resendFeedback.kind === "success"
-                        ? tAccount("verificationResent")
-                        : tErrors(resendFeedback.code)}
-                    </p>
-                  ) : null}
+                      {status.plan === "vip" ? (
+                        <Crown aria-hidden="true" />
+                      ) : null}
+                      {status.plan === "vip"
+                        ? tAccount("planVip")
+                        : tAccount("planFree")}
+                    </Badge>
+                  </dd>
                 </div>
-              ) : null}
+                <div className="space-y-1.5">
+                  <dt className="text-xs font-medium text-muted-foreground">
+                    {tAccount("statusLabel")}
+                  </dt>
+                  <dd>
+                    <Badge
+                      data-testid="account-status-badge"
+                      variant={isPaused ? "warning" : "success"}
+                    >
+                      {isPaused
+                        ? tAccount("statusPaused")
+                        : tAccount("statusActive")}
+                    </Badge>
+                  </dd>
+                </div>
+              </dl>
             </section>
 
-            <ChangePasswordCard
-              hasPassword={user.has_password}
-              submitting={changePasswordMutation.isPending}
-              success={passwordSuccess}
-              errorCode={passwordErrorCode}
-              errorMessage={
-                passwordErrorCode ? tErrors(passwordErrorCode) : null
-              }
-              resetKey={passwordResetKey}
-              forgotPasswordHref="/forgot-password"
-              onClearFeedback={() => {
-                setPasswordErrorCode(null);
-                setPasswordSuccess(false);
-              }}
-              onSubmit={(values) => {
-                setPasswordErrorCode(null);
-                setPasswordSuccess(false);
-                changePasswordMutation.mutate(values);
-              }}
-              labels={{
-                title: tChangePassword("title"),
-                description: tChangePassword("description"),
-                currentPasswordLabel: tChangePassword("currentPasswordLabel"),
-                currentPasswordPlaceholder: tChangePassword(
-                  "currentPasswordPlaceholder",
-                ),
-                newPasswordLabel: tChangePassword("newPasswordLabel"),
-                newPasswordPlaceholder: tCommon("passwordPlaceholder"),
-                confirmPasswordLabel: tChangePassword("confirmPasswordLabel"),
-                confirmPasswordPlaceholder: tChangePassword(
-                  "confirmPasswordPlaceholder",
-                ),
-                passwordHint: tCommon("passwordHint"),
-                showPassword: tCommon("showPassword"),
-                hidePassword: tCommon("hidePassword"),
-                submit: tChangePassword("submit"),
-                submitting: tChangePassword("submitting"),
-                successTitle: tChangePassword("successTitle"),
-                successDescription: tChangePassword("successDescription"),
-                noPasswordDescription: tChangePassword("noPasswordDescription"),
-                setPasswordLink: tChangePassword("setPasswordLink"),
-                currentPasswordRequired: tValidation("currentPasswordRequired"),
-                passwordTooShort: tValidation("passwordTooShort"),
-                passwordTooLong: tValidation("passwordTooLong"),
-                passwordsMismatch: tValidation("passwordsMismatch"),
-                wrongPasswordError: tErrors("WRONG_PASSWORD"),
-                passwordNotSetError: tErrors("PASSWORD_NOT_SET"),
-                genericError: tErrors("UNKNOWN_ERROR"),
-              }}
-            />
+            {isPaused ? (
+              <section
+                data-testid="account-paused"
+                className="flex flex-col gap-5 rounded-xl border border-border bg-card p-6 shadow-xs"
+              >
+                <h2 className="font-display text-xl font-semibold text-card-foreground">
+                  {tPaused("title")}
+                </h2>
 
-            <ChangeEmailCard
-              hasPassword={user.has_password}
-              submitting={changeEmailMutation.isPending}
-              sent={emailSent}
-              errorCode={emailErrorCode}
-              errorMessage={emailErrorCode ? tErrors(emailErrorCode) : null}
-              resetKey={emailResetKey}
-              forgotPasswordHref="/forgot-password"
-              onClearFeedback={() => {
-                setEmailErrorCode(null);
-                setEmailSent(false);
-              }}
-              onSubmit={(values) => {
-                setEmailErrorCode(null);
-                setEmailSent(false);
-                changeEmailMutation.mutate(values);
-              }}
-              labels={{
-                title: tChangeEmail("title"),
-                description: tChangeEmail("description"),
-                newEmailLabel: tChangeEmail("newEmailLabel"),
-                newEmailPlaceholder: tChangeEmail("newEmailPlaceholder"),
-                currentPasswordLabel: tChangeEmail("currentPasswordLabel"),
-                currentPasswordPlaceholder: tChangeEmail(
-                  "currentPasswordPlaceholder",
-                ),
-                showPassword: tCommon("showPassword"),
-                hidePassword: tCommon("hidePassword"),
-                submit: tChangeEmail("submit"),
-                submitting: tChangeEmail("submitting"),
-                sentTitle: tChangeEmail("sentTitle"),
-                sentDescription: tChangeEmail("sentDescription"),
-                noPasswordDescription: tChangeEmail("noPasswordDescription"),
-                setPasswordLink: tChangeEmail("setPasswordLink"),
-                emailInvalid: tValidation("emailInvalid"),
-                currentPasswordRequired: tValidation("currentPasswordRequired"),
-                passwordTooLong: tValidation("passwordTooLong"),
-                wrongPasswordError: tErrors("WRONG_PASSWORD"),
-                emailInUseError: tErrors("EMAIL_IN_USE"),
-                passwordNotSetError: tErrors("PASSWORD_NOT_SET"),
-                genericError: tErrors("UNKNOWN_ERROR"),
-              }}
-            />
+                {pausedDates.length > 0 ? (
+                  <dl className="space-y-3 rounded-xl border border-border bg-background/60 p-4">
+                    {pausedDates.map((entry) => (
+                      <div
+                        key={entry.key}
+                        className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-3"
+                      >
+                        <dt className="text-xs font-medium text-muted-foreground">
+                          {entry.label}
+                        </dt>
+                        <dd>
+                          <time
+                            dateTime={entry.iso}
+                            data-testid={`account-${entry.key}`}
+                            className="font-mono text-sm font-semibold text-foreground tabular-nums"
+                          >
+                            {entry.formatted}
+                          </time>
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                ) : null}
+
+                {!status.can_resume ? (
+                  <p
+                    data-testid="account-resume-locked"
+                    className="text-sm leading-relaxed text-muted-foreground"
+                  >
+                    {tPaused("resumeLockedHint")}
+                  </p>
+                ) : null}
+
+                {resumeErrorCode ? (
+                  <p
+                    role="alert"
+                    data-testid="account-resume-error"
+                    className="rounded-lg border border-destructive/30 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
+                  >
+                    {tErrors(resumeErrorCode)}
+                  </p>
+                ) : null}
+
+                <Button
+                  type="button"
+                  size="lg"
+                  className="w-full"
+                  data-testid="account-resume-button"
+                  loading={resumeMutation.isPending}
+                  disabled={!status.can_resume}
+                  onClick={() => {
+                    void handleResume();
+                  }}
+                >
+                  {!resumeMutation.isPending ? (
+                    <CirclePlay className="size-4" aria-hidden="true" />
+                  ) : null}
+                  <span>
+                    {resumeMutation.isPending
+                      ? tPaused("resumingButton")
+                      : tPaused("resumeButton")}
+                  </span>
+                </Button>
+              </section>
+            ) : (
+              <section
+                data-testid="account-pause"
+                className="flex flex-col gap-4 rounded-xl border border-border bg-card p-6 shadow-xs"
+              >
+                <div className="space-y-1.5">
+                  <h2 className="font-display text-xl font-semibold text-card-foreground">
+                    {tPause("title")}
+                  </h2>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {tPause("description")}
+                  </p>
+                </div>
+
+                {status.can_pause ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    variant="outline"
+                    className="w-full"
+                    data-testid="account-pause-button"
+                    disabled={pauseMutation.isPending}
+                    onClick={handleOpenPauseDialog}
+                  >
+                    <CirclePause className="size-4" aria-hidden="true" />
+                    <span>{tPause("button")}</span>
+                  </Button>
+                ) : (
+                  <p
+                    data-testid="account-pause-unavailable"
+                    className="rounded-lg border border-border bg-background/60 px-3.5 py-2.5 text-sm text-muted-foreground"
+                  >
+                    {status.plan === "free"
+                      ? tPause("vipOnly")
+                      : tPause("unavailable")}
+                  </p>
+                )}
+              </section>
+            )}
           </>
         ) : null}
       </main>
+
+      <PauseDialog
+        open={pauseDialogOpen}
+        minResumeAt={status?.min_resume_at ?? null}
+        maxResumeAt={status?.max_resume_at ?? null}
+        submitting={pauseMutation.isPending}
+        error={pauseErrorCode ? tErrors(pauseErrorCode) : null}
+        onOpenChange={(open) => {
+          setPauseDialogOpen(open);
+          if (!open) setPauseErrorCode(null);
+        }}
+        onConfirm={() => {
+          void handleConfirmPause();
+        }}
+      />
+
+      {toast ? (
+        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
+          <Toast
+            key={toast.id}
+            message={toast.message}
+            tone="success"
+            closeLabel={tUi("close")}
+            onDismiss={() => setToast(null)}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

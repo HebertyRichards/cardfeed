@@ -49,6 +49,12 @@ class ErrorCode(StrEnum):
     AI_UNAVAILABLE = "AI_UNAVAILABLE"
     WORD_EXISTS = "WORD_EXISTS"
     STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE"
+    ACCOUNT_PAUSED = "ACCOUNT_PAUSED"
+    PAUSE_NOT_ALLOWED = "PAUSE_NOT_ALLOWED"
+    ALREADY_PAUSED = "ALREADY_PAUSED"
+    NOT_PAUSED = "NOT_PAUSED"
+    PAUSE_MIN_DURATION_NOT_REACHED = "PAUSE_MIN_DURATION_NOT_REACHED"
+    EXAM_ATTEMPT_OPEN = "EXAM_ATTEMPT_OPEN"
 
 
 class ErrorSpec(NamedTuple):
@@ -95,6 +101,12 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.AI_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "The tutor is unavailable, try again in a few minutes"),
     E.WORD_EXISTS: ErrorSpec(409, T.CONFLICT, "This word is already in your words"),
     E.STORAGE_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "Audio is unavailable, try again later"),
+    E.ACCOUNT_PAUSED: ErrorSpec(403, T.PERMISSION, "This account is paused; resume it to study"),
+    E.PAUSE_NOT_ALLOWED: ErrorSpec(403, T.PERMISSION, "This account can't be paused now"),
+    E.ALREADY_PAUSED: ErrorSpec(409, T.CONFLICT, "This account is already paused"),
+    E.NOT_PAUSED: ErrorSpec(409, T.CONFLICT, "This account is not paused"),
+    E.PAUSE_MIN_DURATION_NOT_REACHED: ErrorSpec(409, T.CONFLICT, "A pause can only end after 15 days"),
+    E.EXAM_ATTEMPT_OPEN: ErrorSpec(409, T.CONFLICT, "Finish the open exam before pausing"),
 }
 
 GENERIC_BY_STATUS = {

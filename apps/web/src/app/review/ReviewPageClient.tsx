@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
+import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
 import {
   StoryReviewDeck,
@@ -58,6 +59,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   );
   const [tutorSendErrorCode, setTutorSendErrorCode] =
     useState<FeedErrorCode | null>(null);
+  const [pausedByMutation, setPausedByMutation] = useState(false);
   const [toast, setToast] = useState<{
     id: number;
     tone: "success" | "error" | "info";
@@ -119,6 +121,10 @@ export function ReviewPageClient({ language }: { language: Language }) {
         return { status: "error", message: tErrors("UNAUTHORIZED") };
       }
 
+      if (code === "ACCOUNT_PAUSED") {
+        setPausedByMutation(true);
+      }
+
       if (code === "CARD_NOT_DUE" || code === "NOT_FOUND") {
         setLastQuietNoticeCode(code);
         return { status: "quiet", message: tErrors(code) };
@@ -158,6 +164,11 @@ export function ReviewPageClient({ language }: { language: Language }) {
       if (code === "UNAUTHORIZED") {
         queryClient.clear();
         router.replace("/login?next=/review");
+        return;
+      }
+      if (code === "ACCOUNT_PAUSED") {
+        setPendingReportCardId(null);
+        setPausedByMutation(true);
         return;
       }
       setReportErrorCode(code);
@@ -241,12 +252,15 @@ export function ReviewPageClient({ language }: { language: Language }) {
   }
 
   const deckKey = cards.map((card) => card.card_id).join(",");
-  const errorMessage = todayQuery.isError
-    ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
+  const todayErrorCode = todayQuery.isError
+    ? extractSafeSrsErrorCode(todayQuery.error)
     : null;
   const threadLoadError = threadQuery.isError
     ? tErrors(extractSafeFeedErrorCode(threadQuery.error))
     : null;
+  const errorMessage = todayErrorCode ? tErrors(todayErrorCode) : null;
+  const accountPaused =
+    pausedByMutation || todayErrorCode === "ACCOUNT_PAUSED";
 
   return (
     <main className="min-h-dvh bg-background">
@@ -374,15 +388,18 @@ export function ReviewPageClient({ language }: { language: Language }) {
         }}
       />
 
-      {toast ? (
-        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
-          <Toast
-            key={toast.id}
-            message={toast.message}
-            tone={toast.tone}
-            closeLabel={tUi("close")}
-            onDismiss={() => setToast(null)}
-          />
+      {toast || accountPaused ? (
+        <div className="fixed bottom-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
+          {accountPaused ? <AccountPausedNotice /> : null}
+          {toast ? (
+            <Toast
+              key={toast.id}
+              message={toast.message}
+              tone={toast.tone}
+              closeLabel={tUi("close")}
+              onDismiss={() => setToast(null)}
+            />
+          ) : null}
         </div>
       ) : null}
     </main>

@@ -21,7 +21,7 @@ class Settings(BaseSettings):
     resend_api_key: SecretStr | None = None
     email_from: str | None = None
 
-    # S3-compatible bucket for audio (ADR 0011). In Railway, reference the bucket's BUCKET, ENDPOINT,
+    # S3-compatible bucket for audio (ADR 0014). In Railway, reference the bucket's BUCKET, ENDPOINT,
     # REGION, ACCESS_KEY_ID and SECRET_ACCESS_KEY. Empty: audio is off.
     s3_bucket: str | None = None
     s3_endpoint_url: str | None = None

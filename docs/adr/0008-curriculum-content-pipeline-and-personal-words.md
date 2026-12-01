@@ -1,5 +1,5 @@
 ---
-status: accepted (review step replaced by ADR 0010)
+status: accepted (review step replaced by ADR 0010; the official track is the official deck and user decks are added by ADR 0011)
 date: 2026-12-01
 ---
 
@@ -54,4 +54,4 @@ Hybrid model:
 - As built (steps 2.4 and 2.6): personal cards live in `srs` (`srs_personal_cards`, plus `source` on
   `srs_card_states`) rather than in a module of their own, because `srs` already serves the study queue and
   a separate module would need `srs` while `srs` needed it back. They are due the day they are saved, don't
-  use one of the 5 new cards and are left out of `level_progress`; the daily limit is BR-016.
+  use one of the 5 new cards and are left out of `level_progress`; the daily limit is BR-019.

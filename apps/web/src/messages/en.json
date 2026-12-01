@@ -451,7 +451,8 @@
       "TOO_MANY_REQUESTS": "Too many requests. Please try again shortly.",
       "TEMPORARILY_UNAVAILABLE": "Service temporarily unavailable. Try again in a few minutes.",
       "VALIDATION_ERROR": "Could not validate your answer. Please try again.",
-      "UNKNOWN_ERROR": "Could not load your queue right now. Please try again."
+      "UNKNOWN_ERROR": "Could not load your queue right now. Please try again.",
+      "ACCOUNT_PAUSED": "Your account is paused. Resume your subscription to keep studying."
     }
   },
   "exam": {
@@ -546,7 +547,86 @@
       "TOO_MANY_REQUESTS": "Too many requests. Please try again shortly.",
       "TEMPORARILY_UNAVAILABLE": "Service temporarily unavailable. Try again in a few minutes.",
       "VALIDATION_ERROR": "Could not validate your answers. Please try again.",
-      "UNKNOWN_ERROR": "Could not complete this action right now. Please try again."
+      "UNKNOWN_ERROR": "Could not complete this action right now. Please try again.",
+      "ACCOUNT_PAUSED": "Your account is paused. Resume your subscription to keep studying."
+    }
+  },
+  "account": {
+    "pageTitle": "My account",
+    "description": "See your plan and manage your subscription pause.",
+    "eyebrow": "Account",
+    "heading": "Your account",
+    "subheading": "Plan, subscription status and pause.",
+    "securityLink": "Password and email",
+    "loadingLabel": "Loading account details...",
+    "errorTitle": "We couldn't load your account",
+    "retry": "Try again",
+    "planLabel": "Plan",
+    "planFree": "Free",
+    "planVip": "VIP",
+    "statusLabel": "Status",
+    "statusActive": "Active",
+    "statusPaused": "Paused",
+    "pause": {
+      "title": "Pause subscription",
+      "description": "Freeze your account for a while without losing your progress.",
+      "button": "Pause subscription",
+      "vipOnly": "Pausing the subscription is a VIP plan feature.",
+      "unavailable": "Pause isn't available for your account right now."
+    },
+    "paused": {
+      "title": "Subscription paused",
+      "pausedSinceLabel": "Paused since",
+      "minResumeLabel": "Manual resume available from",
+      "maxResumeLabel": "Automatic resume on",
+      "resumeButton": "Resume subscription",
+      "resumingButton": "Resuming...",
+      "resumeLockedHint": "Manual resume becomes available on the date shown above."
+    },
+    "banner": {
+      "title": "Your account is paused",
+      "description": "Feed, cards, exams and the AI tutor are locked until you resume.",
+      "autoResumeLabel": "Automatic resume on"
+    },
+    "pauseDialog": {
+      "title": "Pause your subscription?",
+      "description": "Read the pause terms before confirming.",
+      "termsTitle": "Pause terms",
+      "termsDraft": {
+        "noAccess": "While the account is paused, there is no access to the feed, cards, reviews, exams or the AI tutor.",
+        "accountPanelOnly": "Only the account panel and requests about your data remain available.",
+        "minDuration": "You can resume manually only after 15 days of pause.",
+        "autoResume": "After 6 months, the account resumes automatically.",
+        "reviewShift": "When you resume, your review dates move forward by the time the account was paused."
+      },
+      "minResumeLabel": "Manual resume available from",
+      "maxResumeLabel": "Automatic resume on",
+      "acceptTerms": "I accept the pause terms",
+      "cancel": "Cancel",
+      "confirm": "Pause subscription",
+      "submitting": "Pausing..."
+    },
+    "pausedNotice": {
+      "message": "Your account is paused. Feed, reviews and exams come back when you resume your subscription.",
+      "link": "Go to my account"
+    },
+    "success": {
+      "paused": "Subscription paused.",
+      "resumed": "Subscription resumed. Happy studying!"
+    },
+    "errors": {
+      "PAUSE_NOT_ALLOWED": "Pause is available only to VIP subscribers.",
+      "ALREADY_PAUSED": "Your account is already paused.",
+      "NOT_PAUSED": "Your account isn't paused.",
+      "PAUSE_MIN_DURATION_NOT_REACHED": "Manual resume isn't available yet. Wait for the minimum pause period.",
+      "EXAM_ATTEMPT_OPEN": "You have an exam in progress. Finish it or wait for it to expire before pausing.",
+      "EMAIL_NOT_VERIFIED": "Confirm your email before pausing the subscription.",
+      "UNAUTHORIZED": "Your session expired. Please sign in again.",
+      "FORBIDDEN": "Request not authorized. Refresh the page and try again.",
+      "TOO_MANY_REQUESTS": "Too many requests. Try again in a moment.",
+      "TEMPORARILY_UNAVAILABLE": "Service temporarily unavailable. Try again in a few minutes.",
+      "VALIDATION_ERROR": "We couldn't validate your request. Try again.",
+      "UNKNOWN_ERROR": "We couldn't complete the action right now. Try again."
     }
   }
 }

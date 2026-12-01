@@ -68,11 +68,11 @@ function trpcBatchError(
 }
 
 test.describe("account password and email flows", () => {
-  test("redirects unauthenticated visitors from /account to /login with internal next", async ({
+  test("redirects unauthenticated visitors from /account/security to /login with internal next", async ({
     page,
   }) => {
-    await page.goto("/account");
-    await expect(page).toHaveURL(/\/login\?next=%2Faccount$/);
+    await page.goto("/account/security");
+    await expect(page).toHaveURL(/\/login\?next=%2Faccount%2Fsecurity$/);
   });
 
   for (const viewport of VIEWPORTS) {
@@ -229,7 +229,7 @@ test.describe("account password and email flows", () => {
       ).toHaveAttribute("href", "/forgot-password");
     });
 
-    test(`/account change password and change email end-to-end (${viewport.name})`, async ({
+    test(`/account/security change password and change email end-to-end (${viewport.name})`, async ({
       context,
       page,
     }) => {
@@ -306,7 +306,7 @@ test.describe("account password and email flows", () => {
         await route.continue();
       });
 
-      const accountResponse = await page.goto("/account");
+      const accountResponse = await page.goto("/account/security");
       expect(accountResponse?.status()).toBe(200);
       assertNoReferrerSecurityHeaders(accountResponse);
       await assertNoHorizontalOverflow(page);
@@ -373,7 +373,7 @@ test.describe("account password and email flows", () => {
     });
   }
 
-  test("shows forgot-password guidance on /account when has_password is false", async ({
+  test("shows forgot-password guidance on /account/security when has_password is false", async ({
     context,
     page,
   }) => {
@@ -397,7 +397,7 @@ test.describe("account password and email flows", () => {
       await route.continue();
     });
 
-    await page.goto("/account");
+    await page.goto("/account/security");
     await expect(
       page.getByTestId("change-password-no-password"),
     ).toBeVisible();

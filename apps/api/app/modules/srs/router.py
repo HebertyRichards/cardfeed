@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
-from app.modules.auth.service import CurrentUser, VerifiedUser
+from app.modules.billing.service import ActiveUser, ActiveVerifiedUser
 from app.modules.curriculum.schemas import LanguageCode
 from app.modules.srs import service
 from app.modules.srs.schemas import ReviewIn, ReviewOut, StudyCardOut, TodayOut, WordIn, WordsOut
@@ -25,7 +25,7 @@ Db = Annotated[AsyncSession, Depends(get_session)]
     "(BR-003). "
     "Calling it again the same day releases nothing more.",
 )
-async def today(language: LanguageCode, user: CurrentUser, db: Db, redis: RedisDep) -> TodayOut:
+async def today(language: LanguageCode, user: ActiveUser, db: Db, redis: RedisDep) -> TodayOut:
     return await service.today(db, redis, user.id, user.time_zone, language)
 
 
@@ -35,7 +35,7 @@ async def today(language: LanguageCode, user: CurrentUser, db: Db, redis: RedisD
     description="Records 'again' or 'good' for a released card that is due. The server computes the next "
     "due_at; a card that is not due yet answers 409, a card the user never got answers 404.",
 )
-async def review(card_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: Db) -> ReviewOut:
+async def review(card_id: uuid.UUID, body: ReviewIn, user: ActiveUser, db: Db) -> ReviewOut:
     return await service.review(db, user.id, user.time_zone, card_id, body.grade == "good")
 
 
@@ -49,7 +49,7 @@ async def review(card_id: uuid.UUID, body: ReviewIn, user: CurrentUser, db: Db) 
     "limit per local day (429 AI_LIMIT_REACHED); 409 WORD_EXISTS; 503 AI_UNAVAILABLE gives the unit back.",
 )
 async def add_word(
-    language: LanguageCode, body: WordIn, user: VerifiedUser, db: Db, redis: RedisDep, chat: ChatDep
+    language: LanguageCode, body: WordIn, user: ActiveVerifiedUser, db: Db, redis: RedisDep, chat: ChatDep
 ) -> StudyCardOut:
     return await service.add_word(db, redis, chat, user.id, user.plan, user.time_zone, language, body.word)
 
@@ -59,7 +59,7 @@ async def add_word(
     summary="Personal words",
     description="The learner's own saved words in this language, newest first, at most 200.",
 )
-async def words(language: LanguageCode, user: CurrentUser, db: Db) -> WordsOut:
+async def words(language: LanguageCode, user: ActiveUser, db: Db) -> WordsOut:
     return WordsOut(words=await service.words(db, user.id, language))
 
 
@@ -69,6 +69,6 @@ async def words(language: LanguageCode, user: CurrentUser, db: Db) -> WordsOut:
     summary="Delete a personal word",
     description="Removes the learner's own personal card and its study state; 404 for any other card.",
 )
-async def delete_word(card_id: uuid.UUID, user: CurrentUser, db: Db) -> Response:
+async def delete_word(card_id: uuid.UUID, user: ActiveUser, db: Db) -> Response:
     await service.delete_word(db, user.id, card_id)
     return Response(status_code=204)

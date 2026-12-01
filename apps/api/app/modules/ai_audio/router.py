@@ -8,7 +8,7 @@ from app.core.db import get_session
 from app.modules.ai_audio import service
 from app.modules.ai_audio.schemas import AudioUrlOut
 from app.modules.ai_audio.service import StorageDep
-from app.modules.auth.service import CurrentUser
+from app.modules.billing.service import ActiveUser
 
 router = APIRouter(prefix="/audio", tags=["audio"])
 
@@ -23,7 +23,7 @@ Db = Annotated[AsyncSession, Depends(get_session)]
     "503 STORAGE_UNAVAILABLE when no bucket is configured.",
 )
 async def audio_url(
-    audio_asset_id: uuid.UUID, user: CurrentUser, db: Db, storage: StorageDep, response: Response
+    audio_asset_id: uuid.UUID, user: ActiveUser, db: Db, storage: StorageDep, response: Response
 ) -> AudioUrlOut:
     response.headers["Cache-Control"] = "private, no-store"
     return await service.audio_url(db, storage, audio_asset_id, user.id)

@@ -451,7 +451,8 @@
       "TOO_MANY_REQUESTS": "Muitas solicitações. Tente novamente em instantes.",
       "TEMPORARILY_UNAVAILABLE": "Serviço temporariamente indisponível. Tente novamente em alguns minutos.",
       "VALIDATION_ERROR": "Não foi possível validar sua resposta. Tente novamente.",
-      "UNKNOWN_ERROR": "Não foi possível carregar sua fila agora. Tente novamente."
+      "UNKNOWN_ERROR": "Não foi possível carregar sua fila agora. Tente novamente.",
+      "ACCOUNT_PAUSED": "Sua conta está pausada. Reative a assinatura para continuar estudando."
     }
   },
   "exam": {
@@ -546,6 +547,85 @@
       "TOO_MANY_REQUESTS": "Muitas solicitações. Tente novamente em instantes.",
       "TEMPORARILY_UNAVAILABLE": "Serviço temporariamente indisponível. Tente novamente em alguns minutos.",
       "VALIDATION_ERROR": "Não foi possível validar suas respostas. Tente novamente.",
+      "UNKNOWN_ERROR": "Não foi possível concluir a ação agora. Tente novamente.",
+      "ACCOUNT_PAUSED": "Sua conta está pausada. Reative a assinatura para continuar estudando."
+    }
+  },
+  "account": {
+    "pageTitle": "Minha conta",
+    "description": "Veja seu plano e gerencie a pausa da assinatura.",
+    "eyebrow": "Conta",
+    "heading": "Sua conta",
+    "subheading": "Plano, status da assinatura e pausa.",
+    "securityLink": "Senha e e-mail",
+    "loadingLabel": "Carregando dados da conta...",
+    "errorTitle": "Não foi possível carregar sua conta",
+    "retry": "Tentar novamente",
+    "planLabel": "Plano",
+    "planFree": "Free",
+    "planVip": "VIP",
+    "statusLabel": "Status",
+    "statusActive": "Ativa",
+    "statusPaused": "Pausada",
+    "pause": {
+      "title": "Pausar assinatura",
+      "description": "Congele sua conta por um tempo sem perder seu progresso.",
+      "button": "Pausar assinatura",
+      "vipOnly": "A pausa da assinatura é um recurso do plano VIP.",
+      "unavailable": "A pausa não está disponível para sua conta agora."
+    },
+    "paused": {
+      "title": "Assinatura pausada",
+      "pausedSinceLabel": "Pausada desde",
+      "minResumeLabel": "Reativação manual a partir de",
+      "maxResumeLabel": "Reativação automática em",
+      "resumeButton": "Reativar assinatura",
+      "resumingButton": "Reativando...",
+      "resumeLockedHint": "A reativação manual fica disponível a partir da data indicada acima."
+    },
+    "banner": {
+      "title": "Sua conta está pausada",
+      "description": "Feed, cards, exames e tutor de IA ficam bloqueados até a reativação.",
+      "autoResumeLabel": "Reativação automática em"
+    },
+    "pauseDialog": {
+      "title": "Pausar sua assinatura?",
+      "description": "Leia os termos da pausa antes de confirmar.",
+      "termsTitle": "Termos da pausa",
+      "termsDraft": {
+        "noAccess": "Enquanto a conta estiver pausada, não há acesso a feed, cards, revisões, exames nem ao tutor de IA.",
+        "accountPanelOnly": "Ficam disponíveis apenas o painel da conta e as solicitações sobre seus dados.",
+        "minDuration": "A reativação manual só é possível depois de 15 dias de pausa.",
+        "autoResume": "Depois de 6 meses, a conta é reativada automaticamente.",
+        "reviewShift": "Ao reativar, as datas das suas revisões avançam pelo tempo em que a conta ficou pausada."
+      },
+      "minResumeLabel": "Reativação manual a partir de",
+      "maxResumeLabel": "Reativação automática em",
+      "acceptTerms": "Aceito os termos da pausa",
+      "cancel": "Cancelar",
+      "confirm": "Pausar assinatura",
+      "submitting": "Pausando..."
+    },
+    "pausedNotice": {
+      "message": "Sua conta está pausada. Feed, revisões e exames voltam quando você reativar a assinatura.",
+      "link": "Ir para minha conta"
+    },
+    "success": {
+      "paused": "Assinatura pausada.",
+      "resumed": "Assinatura reativada. Bons estudos!"
+    },
+    "errors": {
+      "PAUSE_NOT_ALLOWED": "A pausa está disponível apenas para assinantes VIP.",
+      "ALREADY_PAUSED": "Sua conta já está pausada.",
+      "NOT_PAUSED": "Sua conta não está pausada.",
+      "PAUSE_MIN_DURATION_NOT_REACHED": "A reativação manual ainda não está disponível. Aguarde o período mínimo de pausa.",
+      "EXAM_ATTEMPT_OPEN": "Você tem um exame em andamento. Conclua o exame ou aguarde ele expirar antes de pausar.",
+      "EMAIL_NOT_VERIFIED": "Confirme seu e-mail antes de pausar a assinatura.",
+      "UNAUTHORIZED": "Sua sessão expirou. Faça login novamente.",
+      "FORBIDDEN": "Solicitação não autorizada. Recarregue a página e tente novamente.",
+      "TOO_MANY_REQUESTS": "Muitas solicitações. Tente novamente em instantes.",
+      "TEMPORARILY_UNAVAILABLE": "Serviço temporariamente indisponível. Tente novamente em alguns minutos.",
+      "VALIDATION_ERROR": "Não foi possível validar sua solicitação. Tente novamente.",
       "UNKNOWN_ERROR": "Não foi possível concluir a ação agora. Tente novamente."
     }
   }

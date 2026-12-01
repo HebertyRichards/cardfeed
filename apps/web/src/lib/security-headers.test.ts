@@ -30,6 +30,7 @@ describe("next.config security headers", () => {
       "/reset-password",
       "/confirm-email-change",
       "/account",
+      "/account/security",
     ]) {
       const rule = rules.find((entry) => entry.source === path);
       expect(rule, `Missing header rule for ${path}`).toBeDefined();

@@ -8,7 +8,7 @@ import { getQueryClient, trpc } from "@/server/trpc/server";
 
 export async function loadAccountOnServer() {
   if (!(await hasSessionCookie())) {
-    redirect(`/login?next=${encodeURIComponent("/account")}`);
+    redirect(`/login?next=${encodeURIComponent("/account/security")}`);
   }
 
   try {
@@ -19,7 +19,7 @@ export async function loadAccountOnServer() {
     queryClient.setQueryData(trpc.auth.me.queryKey(), data);
   } catch (error: unknown) {
     if (error instanceof TRPCError && error.code === "UNAUTHORIZED") {
-      redirect(`/login?next=${encodeURIComponent("/account")}`);
+      redirect(`/login?next=${encodeURIComponent("/account/security")}`);
     }
     // Leave query unseeded on transient API errors so the client renders a clean error state with retry.
   }

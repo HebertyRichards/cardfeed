@@ -204,3 +204,12 @@ async def submit(db: AsyncSession, user_id: uuid.UUID, attempt_id: uuid.UUID, bo
         cards_to_review=review,
         retry_at=None if passed else now + COOLDOWN,
     )
+
+
+async def has_open_attempt(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> bool:
+    """An unsubmitted attempt before its deadline, in any language; it blocks a pause (BR-010)."""
+    submitted = select(Submission.id).where(Submission.exam_attempt_id == Attempt.id).exists()
+    found = await db.scalar(
+        select(Attempt.id).where(Attempt.user_id == user_id, Attempt.expires_at > now, ~submitted).limit(1)
+    )
+    return found is not None

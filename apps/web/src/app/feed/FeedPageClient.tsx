@@ -4,10 +4,11 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw, UserRound } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { AddWordForm } from "@/components/features/AddWordForm";
 import { AiUsageBadge } from "@/components/features/AiUsageBadge";
+import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
@@ -71,6 +72,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   const [addWordErrorCode, setAddWordErrorCode] = useState<SrsErrorCode | null>(
     null,
   );
+  const [pausedByMutation, setPausedByMutation] = useState(false);
   const [toast, setToast] = useState<{
     id: number;
     tone: "success" | "error" | "info";
@@ -136,6 +138,10 @@ export function FeedPageClient({ language }: { language: Language }) {
         return;
       }
 
+      if (code === "ACCOUNT_PAUSED") {
+        setPausedByMutation(true);
+      }
+
       const isQuietOutcome = code === "CARD_NOT_DUE" || code === "NOT_FOUND";
       setCardNotices((prev) => ({
         ...prev,
@@ -179,6 +185,11 @@ export function FeedPageClient({ language }: { language: Language }) {
       if (code === "UNAUTHORIZED") {
         queryClient.clear();
         router.replace("/login?next=/feed");
+        return;
+      }
+      if (code === "ACCOUNT_PAUSED") {
+        setPendingReportCardId(null);
+        setPausedByMutation(true);
         return;
       }
       setReportErrorCode(code);
@@ -308,12 +319,15 @@ export function FeedPageClient({ language }: { language: Language }) {
   }
 
   const today = todayQuery.data;
-  const errorMessage = todayQuery.isError
-    ? tErrors(extractSafeSrsErrorCode(todayQuery.error))
+  const todayErrorCode = todayQuery.isError
+    ? extractSafeSrsErrorCode(todayQuery.error)
     : null;
   const threadLoadError = threadQuery.isError
     ? tErrors(extractSafeFeedErrorCode(threadQuery.error))
     : null;
+  const errorMessage = todayErrorCode ? tErrors(todayErrorCode) : null;
+  const accountPaused =
+    pausedByMutation || todayErrorCode === "ACCOUNT_PAUSED";
 
   const audioLabels = {
     play: tAudio("play"),
@@ -366,9 +380,10 @@ export function FeedPageClient({ language }: { language: Language }) {
             </Link>
             <Link
               href="/account"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
-              {tNav("account")}
+              <UserRound className="size-4 sm:hidden" aria-hidden="true" />
+              <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
             </Link>
           </nav>
         </div>
@@ -631,15 +646,18 @@ export function FeedPageClient({ language }: { language: Language }) {
         }}
       />
 
-      {toast ? (
-        <div className="fixed bottom-4 left-1/2 z-50 w-[calc(100%-2rem)] max-w-sm -translate-x-1/2">
-          <Toast
-            key={toast.id}
-            message={toast.message}
-            tone={toast.tone}
-            closeLabel={tUi("close")}
-            onDismiss={() => setToast(null)}
-          />
+      {toast || accountPaused ? (
+        <div className="fixed bottom-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
+          {accountPaused ? <AccountPausedNotice /> : null}
+          {toast ? (
+            <Toast
+              key={toast.id}
+              message={toast.message}
+              tone={toast.tone}
+              closeLabel={tUi("close")}
+              onDismiss={() => setToast(null)}
+            />
+          ) : null}
         </div>
       ) : null}
     </div>

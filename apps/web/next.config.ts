@@ -36,9 +36,11 @@ const NO_REFERRER_PATHS = [
   "/reset-password",
   "/confirm-email-change",
   "/account",
+  "/account/security",
 ] as const;
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   poweredByHeader: false,
   async headers() {
     return [

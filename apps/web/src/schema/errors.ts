@@ -45,6 +45,12 @@ export const ErrorCodeSchema = z.enum([
   "AI_LIMIT_REACHED",
   "AI_UNAVAILABLE",
   "WORD_EXISTS",
+  "ACCOUNT_PAUSED",
+  "PAUSE_NOT_ALLOWED",
+  "ALREADY_PAUSED",
+  "NOT_PAUSED",
+  "PAUSE_MIN_DURATION_NOT_REACHED",
+  "EXAM_ATTEMPT_OPEN",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 

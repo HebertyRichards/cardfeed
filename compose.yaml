@@ -1,14 +1,15 @@
 # Dev services only. Ports bind to 127.0.0.1 so nothing is reachable from the network.
-# Values come from the root .env (copy .env.example); compose refuses to start without them.
+# Values come from the API env file: docker compose --env-file apps/api/.env up -d --wait
+# Compose refuses to start without them.
 name: cardfeed
 
 services:
   postgres:
     image: postgres:18-alpine
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set in apps/api/.env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in apps/api/.env}
+      POSTGRES_DB: ${POSTGRES_DB:?set in apps/api/.env}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
@@ -22,7 +23,7 @@ services:
 
   redis:
     image: redis:8.8-alpine
-    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set in .env}", "--appendonly", "yes"]
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD:?set in apps/api/.env}", "--appendonly", "yes"]
     ports:
       - "127.0.0.1:6379:6379"
     volumes:

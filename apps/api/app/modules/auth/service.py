@@ -26,7 +26,8 @@ from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
 from app.core.redis.session import RedisDep
-from app.modules.auth.models import Role, User
+from app.modules.auth.models import Role
+from app.modules.auth.models import User as User
 
 logger = logging.getLogger("cardfeed.auth")
 

@@ -1,11 +1,13 @@
 # cardfeed
 
-Spaced-repetition language app that looks like a social network. CEFR curriculum cards show up as posts in a
-feed, reviews run as stories, and a level exam moves the learner up.
+Spaced-repetition language app that looks like a social network. Cards from the official CEFR deck and the
+learner's own decks show up as posts in a feed, reviews run as stories, and a level exam moves the learner up.
 
 ## Scope
 
-- **Curriculum:** cards per language and CEFR level, in a fixed order.
+- **Official deck:** cards per language and CEFR level (A1 to C2), in a fixed order, written by admins.
+- **User decks:** private or public decks written by learners; an AI review checks each card against its
+  declared register, and public decks pass moderation first.
 - **Daily study:** 5 new cards a day plus the spaced-repetition reviews that are due.
 - **Level exam:** graded on the server; 75% or more moves the learner to the next level.
 - **AI:** a private tutor thread on each card and personal words drafted by the AI, limited per plan and
@@ -32,18 +34,21 @@ Each app runs from its own folder. Local services need Docker.
 
 | Task | Command |
 |---|---|
-| Start PostgreSQL and Redis | copy `.env.example` to `.env`, fill in the passwords, then `docker compose up -d --wait` |
-| Same, with Ollama | `docker compose --profile local-ai up -d --wait` |
+| Start PostgreSQL and Redis | set up `apps/api/.env` (below), fill in the passwords, then `docker compose --env-file apps/api/.env up -d --wait` from the repo root |
+| Same, with Ollama | `docker compose --env-file apps/api/.env --profile local-ai up -d --wait` |
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
 | API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
+| API: daily job | `python -m app.modules.billing.job` once a day (pause auto-resume and notices, BR-010); on Railway it runs as a cron service with the API image |
 | Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts and checks 50 cards, repeat), `GET .../cards?flagged=true` to review flagged ones, then `POST /curriculum/{language}/{level}/publish` (ADR 0008, ADR 0010) |
 | Email | set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend); without a key, dev logs the message and other environments send nothing |
-| Audio bucket | create a Railway bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0011); without them audio is off |
+| Audio bucket | create a Railway bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0014); without them audio is off |
 | API: update locked deps | edit `requirements*.in`, then `make lock` |
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |
 | Web: all checks | `pnpm check` (lint, typecheck, test, build) |
+| API: image | from `apps/api`: `docker build -t cardfeed-api .` |
+| Web: image | from `apps/web`: `docker build --build-arg SITE_URL=https://... -t cardfeed-web .`; at runtime set `API_URL` (`docker run -p 3000:3000 -e API_URL=... cardfeed-web`) |
 | CI | `.github/workflows/ci.yml` runs the API and web checks, plus Storybook build, e2e and `pnpm audit --prod`, on every pull request and push to `main` or `master` |
 
 `compose.yaml` has not run on a machine with Docker yet; check it the first time.

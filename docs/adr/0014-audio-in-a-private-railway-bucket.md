@@ -3,7 +3,7 @@ status: accepted
 date: 2026-12-01
 ---
 
-# ADR 0011: Audio in a private Railway bucket, played through presigned URLs
+# ADR 0014: Audio in a private Railway bucket, played through presigned URLs
 
 ## Context
 
