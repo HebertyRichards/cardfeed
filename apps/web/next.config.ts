@@ -23,6 +23,21 @@ const securityHeaders = [
   },
 ];
 
+const noReferrerHeaders = [
+  {
+    key: "Referrer-Policy",
+    value: "no-referrer",
+  },
+];
+
+// Token-bearing and account-security routes must never leak query tokens via Referer.
+const NO_REFERRER_PATHS = [
+  "/forgot-password",
+  "/reset-password",
+  "/confirm-email-change",
+  "/account",
+] as const;
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
@@ -31,6 +46,10 @@ const nextConfig: NextConfig = {
         source: "/(.*)",
         headers: securityHeaders,
       },
+      ...NO_REFERRER_PATHS.map((source) => ({
+        source,
+        headers: noReferrerHeaders,
+      })),
     ];
   },
 };

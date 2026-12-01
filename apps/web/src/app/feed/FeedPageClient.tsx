@@ -165,33 +165,42 @@ export function FeedPageClient({ language }: { language: Language }) {
   return (
     <div className="min-h-dvh bg-background">
       <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-3 px-4">
+        <div className="mx-auto flex h-14 w-full max-w-xl items-center justify-between gap-2 px-4">
           <Link
             href="/"
-            className="font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
+            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
           >
             {tApp("name")}
           </Link>
 
-          <nav aria-label={tApp("name")} className="flex items-center gap-1">
+          <nav
+            aria-label={tApp("name")}
+            className="flex items-center gap-0.5 sm:gap-1"
+          >
             <Link
               href="/feed"
               aria-current="page"
-              className="rounded-full bg-secondary px-3 py-1.5 text-xs font-semibold text-foreground"
+              className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
             >
               {tNav("feed")}
             </Link>
             <Link
               href="/review"
-              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
               {tNav("review")}
             </Link>
             <Link
               href="/exam"
-              className="rounded-full px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
               {tNav("exam")}
+            </Link>
+            <Link
+              href="/account"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+            >
+              {tNav("account")}
             </Link>
           </nav>
         </div>

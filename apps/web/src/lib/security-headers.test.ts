@@ -22,6 +22,21 @@ describe("next.config security headers", () => {
     expect(byKey.get("Strict-Transport-Security")).toContain("max-age=");
     expect(byKey.get("Referrer-Policy")).toBe("strict-origin-when-cross-origin");
   });
+
+  it("sets Referrer-Policy: no-referrer on account and token-bearing routes", async () => {
+    const rules = await nextConfig.headers!();
+    for (const path of [
+      "/forgot-password",
+      "/reset-password",
+      "/confirm-email-change",
+      "/account",
+    ]) {
+      const rule = rules.find((entry) => entry.source === path);
+      expect(rule, `Missing header rule for ${path}`).toBeDefined();
+      const referrer = rule!.headers.find((h) => h.key === "Referrer-Policy");
+      expect(referrer?.value).toBe("no-referrer");
+    }
+  });
 });
 
 describe("nonce CSP and proxy", () => {

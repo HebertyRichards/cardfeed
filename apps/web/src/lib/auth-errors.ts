@@ -1,5 +1,7 @@
 export const AUTH_ERROR_CODES = [
   "INVALID_CREDENTIALS",
+  "WRONG_PASSWORD",
+  "PASSWORD_NOT_SET",
   "EMAIL_IN_USE",
   "EMAIL_NOT_VERIFIED",
   "INVALID_TIME_ZONE",
@@ -61,4 +63,22 @@ export function parseGoogleCallbackError(
   return GOOGLE_CALLBACK_ERROR_SET.has(value)
     ? (value as GoogleCallbackErrorCode)
     : null;
+}
+
+export const LOGIN_NOTICE_CODES = [
+  "password_reset",
+  "email_changed",
+] as const;
+
+export type LoginNoticeCode = (typeof LOGIN_NOTICE_CODES)[number];
+
+const LOGIN_NOTICE_SET: ReadonlySet<string> = new Set(LOGIN_NOTICE_CODES);
+
+export function parseLoginNotice(
+  value: string | null | undefined,
+): LoginNoticeCode | null {
+  if (!value) {
+    return null;
+  }
+  return LOGIN_NOTICE_SET.has(value) ? (value as LoginNoticeCode) : null;
 }

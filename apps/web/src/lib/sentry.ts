@@ -16,7 +16,7 @@ type StreamedSpan = Parameters<
 type SpanData = NonNullable<Event["spans"]>[number]["data"];
 
 const SENSITIVE_KEY_PATTERN =
-  /(?:^|[._-])(?:query(?:_?(?:string|params))?|querystring|queryparams|fragment|cookies?|headers?|authorization)(?:$|[._-])|(?:^|[._-])body(?:\.content)?$/i;
+  /(?:^|[._-])(?:query(?:_?(?:string|params))?|querystring|queryparams|fragment|cookies?|headers?|authorization|password|current_password|new_password|confirm_password|token|secret)(?:$|[._-])|(?:^|[._-])body(?:\.content)?$/i;
 
 const EXACT_DELETED_KEYS = new Set(["search", "hash", "input", "trpc.input"]);
 

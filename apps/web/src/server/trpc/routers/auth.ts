@@ -13,11 +13,21 @@ import {
   AuthSessionOutputSchema,
   AuthUserOutputSchema,
   AuthVoidInputSchema,
+  ChangeEmailInSchema,
+  ChangeEmailOutputSchema,
+  ChangePasswordInSchema,
+  ChangePasswordOutputSchema,
+  ConfirmEmailChangeInSchema,
+  ConfirmEmailChangeOutputSchema,
+  ForgotPasswordInSchema,
+  ForgotPasswordOutputSchema,
   GoogleStartClientOutputSchema,
   GoogleStartOutSchema,
   LoginInSchema,
   LogoutOutputSchema,
   ResendVerificationOutputSchema,
+  ResetPasswordInSchema,
+  ResetPasswordOutputSchema,
   SessionOutSchema,
   SignupInSchema,
   TimeZoneInSchema,
@@ -35,6 +45,7 @@ function pickPublicUser(user: UserOut): AuthUserOutput {
     email: user.email,
     email_verified: user.email_verified,
     plan: user.plan,
+    has_password: user.has_password,
   };
 }
 
@@ -50,6 +61,17 @@ function appendSessionCookie(
       SESSION_COOKIE_NAME,
       sessionToken,
       buildSessionCookieOptions(expiresAt),
+    ),
+  );
+}
+
+function clearSessionCookie(resHeaders: Headers) {
+  resHeaders.append(
+    "set-cookie",
+    serializeCookie(
+      SESSION_COOKIE_NAME,
+      "",
+      buildClearSessionCookieOptions(),
     ),
   );
 }
@@ -122,14 +144,7 @@ export const authRouter = createTRPCRouter({
       } catch {
         // Always clear the local session cookie even if FastAPI is unreachable or rejects the token.
       } finally {
-        ctx.resHeaders.append(
-          "set-cookie",
-          serializeCookie(
-            SESSION_COOKIE_NAME,
-            "",
-            buildClearSessionCookieOptions(),
-          ),
-        );
+        clearSessionCookie(ctx.resHeaders);
       }
 
       return { ok: true as const };
@@ -210,6 +225,99 @@ export const authRouter = createTRPCRouter({
         );
 
         return { authorization_url: data.authorization_url };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  forgotPassword: publicProcedure
+    .input(ForgotPasswordInSchema)
+    .output(ForgotPasswordOutputSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid("/auth/password/forgot", {
+          method: "POST",
+          body: { email: input.email },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [202],
+        });
+        return { sent: true as const };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  resetPassword: publicProcedure
+    .input(ResetPasswordInSchema)
+    .output(ResetPasswordOutputSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid("/auth/password/reset", {
+          method: "POST",
+          body: { token: input.token, password: input.password },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [204],
+        });
+        clearSessionCookie(ctx.resHeaders);
+        return { reset: true as const };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  changePassword: protectedProcedure
+    .input(ChangePasswordInSchema)
+    .output(ChangePasswordOutputSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid("/auth/password/change", {
+          method: "POST",
+          body: {
+            current_password: input.current_password,
+            new_password: input.new_password,
+          },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [204],
+        });
+        return { changed: true as const };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  changeEmail: protectedProcedure
+    .input(ChangeEmailInSchema)
+    .output(ChangeEmailOutputSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid("/auth/email/change", {
+          method: "POST",
+          body: {
+            new_email: input.new_email,
+            current_password: input.current_password,
+          },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [202],
+        });
+        return { sent: true as const };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  confirmEmailChange: publicProcedure
+    .input(ConfirmEmailChangeInSchema)
+    .output(ConfirmEmailChangeOutputSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid("/auth/email/change/confirm", {
+          method: "POST",
+          body: { token: input.token },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [204],
+        });
+        clearSessionCookie(ctx.resHeaders);
+        return { confirmed: true as const };
       } catch (error: unknown) {
         throw mapApiErrorToTRPCError(error);
       }

@@ -49,7 +49,9 @@
     "validation": {
       "emailInvalid": "Ingresa un correo electrónico válido.",
       "passwordTooShort": "La contraseña debe tener al menos 10 caracteres.",
-      "passwordTooLong": "La contraseña debe tener como máximo 128 caracteres."
+      "passwordTooLong": "La contraseña debe tener como máximo 128 caracteres.",
+      "currentPasswordRequired": "Ingresa tu contraseña actual.",
+      "passwordsMismatch": "Las contraseñas no coinciden."
     },
     "login": {
       "pageTitle": "Iniciar sesión",
@@ -57,8 +59,13 @@
       "subheading": "Continúa tu estudio diario justo donde lo dejaste.",
       "submit": "Iniciar sesión",
       "submitting": "Iniciando sesión...",
+      "forgotPasswordLink": "¿Olvidaste tu contraseña?",
       "noAccount": "¿Todavía no tienes cuenta?",
-      "createAccountLink": "Crear cuenta"
+      "createAccountLink": "Crear cuenta",
+      "notices": {
+        "password_reset": "Contraseña restablecida con éxito. Inicia sesión con tu nueva contraseña.",
+        "email_changed": "Correo electrónico actualizado con éxito. Inicia sesión con tu nueva dirección."
+      }
     },
     "signup": {
       "pageTitle": "Crear cuenta",
@@ -78,6 +85,83 @@
       "missingToken": "El enlace de confirmación falta o está incompleto.",
       "goToLogin": "Ir a iniciar sesión"
     },
+    "forgotPassword": {
+      "pageTitle": "Recuperar contraseña",
+      "heading": "Recuperar contraseña",
+      "subheading": "Ingresa tu correo electrónico para recibir un enlace de restablecimiento.",
+      "submit": "Enviar enlace",
+      "submitting": "Enviando...",
+      "sentTitle": "Revisa tu correo",
+      "sentDescription": "Si existe una cuenta con ese correo, enviamos un enlace para restablecer tu contraseña. El enlace vence en 30 minutos.",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "resetPassword": {
+      "pageTitle": "Restablecer contraseña",
+      "heading": "Crear una nueva contraseña",
+      "subheading": "Al guardar, se cerrarán todas las sesiones activas de tu cuenta.",
+      "newPasswordLabel": "Nueva contraseña",
+      "confirmPasswordLabel": "Confirmar nueva contraseña",
+      "confirmPasswordPlaceholder": "Repite tu nueva contraseña",
+      "submit": "Guardar nueva contraseña",
+      "submitting": "Guardando...",
+      "loadingLabel": "Preparando restablecimiento de contraseña...",
+      "invalidLinkTitle": "Enlace no válido o vencido",
+      "invalidLinkDescription": "Este enlace de restablecimiento ya fue usado, está incompleto o venció. Solicita uno nuevo para continuar.",
+      "requestNewLink": "Solicitar un nuevo enlace",
+      "backToLogin": "Volver a iniciar sesión"
+    },
+    "confirmEmailChange": {
+      "pageTitle": "Confirmar cambio de correo",
+      "heading": "Confirmación de nuevo correo",
+      "confirming": "Confirmando el cambio de tu correo electrónico...",
+      "invalidLinkTitle": "Enlace no válido o vencido",
+      "invalidLinkDescription": "Este enlace de confirmación ya fue usado, está incompleto o venció. Puedes solicitar un nuevo cambio desde tu cuenta.",
+      "emailInUseTitle": "Correo ya en uso",
+      "emailInUseDescription": "Esta dirección de correo ya está asociada a otra cuenta. Elige otro correo desde la página de tu cuenta.",
+      "goToAccount": "Ir a mi cuenta",
+      "goToLogin": "Ir a iniciar sesión"
+    },
+    "accountSettings": {
+      "pageTitle": "Cuenta",
+      "eyebrow": "Seguridad de la cuenta",
+      "heading": "Tu cuenta",
+      "subheading": "Administra tu correo electrónico y tu contraseña de acceso.",
+      "loadingLabel": "Cargando datos de la cuenta...",
+      "errorTitle": "No se pudo cargar tu cuenta",
+      "retry": "Intentar de nuevo",
+      "currentEmailLabel": "Correo actual",
+      "verifiedBadge": "Verificado",
+      "unverifiedBadge": "Sin verificar",
+      "changePassword": {
+        "title": "Cambiar contraseña",
+        "description": "Tu sesión actual seguirá activa y se cerrarán todas las demás sesiones.",
+        "currentPasswordLabel": "Contraseña actual",
+        "currentPasswordPlaceholder": "Ingresa tu contraseña actual",
+        "newPasswordLabel": "Nueva contraseña",
+        "confirmPasswordLabel": "Confirmar nueva contraseña",
+        "confirmPasswordPlaceholder": "Repite tu nueva contraseña",
+        "submit": "Actualizar contraseña",
+        "submitting": "Actualizando...",
+        "successTitle": "Contraseña actualizada",
+        "successDescription": "Tu contraseña se actualizó y se cerraron tus demás sesiones.",
+        "noPasswordDescription": "Tu cuenta usa inicio de sesión con Google y todavía no tiene una contraseña. Usa \"Recuperar contraseña\" para definir una por correo.",
+        "setPasswordLink": "Crear contraseña por correo"
+      },
+      "changeEmail": {
+        "title": "Cambiar correo electrónico",
+        "description": "Enviaremos un enlace de confirmación a tu nueva dirección y un aviso a la actual. Nada cambia hasta que abras el enlace.",
+        "newEmailLabel": "Nuevo correo electrónico",
+        "newEmailPlaceholder": "nuevo@ejemplo.com",
+        "currentPasswordLabel": "Contraseña actual",
+        "currentPasswordPlaceholder": "Confirma con tu contraseña actual",
+        "submit": "Enviar enlace de confirmación",
+        "submitting": "Enviando...",
+        "sentTitle": "Revisa la bandeja de tu nuevo correo",
+        "sentDescription": "Enviamos un enlace de confirmación a tu nuevo correo y un aviso al actual. Tu dirección no cambiará hasta que abras el enlace (válido por 1 hora).",
+        "noPasswordDescription": "Para cambiar tu correo electrónico, primero define una contraseña usando \"Recuperar contraseña\".",
+        "setPasswordLink": "Crear contraseña por correo"
+      }
+    },
     "account": {
       "signedInAs": "Conectado como",
       "sessionActive": "Sesión activa",
@@ -95,6 +179,8 @@
     },
     "errors": {
       "INVALID_CREDENTIALS": "Correo electrónico o contraseña incorrectos.",
+      "WRONG_PASSWORD": "La contraseña actual es incorrecta.",
+      "PASSWORD_NOT_SET": "Esta cuenta usa inicio de sesión con Google y todavía no tiene contraseña. Usa \"¿Olvidaste tu contraseña?\" para crear una.",
       "EMAIL_IN_USE": "Este correo electrónico ya tiene una cuenta.",
       "EMAIL_NOT_VERIFIED": "Confirma tu correo electrónico para continuar.",
       "INVALID_TIME_ZONE": "No se pudo reconocer tu zona horaria.",
@@ -231,7 +317,8 @@
     "nav": {
       "feed": "Feed",
       "review": "Repasos",
-      "exam": "Examen"
+      "exam": "Examen",
+      "account": "Cuenta"
     },
     "progress": {
       "eyebrow": "Progreso de hoy",

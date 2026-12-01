@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, EyeOff } from "lucide-react";
+import { CheckCircle2, Eye, EyeOff } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ import {
   extractSafeAuthErrorCode,
   type AuthErrorCode,
   type GoogleCallbackErrorCode,
+  type LoginNoticeCode,
 } from "@/lib/auth-errors";
 import { getBrowserTimeZone } from "@/lib/browser-time-zone";
 import { createLoginFormSchema, type LoginFormValues } from "@/schema/auth";
@@ -33,9 +34,11 @@ type LoginErrorState =
 
 export function LoginPageClient({
   initialError,
+  initialNotice = null,
   nextPath = "/",
 }: {
   initialError: GoogleCallbackErrorCode | null;
+  initialNotice?: LoginNoticeCode | null;
   nextPath?: string;
 }) {
   const router = useRouter();
@@ -50,6 +53,7 @@ export function LoginPageClient({
   const tGoogleErrors = useTranslations("auth.googleErrors");
 
   const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<LoginNoticeCode | null>(initialNotice);
   const [formError, setFormError] = useState<LoginErrorState | null>(
     initialError ? { source: "google", code: initialError } : null,
   );
@@ -116,6 +120,7 @@ export function LoginPageClient({
 
   function onSubmit(values: LoginFormValues) {
     setFormError(null);
+    setNotice(null);
     loginMutation.mutate({
       email: values.email.trim(),
       password: values.password,
@@ -124,6 +129,7 @@ export function LoginPageClient({
 
   function handleGoogleSignIn() {
     setFormError(null);
+    setNotice(null);
     googleStartMutation.mutate({ time_zone: getBrowserTimeZone() });
   }
 
@@ -150,6 +156,20 @@ export function LoginPageClient({
             {tLogin("subheading")}
           </p>
         </header>
+
+        {notice ? (
+          <div
+            role="status"
+            data-testid="login-notice"
+            className="mt-5 flex items-start gap-2.5 rounded-lg border border-success/30 bg-success-soft px-3.5 py-2.5 text-sm text-success-text"
+          >
+            <CheckCircle2
+              className="mt-0.5 size-4 shrink-0"
+              aria-hidden="true"
+            />
+            <p>{tLogin(`notices.${notice}`)}</p>
+          </div>
+        ) : null}
 
         {formErrorText ? (
           <p
@@ -264,6 +284,15 @@ export function LoginPageClient({
                 </FormItem>
               )}
             />
+
+            <div className="flex justify-end">
+              <Link
+                href="/forgot-password"
+                className="inline-flex min-h-12 items-center text-sm font-medium text-primary underline-offset-4 hover:underline"
+              >
+                {tLogin("forgotPasswordLink")}
+              </Link>
+            </div>
 
             <Button
               type="submit"

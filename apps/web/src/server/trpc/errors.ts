@@ -41,6 +41,8 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "UNAUTHORIZED",
     appCode: "INVALID_CREDENTIALS",
   },
+  WRONG_PASSWORD: { trpcCode: "FORBIDDEN", appCode: "WRONG_PASSWORD" },
+  PASSWORD_NOT_SET: { trpcCode: "CONFLICT", appCode: "PASSWORD_NOT_SET" },
   EMAIL_IN_USE: { trpcCode: "CONFLICT", appCode: "EMAIL_IN_USE" },
   EMAIL_NOT_VERIFIED: { trpcCode: "FORBIDDEN", appCode: "EMAIL_NOT_VERIFIED" },
   INVALID_TIME_ZONE: {

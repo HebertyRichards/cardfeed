@@ -23,6 +23,7 @@ const SAMPLE_SESSION_OUT = {
     role: "user",
     plan: "free",
     time_zone: "America/Sao_Paulo",
+    has_password: true,
   },
 };
 
@@ -133,6 +134,7 @@ describe("tRPC auth router", () => {
         email: "learner@example.com",
         email_verified: false,
         plan: "free",
+        has_password: true,
       },
     });
     expect(JSON.stringify(result)).not.toContain(
@@ -181,6 +183,7 @@ describe("tRPC auth router", () => {
         email: "learner@example.com",
         email_verified: false,
         plan: "free",
+        has_password: true,
       },
     });
     expect(JSON.stringify(result)).not.toContain(
@@ -283,7 +286,7 @@ describe("tRPC auth router", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("me returns only email, email_verified and plan", async () => {
+  it("me returns only email, email_verified, plan and has_password", async () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
       new Response(JSON.stringify(SAMPLE_SESSION_OUT.user), {
         status: 200,
@@ -303,6 +306,7 @@ describe("tRPC auth router", () => {
       email: "learner@example.com",
       email_verified: false,
       plan: "free",
+      has_password: true,
     });
     expect("role" in me).toBe(false);
     expect("time_zone" in me).toBe(false);
@@ -410,6 +414,368 @@ describe("tRPC auth router", () => {
       }),
     );
     expect(missingSiteRes.status).toBe(403);
+  });
+
+  it("forgotPassword posts email to /auth/password/forgot and enforces CSRF", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+
+    const ctx = await createTRPCContext({ headers: makeHeaders() });
+    const caller = createCaller(ctx);
+
+    expect(
+      await caller.auth.forgotPassword({ email: "learner@example.com" }),
+    ).toEqual({ sent: true });
+    expect(fetchSpy).toHaveBeenCalledOnce();
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/auth/password/forgot",
+    );
+    expect(JSON.parse(String(fetchSpy.mock.calls[0]?.[1]?.body))).toEqual({
+      email: "learner@example.com",
+    });
+
+    const foreignCtx = await createTRPCContext({
+      headers: new Headers({ origin: "https://evil.example" }),
+    });
+    await expect(
+      createCaller(foreignCtx).auth.forgotPassword({
+        email: "learner@example.com",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN" });
+  });
+
+  it("resetPassword clears the session cookie on 204 and keeps it untouched on INVALID_TOKEN", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "INVALID_TOKEN",
+              type: "validation",
+              message: "Expired token",
+              request_id: "req-reset-400",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const okHeaders = new Headers();
+    const okCtx = await createTRPCContext({
+      headers: makeHeaders({
+        cookie: `${SESSION_COOKIE_NAME}=active-session-id`,
+      }),
+      resHeaders: okHeaders,
+    });
+    const okCaller = createCaller(okCtx);
+
+    expect(
+      await okCaller.auth.resetPassword({
+        token: "reset-tok-123",
+        password: "new-strong-password",
+      }),
+    ).toEqual({ reset: true });
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/auth/password/reset",
+    );
+
+    const cleared = okHeaders.getSetCookie()[0] ?? "";
+    expect(cleared).toContain(`${SESSION_COOKIE_NAME}=;`);
+    expect(cleared).toContain("Max-Age=0");
+    expect(cleared).toContain("HttpOnly");
+    expect(cleared).toContain("SameSite=Lax");
+
+    const errHeaders = new Headers();
+    const errCtx = await createTRPCContext({
+      headers: makeHeaders(),
+      resHeaders: errHeaders,
+    });
+    await expect(
+      createCaller(errCtx).auth.resetPassword({
+        token: "expired-tok",
+        password: "new-strong-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "INVALID_TOKEN",
+    });
+    expect(errHeaders.getSetCookie()).toHaveLength(0);
+  });
+
+  it("confirmEmailChange clears the session cookie on 204 and maps INVALID_TOKEN and EMAIL_IN_USE", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "INVALID_TOKEN",
+              type: "validation",
+              message: "Invalid link",
+              request_id: "req-confirm-400",
+            },
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "EMAIL_IN_USE",
+              type: "conflict",
+              message: "Already taken",
+              request_id: "req-confirm-409",
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const okHeaders = new Headers();
+    const okCtx = await createTRPCContext({
+      headers: makeHeaders({
+        cookie: `${SESSION_COOKIE_NAME}=active-session-id`,
+      }),
+      resHeaders: okHeaders,
+    });
+
+    expect(
+      await createCaller(okCtx).auth.confirmEmailChange({
+        token: "email-change-tok-123",
+      }),
+    ).toEqual({ confirmed: true });
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/auth/email/change/confirm",
+    );
+
+    const cleared = okHeaders.getSetCookie()[0] ?? "";
+    expect(cleared).toContain(`${SESSION_COOKIE_NAME}=;`);
+    expect(cleared).toContain("Max-Age=0");
+    expect(cleared).toContain("HttpOnly");
+    expect(cleared).toContain("SameSite=Lax");
+
+    const errHeaders = new Headers();
+    const errCtx = await createTRPCContext({
+      headers: makeHeaders(),
+      resHeaders: errHeaders,
+    });
+    const errCaller = createCaller(errCtx);
+
+    await expect(
+      errCaller.auth.confirmEmailChange({ token: "expired-tok" }),
+    ).rejects.toMatchObject({
+      code: "BAD_REQUEST",
+      message: "INVALID_TOKEN",
+    });
+
+    await expect(
+      errCaller.auth.confirmEmailChange({ token: "taken-tok" }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "EMAIL_IN_USE",
+    });
+    expect(errHeaders.getSetCookie()).toHaveLength(0);
+  });
+
+  it("changePassword requires a session, preserves the current cookie, and maps WRONG_PASSWORD and PASSWORD_NOT_SET", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const anonCtx = await createTRPCContext({ headers: makeHeaders() });
+    await expect(
+      createCaller(anonCtx).auth.changePassword({
+        current_password: "old-password",
+        new_password: "new-strong-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "WRONG_PASSWORD",
+              type: "permission",
+              message: "Wrong password",
+              request_id: "req-pw-403",
+            },
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "PASSWORD_NOT_SET",
+              type: "conflict",
+              message: "No password set",
+              request_id: "req-pw-409",
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const resHeaders = new Headers();
+    const ctx = await createTRPCContext({
+      headers: makeHeaders({
+        cookie: `${SESSION_COOKIE_NAME}=valid-session`,
+      }),
+      resHeaders,
+    });
+    const caller = createCaller(ctx);
+
+    expect(
+      await caller.auth.changePassword({
+        current_password: "old-password",
+        new_password: "new-strong-password",
+      }),
+    ).toEqual({ changed: true });
+    expect(resHeaders.getSetCookie()).toHaveLength(0);
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/auth/password/change",
+    );
+    expect(fetchSpy.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: "Bearer valid-session",
+    });
+
+    await expect(
+      caller.auth.changePassword({
+        current_password: "wrong-password",
+        new_password: "new-strong-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "WRONG_PASSWORD",
+    });
+
+    await expect(
+      caller.auth.changePassword({
+        current_password: "old-password",
+        new_password: "new-strong-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "PASSWORD_NOT_SET",
+    });
+  });
+
+  it("changeEmail requires a session and maps WRONG_PASSWORD, PASSWORD_NOT_SET, and EMAIL_IN_USE", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+
+    const anonCtx = await createTRPCContext({ headers: makeHeaders() });
+    await expect(
+      createCaller(anonCtx).auth.changeEmail({
+        new_email: "next@example.com",
+        current_password: "old-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    fetchSpy
+      .mockResolvedValueOnce(new Response(null, { status: 202 }))
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "WRONG_PASSWORD",
+              type: "permission",
+              message: "Wrong password",
+              request_id: "req-em-403",
+            },
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "EMAIL_IN_USE",
+              type: "conflict",
+              message: "Taken",
+              request_id: "req-em-409",
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: "PASSWORD_NOT_SET",
+              type: "conflict",
+              message: "No password",
+              request_id: "req-em-409b",
+            },
+          }),
+          { status: 409, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+
+    const resHeaders = new Headers();
+    const ctx = await createTRPCContext({
+      headers: makeHeaders({
+        cookie: `${SESSION_COOKIE_NAME}=valid-session`,
+      }),
+      resHeaders,
+    });
+    const caller = createCaller(ctx);
+
+    expect(
+      await caller.auth.changeEmail({
+        new_email: "next@example.com",
+        current_password: "old-password",
+      }),
+    ).toEqual({ sent: true });
+    expect(resHeaders.getSetCookie()).toHaveLength(0);
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/auth/email/change",
+    );
+
+    await expect(
+      caller.auth.changeEmail({
+        new_email: "next@example.com",
+        current_password: "wrong-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "WRONG_PASSWORD",
+    });
+
+    await expect(
+      caller.auth.changeEmail({
+        new_email: "taken@example.com",
+        current_password: "old-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "EMAIL_IN_USE",
+    });
+
+    await expect(
+      caller.auth.changeEmail({
+        new_email: "next@example.com",
+        current_password: "old-password",
+      }),
+    ).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: "PASSWORD_NOT_SET",
+    });
   });
 });
 

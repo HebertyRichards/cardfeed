@@ -3,7 +3,10 @@ import { redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getAllServerMessages } from "@/i18n/messages";
-import { parseGoogleCallbackError } from "@/lib/auth-errors";
+import {
+  parseGoogleCallbackError,
+  parseLoginNotice,
+} from "@/lib/auth-errors";
 import { resolveSafeNextPath } from "@/lib/safe-redirect";
 import { hasSessionCookie } from "@/lib/session";
 import { LoginPageClient } from "./LoginPageClient";
@@ -23,6 +26,7 @@ export default async function LoginPage({
 }: {
   searchParams: Promise<{
     error?: string | string[];
+    notice?: string | string[];
     next?: string | string[];
   }>;
 }) {
@@ -36,6 +40,10 @@ export default async function LoginPage({
 
   const rawError = Array.isArray(params.error) ? params.error[0] : params.error;
   const initialError = parseGoogleCallbackError(rawError);
+  const rawNotice = Array.isArray(params.notice)
+    ? params.notice[0]
+    : params.notice;
+  const initialNotice = parseLoginNotice(rawNotice);
   const [locale, allMessages] = await Promise.all([
     getLocale(),
     getAllServerMessages(),
@@ -58,7 +66,11 @@ export default async function LoginPage({
       timeZone="UTC"
       messages={clientMessages}
     >
-      <LoginPageClient initialError={initialError} nextPath={nextPath} />
+      <LoginPageClient
+        initialError={initialError}
+        initialNotice={initialNotice}
+        nextPath={nextPath}
+      />
     </NextIntlClientProvider>
   );
 }

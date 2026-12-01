@@ -49,7 +49,9 @@
     "validation": {
       "emailInvalid": "Informe um e-mail válido.",
       "passwordTooShort": "A senha deve ter pelo menos 10 caracteres.",
-      "passwordTooLong": "A senha deve ter no máximo 128 caracteres."
+      "passwordTooLong": "A senha deve ter no máximo 128 caracteres.",
+      "currentPasswordRequired": "Informe sua senha atual.",
+      "passwordsMismatch": "As senhas não coincidem."
     },
     "login": {
       "pageTitle": "Entrar",
@@ -57,8 +59,13 @@
       "subheading": "Continue seu estudo diário de onde parou.",
       "submit": "Entrar",
       "submitting": "Entrando...",
+      "forgotPasswordLink": "Esqueci minha senha",
       "noAccount": "Ainda não tem conta?",
-      "createAccountLink": "Criar conta"
+      "createAccountLink": "Criar conta",
+      "notices": {
+        "password_reset": "Senha redefinida com sucesso. Faça login com sua nova senha.",
+        "email_changed": "E-mail atualizado com sucesso. Faça login com o novo endereço."
+      }
     },
     "signup": {
       "pageTitle": "Criar conta",
@@ -78,6 +85,83 @@
       "missingToken": "Link de confirmação ausente ou incompleto.",
       "goToLogin": "Ir para o login"
     },
+    "forgotPassword": {
+      "pageTitle": "Recuperar senha",
+      "heading": "Recuperar senha",
+      "subheading": "Informe seu e-mail para receber um link de redefinição.",
+      "submit": "Enviar link",
+      "submitting": "Enviando...",
+      "sentTitle": "Verifique seu e-mail",
+      "sentDescription": "Se existir uma conta com este e-mail, enviamos um link para redefinir sua senha. O link vale por 30 minutos.",
+      "backToLogin": "Voltar para o login"
+    },
+    "resetPassword": {
+      "pageTitle": "Redefinir senha",
+      "heading": "Definir nova senha",
+      "subheading": "Após salvar, todas as sessões ativas da conta serão encerradas.",
+      "newPasswordLabel": "Nova senha",
+      "confirmPasswordLabel": "Confirmar nova senha",
+      "confirmPasswordPlaceholder": "Repita a nova senha",
+      "submit": "Salvar nova senha",
+      "submitting": "Salvando...",
+      "loadingLabel": "Preparando redefinição de senha...",
+      "invalidLinkTitle": "Link inválido ou expirado",
+      "invalidLinkDescription": "Este link de redefinição já foi usado, está incompleto ou expirou. Solicite um novo link para continuar.",
+      "requestNewLink": "Solicitar novo link",
+      "backToLogin": "Voltar para o login"
+    },
+    "confirmEmailChange": {
+      "pageTitle": "Confirmar novo e-mail",
+      "heading": "Confirmação de novo e-mail",
+      "confirming": "Confirmando a alteração do seu e-mail...",
+      "invalidLinkTitle": "Link inválido ou expirado",
+      "invalidLinkDescription": "Este link de confirmação já foi usado, está incompleto ou expirou. Você pode solicitar uma nova alteração na sua conta.",
+      "emailInUseTitle": "E-mail já em uso",
+      "emailInUseDescription": "Este endereço de e-mail já está associado a outra conta. Escolha outro e-mail na página da sua conta.",
+      "goToAccount": "Ir para minha conta",
+      "goToLogin": "Ir para o login"
+    },
+    "accountSettings": {
+      "pageTitle": "Conta",
+      "eyebrow": "Segurança da conta",
+      "heading": "Sua conta",
+      "subheading": "Gerencie seu e-mail e sua senha de acesso.",
+      "loadingLabel": "Carregando dados da conta...",
+      "errorTitle": "Não foi possível carregar sua conta",
+      "retry": "Tentar novamente",
+      "currentEmailLabel": "E-mail atual",
+      "verifiedBadge": "Verificado",
+      "unverifiedBadge": "Não verificado",
+      "changePassword": {
+        "title": "Alterar senha",
+        "description": "Sua sessão atual continua ativa e todas as outras sessões serão desconectadas.",
+        "currentPasswordLabel": "Senha atual",
+        "currentPasswordPlaceholder": "Digite sua senha atual",
+        "newPasswordLabel": "Nova senha",
+        "confirmPasswordLabel": "Confirmar nova senha",
+        "confirmPasswordPlaceholder": "Repita a nova senha",
+        "submit": "Atualizar senha",
+        "submitting": "Atualizando...",
+        "successTitle": "Senha atualizada",
+        "successDescription": "Sua senha foi alterada e as outras sessões foram encerradas.",
+        "noPasswordDescription": "Sua conta usa login com Google e ainda não tem uma senha definida. Use \"Esqueci minha senha\" para criar uma senha por e-mail.",
+        "setPasswordLink": "Definir senha por e-mail"
+      },
+      "changeEmail": {
+        "title": "Alterar e-mail",
+        "description": "Enviaremos um link de confirmação para o novo endereço e um aviso para o atual. Nada muda até você confirmar o link.",
+        "newEmailLabel": "Novo e-mail",
+        "newEmailPlaceholder": "novo@exemplo.com",
+        "currentPasswordLabel": "Senha atual",
+        "currentPasswordPlaceholder": "Confirme com sua senha atual",
+        "submit": "Enviar link de confirmação",
+        "submitting": "Enviando...",
+        "sentTitle": "Verifique a caixa de entrada do novo e-mail",
+        "sentDescription": "Enviamos um link de confirmação para o novo endereço e um aviso para o e-mail atual. O endereço só muda depois que você confirmar o link (válido por 1 hora).",
+        "noPasswordDescription": "Para alterar seu e-mail, defina primeiro uma senha usando \"Esqueci minha senha\".",
+        "setPasswordLink": "Definir senha por e-mail"
+      }
+    },
     "account": {
       "signedInAs": "Conectado como",
       "sessionActive": "Sessão ativa",
@@ -95,6 +179,8 @@
     },
     "errors": {
       "INVALID_CREDENTIALS": "E-mail ou senha incorretos.",
+      "WRONG_PASSWORD": "Senha atual incorreta.",
+      "PASSWORD_NOT_SET": "Esta conta usa login com Google e ainda não tem senha. Use \"Esqueci minha senha\" para definir uma.",
       "EMAIL_IN_USE": "Este e-mail já possui uma conta.",
       "EMAIL_NOT_VERIFIED": "Confirme seu e-mail para continuar.",
       "INVALID_TIME_ZONE": "Não foi possível reconhecer seu fuso horário.",
@@ -231,7 +317,8 @@
     "nav": {
       "feed": "Feed",
       "review": "Revisões",
-      "exam": "Exame"
+      "exam": "Exame",
+      "account": "Conta"
     },
     "progress": {
       "eyebrow": "Progresso de hoje",

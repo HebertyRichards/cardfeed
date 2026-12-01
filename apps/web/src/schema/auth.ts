@@ -43,12 +43,41 @@ export const GoogleCallbackInSchema = z.strictObject({
 });
 export type GoogleCallbackIn = z.infer<typeof GoogleCallbackInSchema>;
 
+export const ForgotPasswordInSchema = z.strictObject({
+  email: z.email().max(254),
+});
+export type ForgotPasswordIn = z.infer<typeof ForgotPasswordInSchema>;
+
+export const ResetPasswordInSchema = z.strictObject({
+  token: z.string().trim().min(1).max(128),
+  password: z.string().min(10).max(128),
+});
+export type ResetPasswordIn = z.infer<typeof ResetPasswordInSchema>;
+
+export const ChangePasswordInSchema = z.strictObject({
+  current_password: z.string().min(1).max(128),
+  new_password: z.string().min(10).max(128),
+});
+export type ChangePasswordIn = z.infer<typeof ChangePasswordInSchema>;
+
+export const ChangeEmailInSchema = z.strictObject({
+  new_email: z.email().max(254),
+  current_password: z.string().min(1).max(128),
+});
+export type ChangeEmailIn = z.infer<typeof ChangeEmailInSchema>;
+
+export const ConfirmEmailChangeInSchema = z.strictObject({
+  token: z.string().trim().min(1).max(128),
+});
+export type ConfirmEmailChangeIn = z.infer<typeof ConfirmEmailChangeInSchema>;
+
 export const UserOutSchema = z.object({
   email: z.string(),
   email_verified: z.boolean(),
   role: RoleSchema,
   plan: PlanSchema,
   time_zone: z.string(),
+  has_password: z.boolean(),
 });
 export type UserOut = z.infer<typeof UserOutSchema>;
 
@@ -73,6 +102,7 @@ export const AuthUserOutputSchema = UserOutSchema.pick({
   email: true,
   email_verified: true,
   plan: true,
+  has_password: true,
 });
 export type AuthUserOutput = z.infer<typeof AuthUserOutputSchema>;
 
@@ -100,6 +130,33 @@ export type ResendVerificationOutput = z.infer<
   typeof ResendVerificationOutputSchema
 >;
 
+export const ForgotPasswordOutputSchema = z.object({
+  sent: z.literal(true),
+});
+export type ForgotPasswordOutput = z.infer<typeof ForgotPasswordOutputSchema>;
+
+export const ResetPasswordOutputSchema = z.object({
+  reset: z.literal(true),
+});
+export type ResetPasswordOutput = z.infer<typeof ResetPasswordOutputSchema>;
+
+export const ChangePasswordOutputSchema = z.object({
+  changed: z.literal(true),
+});
+export type ChangePasswordOutput = z.infer<typeof ChangePasswordOutputSchema>;
+
+export const ChangeEmailOutputSchema = z.object({
+  sent: z.literal(true),
+});
+export type ChangeEmailOutput = z.infer<typeof ChangeEmailOutputSchema>;
+
+export const ConfirmEmailChangeOutputSchema = z.object({
+  confirmed: z.literal(true),
+});
+export type ConfirmEmailChangeOutput = z.infer<
+  typeof ConfirmEmailChangeOutputSchema
+>;
+
 export const GoogleStartClientOutputSchema = GoogleStartOutSchema.pick({
   authorization_url: true,
 });
@@ -114,6 +171,33 @@ export type LoginFormValues = z.infer<typeof LoginFormSchema>;
 
 export const SignupFormSchema = SignupInSchema.omit({ time_zone: true });
 export type SignupFormValues = z.infer<typeof SignupFormSchema>;
+
+export const ForgotPasswordFormSchema = ForgotPasswordInSchema;
+export type ForgotPasswordFormValues = z.infer<typeof ForgotPasswordFormSchema>;
+
+export const ResetPasswordFormSchema = z
+  .strictObject({
+    password: z.string().min(10).max(128),
+    confirm_password: z.string().min(1).max(128),
+  })
+  .refine((values) => values.password === values.confirm_password, {
+    path: ["confirm_password"],
+  });
+export type ResetPasswordFormValues = z.infer<typeof ResetPasswordFormSchema>;
+
+export const ChangePasswordFormSchema = z
+  .strictObject({
+    current_password: z.string().min(1).max(128),
+    new_password: z.string().min(10).max(128),
+    confirm_password: z.string().min(1).max(128),
+  })
+  .refine((values) => values.new_password === values.confirm_password, {
+    path: ["confirm_password"],
+  });
+export type ChangePasswordFormValues = z.infer<typeof ChangePasswordFormSchema>;
+
+export const ChangeEmailFormSchema = ChangeEmailInSchema;
+export type ChangeEmailFormValues = z.infer<typeof ChangeEmailFormSchema>;
 
 type AuthFormValidationMessages = {
   emailInvalid: string;
@@ -137,6 +221,77 @@ export function createSignupFormSchema(messages: AuthFormValidationMessages) {
     password: z
       .string()
       .min(10, messages.passwordTooShort)
+      .max(128, messages.passwordTooLong),
+  });
+}
+
+export function createForgotPasswordFormSchema(messages: {
+  emailInvalid: string;
+}) {
+  return ForgotPasswordFormSchema.extend({
+    email: z.email(messages.emailInvalid).max(254, messages.emailInvalid),
+  });
+}
+
+export function createResetPasswordFormSchema(messages: {
+  passwordTooShort: string;
+  passwordTooLong: string;
+  passwordsMismatch: string;
+}) {
+  return z
+    .strictObject({
+      password: z
+        .string()
+        .min(10, messages.passwordTooShort)
+        .max(128, messages.passwordTooLong),
+      confirm_password: z
+        .string()
+        .min(1, messages.passwordsMismatch)
+        .max(128, messages.passwordTooLong),
+    })
+    .refine((values) => values.password === values.confirm_password, {
+      message: messages.passwordsMismatch,
+      path: ["confirm_password"],
+    });
+}
+
+export function createChangePasswordFormSchema(messages: {
+  currentPasswordRequired: string;
+  passwordTooShort: string;
+  passwordTooLong: string;
+  passwordsMismatch: string;
+}) {
+  return z
+    .strictObject({
+      current_password: z
+        .string()
+        .min(1, messages.currentPasswordRequired)
+        .max(128, messages.passwordTooLong),
+      new_password: z
+        .string()
+        .min(10, messages.passwordTooShort)
+        .max(128, messages.passwordTooLong),
+      confirm_password: z
+        .string()
+        .min(1, messages.passwordsMismatch)
+        .max(128, messages.passwordTooLong),
+    })
+    .refine((values) => values.new_password === values.confirm_password, {
+      message: messages.passwordsMismatch,
+      path: ["confirm_password"],
+    });
+}
+
+export function createChangeEmailFormSchema(messages: {
+  emailInvalid: string;
+  currentPasswordRequired: string;
+  passwordTooLong: string;
+}) {
+  return ChangeEmailFormSchema.extend({
+    new_email: z.email(messages.emailInvalid).max(254, messages.emailInvalid),
+    current_password: z
+      .string()
+      .min(1, messages.currentPasswordRequired)
       .max(128, messages.passwordTooLong),
   });
 }

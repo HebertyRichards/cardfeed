@@ -317,4 +317,38 @@ describe("scrubSpan (beforeSendSpan)", () => {
       "http.request.method": "GET",
     });
   });
+
+  it("strips reset/email tokens from URLs and password/token attributes", () => {
+    const span: StreamedSpan = {
+      trace_id: "0123456789abcdef0123456789abcdef",
+      span_id: "abcdef0123456789",
+      name: "GET /reset-password?token=secret-reset-token",
+      start_timestamp: 1000,
+      end_timestamp: 1001,
+      status: "ok",
+      is_segment: true,
+      attributes: {
+        "url.full":
+          "https://cardfeed.app/confirm-email-change?token=secret-email-token",
+        token: "secret-reset-token",
+        password: "super-secret-password",
+        current_password: "old-secret-password",
+        new_password: "new-secret-password",
+        "http.request.method": "POST",
+      },
+    };
+
+    const result = scrubSpan(span);
+    expect(result.name).toBe("GET /reset-password");
+    expect(result.attributes).toEqual({
+      "url.full": "https://cardfeed.app/confirm-email-change",
+      "http.request.method": "POST",
+    });
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("secret-reset-token");
+    expect(serialized).not.toContain("secret-email-token");
+    expect(serialized).not.toContain("super-secret-password");
+    expect(serialized).not.toContain("old-secret-password");
+    expect(serialized).not.toContain("new-secret-password");
+  });
 });

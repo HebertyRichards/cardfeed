@@ -49,7 +49,9 @@
     "validation": {
       "emailInvalid": "Enter a valid email address.",
       "passwordTooShort": "Password must be at least 10 characters.",
-      "passwordTooLong": "Password must be at most 128 characters."
+      "passwordTooLong": "Password must be at most 128 characters.",
+      "currentPasswordRequired": "Enter your current password.",
+      "passwordsMismatch": "Passwords do not match."
     },
     "login": {
       "pageTitle": "Sign in",
@@ -57,8 +59,13 @@
       "subheading": "Pick up your daily study where you left off.",
       "submit": "Sign in",
       "submitting": "Signing in...",
+      "forgotPasswordLink": "Forgot password?",
       "noAccount": "Don't have an account?",
-      "createAccountLink": "Create account"
+      "createAccountLink": "Create account",
+      "notices": {
+        "password_reset": "Your password was reset. Sign in with your new password.",
+        "email_changed": "Your email was updated. Sign in with your new email address."
+      }
     },
     "signup": {
       "pageTitle": "Create account",
@@ -78,6 +85,83 @@
       "missingToken": "Verification link is missing or incomplete.",
       "goToLogin": "Go to sign in"
     },
+    "forgotPassword": {
+      "pageTitle": "Forgot password",
+      "heading": "Reset your password",
+      "subheading": "Enter your email and we will send you a reset link.",
+      "submit": "Send reset link",
+      "submitting": "Sending...",
+      "sentTitle": "Check your inbox",
+      "sentDescription": "If an account exists for that email, we sent a link to reset your password. The link expires in 30 minutes.",
+      "backToLogin": "Back to sign in"
+    },
+    "resetPassword": {
+      "pageTitle": "Reset password",
+      "heading": "Choose a new password",
+      "subheading": "After saving, every active session on your account will be signed out.",
+      "newPasswordLabel": "New password",
+      "confirmPasswordLabel": "Confirm new password",
+      "confirmPasswordPlaceholder": "Repeat your new password",
+      "submit": "Save new password",
+      "submitting": "Saving...",
+      "loadingLabel": "Preparing password reset...",
+      "invalidLinkTitle": "Link invalid or expired",
+      "invalidLinkDescription": "This reset link has already been used, is incomplete, or has expired. Request a new link to continue.",
+      "requestNewLink": "Request a new link",
+      "backToLogin": "Back to sign in"
+    },
+    "confirmEmailChange": {
+      "pageTitle": "Confirm email change",
+      "heading": "Confirm new email",
+      "confirming": "Confirming your email change...",
+      "invalidLinkTitle": "Link invalid or expired",
+      "invalidLinkDescription": "This confirmation link has already been used, is incomplete, or has expired. You can request a new change from your account.",
+      "emailInUseTitle": "Email already in use",
+      "emailInUseDescription": "This email address is already linked to another account. Choose a different email from your account page.",
+      "goToAccount": "Go to account",
+      "goToLogin": "Go to sign in"
+    },
+    "accountSettings": {
+      "pageTitle": "Account",
+      "eyebrow": "Account security",
+      "heading": "Your account",
+      "subheading": "Manage your sign-in email and password.",
+      "loadingLabel": "Loading account details...",
+      "errorTitle": "Could not load your account",
+      "retry": "Try again",
+      "currentEmailLabel": "Current email",
+      "verifiedBadge": "Verified",
+      "unverifiedBadge": "Unverified",
+      "changePassword": {
+        "title": "Change password",
+        "description": "Your current session stays signed in while every other session is signed out.",
+        "currentPasswordLabel": "Current password",
+        "currentPasswordPlaceholder": "Enter your current password",
+        "newPasswordLabel": "New password",
+        "confirmPasswordLabel": "Confirm new password",
+        "confirmPasswordPlaceholder": "Repeat your new password",
+        "submit": "Update password",
+        "submitting": "Updating...",
+        "successTitle": "Password updated",
+        "successDescription": "Your password was changed and your other sessions were signed out.",
+        "noPasswordDescription": "Your account uses Google sign-in and does not have a password yet. Use \"Forgot password\" to set one by email.",
+        "setPasswordLink": "Set a password via email"
+      },
+      "changeEmail": {
+        "title": "Change email",
+        "description": "We will send a confirmation link to your new address and a notice to your current one. Nothing changes until you open the link.",
+        "newEmailLabel": "New email",
+        "newEmailPlaceholder": "new@example.com",
+        "currentPasswordLabel": "Current password",
+        "currentPasswordPlaceholder": "Confirm with your current password",
+        "submit": "Send confirmation link",
+        "submitting": "Sending...",
+        "sentTitle": "Check your new inbox",
+        "sentDescription": "We sent a confirmation link to your new inbox and a notice to your current email. Your address will not change until you use the link (valid for 1 hour).",
+        "noPasswordDescription": "To change your email, set a password first using \"Forgot password\".",
+        "setPasswordLink": "Set a password via email"
+      }
+    },
     "account": {
       "signedInAs": "Signed in as",
       "sessionActive": "Active session",
@@ -95,6 +179,8 @@
     },
     "errors": {
       "INVALID_CREDENTIALS": "Incorrect email or password.",
+      "WRONG_PASSWORD": "Current password is incorrect.",
+      "PASSWORD_NOT_SET": "This account uses Google sign-in and does not have a password yet. Use \"Forgot password\" to set one.",
       "EMAIL_IN_USE": "This email already has an account.",
       "EMAIL_NOT_VERIFIED": "Verify your email to continue.",
       "INVALID_TIME_ZONE": "Could not recognize your time zone.",
@@ -231,7 +317,8 @@
     "nav": {
       "feed": "Feed",
       "review": "Reviews",
-      "exam": "Exam"
+      "exam": "Exam",
+      "account": "Account"
     },
     "progress": {
       "eyebrow": "Today's progress",
