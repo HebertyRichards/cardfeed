@@ -12,8 +12,12 @@ in your final message. Start a step only when every step it depends on is `done`
 
 ## Web layout
 
-- Pages are Server Components. `"use client"` goes only on the smallest component that needs state or events;
-  no per-page client wrapper files.
+- Every route has exactly two files with fixed names: `page.tsx` (Server Component: metadata, session, initial
+  data) and `PageClient.tsx` (`"use client"`, the interactive part). Same names in every folder
+  (`app/admin/page.tsx` + `app/admin/PageClient.tsx`), never `AdminPage.tsx` or `AdminPageClient.tsx`.
+- Data: tRPC on the Next.js server with TanStack Query in the browser. tRPC procedures call FastAPI with
+  `src/lib/api.ts` (server-only) and forward the headers it needs (`Authorization: Bearer` from the session
+  cookie, `X-Client-IP`). The browser never calls FastAPI and never sees its URL.
 - Tailwind CSS. The only stylesheet is `src/app/globals.css` (tokens for colors, fonts, radii, light and dark);
   no CSS modules or other `.css` files.
 - `src/components/ui/`: shadcn/ui components. Use the registry component when it exists; build our own only when
@@ -26,7 +30,9 @@ in your final message. Start a step only when every step it depends on is `done`
   into the client.
 - Keep types light: infer from Zod schemas and component props; no interfaces or prop types that only forward
   values, and no prop drilling (fetch on the server where the data is used).
-- Tests cover logic (`src/lib`, BFF route handlers, security headers), not component markup.
+- Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of `PageClient`;
+  Storybook stories for every `components/ui` and `components/features` component (states: default, loading,
+  error, empty, disabled); Playwright for user flows end to end (360px and desktop).
 
 ## Rules
 
@@ -41,7 +47,9 @@ in your final message. Start a step only when every step it depends on is `done`
   the generic AI-template look (purple gradients, identical cards, emoji as icons).
 - User-facing text goes through i18n (pt-BR first). Code, comments and docs in English. Don't mention other
   projects or repositories in this repo's docs.
-- Backend modules you own follow ADR 0002: own tables, public `service.py`, no JOIN into other modules' tables.
+- Backend modules you own follow ADR 0002: own tables, `models.py`, its own `schemas.py` (DTOs) and `router.py`
+  (routes only), public `service.py`, no JOIN into other modules' tables. Migrations are generated with
+  `alembic revision --autogenerate`, never written or edited by hand.
   Every route has a `summary` and a `description`, raises `AppError` for expected errors and passes
   `make check` in `apps/api`.
 - One commit per step, Conventional Commits, no `Co-Authored-By` line. Set the step to `done` in the README

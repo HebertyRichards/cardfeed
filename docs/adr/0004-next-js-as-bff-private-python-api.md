@@ -15,6 +15,9 @@ The web app needs a session the browser can't read, and the API holds every busi
   over Railway's private network.
 - Every route has `page.tsx` (Server Component: session and initial data) and `PageClient.tsx`
   (`"use client"`).
+- The browser calls tRPC procedures on the Next.js server through TanStack Query. Each procedure calls FastAPI
+  server-side and forwards only the headers it needs (`Authorization: Bearer` built from the session cookie,
+  `X-Client-IP`). The FastAPI URL never reaches the browser.
 - The API is not exposed to the internet in this phase.
 - When mobile arrives, the API gets a public entry point with an opaque token kept in `expo-secure-store`
   (ADR 0005).
@@ -24,7 +27,11 @@ The web app needs a session the browser can't read, and the API holds every busi
 - **Browser calls the API directly with a token:** one hop less, but the token lives in JavaScript, CORS is needed
   and the API is public from day one.
 
+- **Route handlers per endpoint instead of tRPC:** no extra library, but every call needs a hand-written handler
+  and client types drift from the server.
+
 ## Consequences
 
 - One extra hop per request.
+- tRPC types end at the Next.js server; FastAPI responses are still validated with Zod there.
 - The API attack surface stays private until mobile.
