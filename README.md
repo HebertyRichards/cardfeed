@@ -43,3 +43,8 @@ Each app runs from its own folder. Local services need Docker.
 | Web: all checks | `pnpm check` (lint, typecheck, test, build) |
 
 `compose.yaml` has not run on a machine with Docker yet; check it the first time.
+
+## License
+
+Proprietary, all rights reserved; see [LICENSE](LICENSE). Imported word lists keep their own license,
+recorded with each source.

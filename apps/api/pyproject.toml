@@ -1,6 +1,7 @@
 [project]
 name = "cardfeed-api"
 version = "0.1.0"
+license = "LicenseRef-Proprietary"
 requires-python = ">=3.14"
 
 [tool.ruff]
