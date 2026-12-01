@@ -11,7 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
-from app.modules.curriculum.models import Card, Language, Level
+from app.modules.curriculum.models import Card
+from app.modules.curriculum.models import Language as Language
+from app.modules.curriculum.models import Level as Level
 from app.modules.curriculum.schemas import CardIn, CardOut, CardPatchIn
 
 logger = logging.getLogger("cardfeed.curriculum")

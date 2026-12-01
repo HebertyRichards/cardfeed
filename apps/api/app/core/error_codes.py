@@ -35,6 +35,7 @@ class ErrorCode(StrEnum):
     ACCOUNT_EXISTS = "ACCOUNT_EXISTS"
     GOOGLE_LOGIN_DISABLED = "GOOGLE_LOGIN_DISABLED"
     GOOGLE_LOGIN_FAILED = "GOOGLE_LOGIN_FAILED"
+    CARD_NOT_DUE = "CARD_NOT_DUE"
 
 
 class ErrorSpec(NamedTuple):
@@ -67,6 +68,7 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.ACCOUNT_EXISTS: ErrorSpec(409, T.CONFLICT, "Sign in with your password instead"),
     E.GOOGLE_LOGIN_DISABLED: ErrorSpec(503, T.UNAVAILABLE, "Google sign-in is not available"),
     E.GOOGLE_LOGIN_FAILED: ErrorSpec(502, T.UPSTREAM, "Google sign-in failed, try again"),
+    E.CARD_NOT_DUE: ErrorSpec(409, T.CONFLICT, "This card is not due for review yet"),
 }
 
 GENERIC_BY_STATUS = {

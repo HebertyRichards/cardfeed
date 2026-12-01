@@ -20,21 +20,28 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/curriculum/`; `language_code` and `cefr_level` are DB enums, the
   server appends each new card at the end of its level, and every curriculum route requires the `admin` role.
   Learners get cards only through the daily feed (BR-002), never a whole level.
+- **Planned change:** ADR 0008 (proposed) replaces the hand-written seed with an import pipeline (frequency list +
+  AI draft + admin publish), makes languages data instead of an enum, and adds private personal words that never
+  enter the exam.
 
 ### BR-002: 5 new cards per calendar day
 
 - **Rule:** at most 5 new cards per user calendar day, released in sequence within the current level.
 - **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (todo). The day comes from the profile time zone
-  (BR-009), never from a date or time sent by the client.
+- **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`). The day comes from the profile time zone
+  (BR-009), never from a date or time sent by the client. `released_on` stores that local day; `UNIQUE (user_id,
+  card_id)` keeps two concurrent requests from releasing the same cards twice. A released card nobody answered
+  stays in the next day's "new" list and does not free a slot.
 
 ### BR-003: Reviews don't count against the new-card limit
 
 - **Rule:** studied cards whose `due_at` has passed enter the day's review queue without counting toward the 5,
   including cards from previous levels.
 - **Why:** this is what makes spaced repetition work; cutting reviews to fit new cards makes people forget.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (todo).
-- **Exceptions:** a paused account gets no queue at all (BR-010).
+- **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`, `review`). A review is due from 00:00 of
+  its local day; the answer is only `again` (back in 10 minutes) or `good` (1 day, 3 days, then the interval
+  times the ease), and a card that is not due yet answers `409 CARD_NOT_DUE`.
+- **Exceptions:** a paused account gets no queue at all (BR-010; the check lands with `billing`).
 
 ### BR-004: Level exam only after finishing the level
 
@@ -151,8 +158,8 @@ and audio. _Avoid_: flashcard, note.
 
 **Level**: a CEFR level (A1 to C2) of a language. Each user has one current level per language. _Avoid_: stage.
 
-**Review**: studying again an already-seen card whose `due_at` has passed. _Avoid_: replay (replay only plays
-the audio again).
+**Review**: studying again an already-seen card whose `due_at` has passed, answered `again` or `good`. _Avoid_:
+replay (replay only plays the audio again).
 
 **Level exam**: the exam that, at 75% or more, promotes the user to the next level. _Avoid_: quiz, test.
 
@@ -177,6 +184,11 @@ _Avoid_: credits (credits are only the promotional ones).
 - The user's plan sets the **Quota** for **Dynamic audio**; **Catalog audio** never goes through the quota.
 
 ## Open questions
+
+- Personal words (ADR 0008): daily limit per plan, whether they count toward the 5 new cards, and whether their
+  audio uses the dynamic audio quota.
+- Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
+  per language when it is added.
 
 - "Finishing the level" (BR-004) assumes 100% of cards reviewed once; the owner may want another percentage.
 - Open-ended exam questions graded by AI are optional in the original spec. They stay out of the MVP until it is

@@ -14,6 +14,7 @@ from app.core.errors import RequestIdMiddleware, register_error_handlers
 from app.core.redis.session import make_redis
 from app.modules.auth.router import router as auth_router
 from app.modules.curriculum.router import router as curriculum_router
+from app.modules.srs.router import router as srs_router
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -59,4 +60,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     app.include_router(auth_router)
     app.include_router(curriculum_router)
+    app.include_router(srs_router)
     return app

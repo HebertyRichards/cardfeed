@@ -91,15 +91,17 @@ Steps in order. A step is set to `done` in the same commit that finishes it.
 | 1.1 | `auth`: sign-up, password login, Google login, opaque session, email verification, rate limit | BR-009, BR-013, BR-014, ADR 0005 | done |
 | 1.2 | Session BFF in web: `HttpOnly` cookie, CSRF, per-request `QueryClient` | ADR 0004 | done |
 | 1.3 | `curriculum`: tables, `en-US` A1 and A2 seed, cached reads, admin-only writes | BR-001 | done |
-| 1.4 | `srs`: per-card state, 5 new per day, review queue | BR-002, BR-003 | todo |
+| 1.4 | `srs`: per-card state, 5 new per day, review queue | BR-002, BR-003 | done |
 | 1.5 | Screens: daily feed, story review, global audio player | BR-002, BR-003 | todo |
 | 1.6 | `exams`: attempt snapshot, server grading, 75%, 12h cooldown, promotion | BR-004 to BR-006 | todo |
 | 1.7 | Exam screen and result | BR-005 | todo |
+| 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | todo |
 | 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
 | 2.3 | `ai_audio`: prompt guard, TTS/STT per provider, circuit breaker | ADR 0003 | todo |
 | 2.4 | `feed`: comments and AI chat (routes); Claude reviews security | BR-008 | todo |
 | 2.5 | Quota badge, comment drawer, AI-down states | — | todo |
+| 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008 | todo |
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | todo |
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | todo |
 | 3.3 | Pause modal and paused-account banner | BR-010 | todo |
