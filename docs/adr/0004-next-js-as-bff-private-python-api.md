@@ -13,8 +13,8 @@ The web app needs a session the browser can't read, and the API holds every busi
 
 - The browser talks only to the Next.js server, which keeps the session in an `HttpOnly` cookie and calls the API
   over Railway's private network.
-- Every route has `page.tsx` (Server Component: session and initial data) and `PageClient.tsx`
-  (`"use client"`).
+- Every route has `page.tsx` (Server Component: session and initial data) and a client file named after the
+  route (`AdminPageClient.tsx` in `app/admin/`).
 - The browser calls tRPC procedures on the Next.js server through TanStack Query. Each procedure calls FastAPI
   server-side and forwards only the headers it needs (`Authorization: Bearer` built from the session cookie,
   `X-Client-IP`). The FastAPI URL never reaches the browser.
@@ -33,5 +33,6 @@ The web app needs a session the browser can't read, and the API holds every busi
 ## Consequences
 
 - One extra hop per request.
-- tRPC types end at the Next.js server; FastAPI responses are still validated with Zod there.
+- tRPC types end at the Next.js server. Each procedure's Zod output schema validates the FastAPI response and
+  keeps only the fields the screen needs, so data stays on the server by default.
 - The API attack surface stays private until mobile.

@@ -21,7 +21,7 @@ app/
   not-found.tsx  error.tsx  global-error.tsx  robots.ts  sitemap.ts
   <route>/
     page.tsx              Server Component: metadata, session, initial data
-    PageClient.tsx        "use client": the interactive part of the route
+    <Route>PageClient.tsx "use client": the interactive part (admin -> AdminPageClient.tsx)
     loading.tsx           skeleton
   api/trpc/[trpc]/route.ts
 server/trpc/              tRPC init, root router, one router per backend module
@@ -33,12 +33,14 @@ proxy.ts                  nonce CSP
 e2e/                      Playwright (apps/web/e2e)
 ```
 
-- Every route has exactly two files with fixed names: `page.tsx` (Server Component: metadata, session, initial
-  data) and `PageClient.tsx` (`"use client"`, the interactive part). Same names in every folder
-  (`app/admin/page.tsx` + `app/admin/PageClient.tsx`), never `AdminPage.tsx` or `AdminPageClient.tsx`.
+- **Every route has `page.tsx` plus a client file named after the route:** `app/admin/page.tsx` +
+  `app/admin/AdminPageClient.tsx`, `app/rules/page.tsx` + `app/rules/RulesPageClient.tsx`, and the home route
+  `app/page.tsx` + `app/HomePageClient.tsx`.
 - Data: tRPC on the Next.js server with TanStack Query in the browser. tRPC procedures call FastAPI with
   `src/lib/api.ts` (server-only) and forward the headers it needs (`Authorization: Bearer` from the session
   cookie, `X-Client-IP`). The browser never calls FastAPI and never sees its URL.
+- Data stays on the server; Zod decides what leaves it. Every tRPC procedure has a Zod `.input()` and a Zod
+  `.output()` listing only the fields the screen needs, so extra fields from FastAPI never reach the client.
 - Tailwind CSS. The only stylesheet is `src/app/globals.css` (tokens for colors, fonts, radii, light and dark);
   no CSS modules or other `.css` files.
 - `src/components/ui/`: shadcn/ui components. Use the registry component when it exists; build our own only when
@@ -51,7 +53,7 @@ e2e/                      Playwright (apps/web/e2e)
   into the client.
 - Keep types light: infer from Zod schemas and component props; no interfaces or prop types that only forward
   values, and no prop drilling (fetch on the server where the data is used).
-- Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of `PageClient`;
+- Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of the `*PageClient.tsx` files;
   Storybook stories for every `components/ui` and `components/features` component (states: default, loading,
   error, empty, disabled); Playwright for user flows end to end (360px and desktop).
 
@@ -89,7 +91,7 @@ Create apps/web with Next.js (App Router, src/ dir), TypeScript strict, pnpm, ES
    Referrer-Policy; poweredByHeader false.
 2. Server-only API client (src/lib/api.ts, import "server-only") that reads API_URL from env, sets a timeout and
    validates responses with Zod.
-3. Home route as page.tsx + PageClient.tsx that shows the API /health/ready status.
+3. Home route as page.tsx + HomePageClient.tsx that shows the API /health/ready status.
 4. apps/web/.env.example with API_URL (no value). Scripts: dev, build, lint, typecheck, test, and check (all).
 5. Add the web commands to the README table.
 Done when pnpm check passes and the README roadmap marks 0.4 done. Commit: feat(web): Next.js skeleton.
