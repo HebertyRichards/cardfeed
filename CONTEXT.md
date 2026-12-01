@@ -49,7 +49,8 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`, `review`). A review is due from 00:00 of
   its local day; the answer is only `again` (back in 10 minutes) or `good` (1 day, 3 days, then the interval
   times the ease), and a card that is not due yet answers `409 CARD_NOT_DUE`.
-- **Exceptions:** a paused account gets no queue at all (BR-010; the check lands with `billing`).
+- **Exceptions:** a paused account gets no queue at all (BR-010): the `srs` routes take `ActiveUser` from
+  `apps/api/app/modules/billing/service.py` and answer `403 ACCOUNT_PAUSED`.
 
 ### BR-004: Level exam only after finishing the level
 
@@ -92,7 +93,7 @@ implements the rule checks the path and removes the mark in the same change.
   - VIP: 10 per calendar day, resetting at 00:00 in the user's time zone;
   - Free: 10 per week, resetting at 00:00 on the weekday the account was created (`free_reset_weekday`, 0 to 6,
     set at sign-up and never changed by the client);
-  - paused account: 0.
+  - paused account: 0 (the quota module reads it from `billing.service.account_state`).
   - Promotional credits live in a separate balance (`promo_audio_credits`) with an expiry, without touching the
     base quota.
 - **Why:** owner's decision to control AI cost. A rolling 24h window is not allowed: a fixed reset time is
@@ -114,10 +115,22 @@ implements the rule checks the path and removes the mark in the same change.
   paused the account is frozen: no feed, cards, exams or AI, only the account panel, invoices and data-protection
   requests. Resuming is accepted only after 15 days (`min_resume_at`); before that the server answers
   `409 PAUSE_MIN_DURATION_NOT_REACHED`. At 6 months (`max_resume_at`) the account resumes on its own, with an
-  email 7 days and 24 hours before. On resume, every card's `due_at` is pushed forward by the frozen days.
+  email 7 days and 24 hours before. On resume, every card's `due_at` is pushed forward by the frozen time.
 - **Why:** owner's decision (retention). Freezing everything stops the pause from being used as a free plan;
   shifting `due_at` avoids an avalanche of overdue reviews on return.
-- **Enforced in:** `apps/api/app/modules/billing/` (todo), including the daily auto-resume job.
+- **Decisions:** an open exam attempt, in any language, blocks the pause with `409 EXAM_ATTEMPT_OPEN`. The
+  frozen time is the exact duration from `paused_at` to the resume. `max_resume_at` is 6 calendar months in the
+  user's time zone, with the day clamped to the month's end (Aug 31 → Feb 28). A new pause needs at least 30
+  days since the last resume; before that, and on the Free plan, the server answers `403 PAUSE_NOT_ALLOWED`.
+- **Auto-resume:** when `max_resume_at` passes, the account resumes as of `max_resume_at` (not the moment it
+  runs), on the spot at the next study request or `GET /billing/status`, or in the daily job, whichever comes
+  first. Both paths lock the open pause and re-check it in the transaction that shifts `due_at`, so a pause is
+  never resumed twice.
+- **Enforced in:** `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `ActiveUser` on the `srs`,
+  `exams` and card report routes, `account_state`); `apps/api/app/modules/billing/job.py` (daily auto-resume
+  and the 7-day and 24-hour notices, whose email lands with the email provider); `due_at` moves through
+  `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
+  pause per user. Every pause and resume deletes the Redis key `user:{id}:entitlement`.
 
 ### BR-011: 7-day right of withdrawal
 

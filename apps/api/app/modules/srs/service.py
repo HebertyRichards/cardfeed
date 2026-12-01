@@ -227,3 +227,15 @@ async def promote(
     )
     if result.rowcount != 1:  # type: ignore[attr-defined]
         raise AppError(ErrorCode.CONFLICT)
+
+
+async def shift_due(db: AsyncSession, deltas: dict[uuid.UUID, timedelta]) -> None:
+    """Pushes every card of each user forward by that user's delta, without committing (BR-010 resume)."""
+    if not deltas:
+        return
+    rows = await db.execute(
+        select(CardState.id, CardState.user_id, CardState.due_at).where(CardState.user_id.in_(deltas))
+    )
+    values = [{"id": id_, "due_at": due_at + deltas[user_id]} for id_, user_id, due_at in rows]
+    if values:
+        await db.execute(update(CardState), values)

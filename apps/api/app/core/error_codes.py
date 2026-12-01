@@ -42,6 +42,12 @@ class ErrorCode(StrEnum):
     EXAM_ALREADY_SUBMITTED = "EXAM_ALREADY_SUBMITTED"
     CARD_INCOMPLETE = "CARD_INCOMPLETE"
     LEVEL_BANDS_MISSING = "LEVEL_BANDS_MISSING"
+    ACCOUNT_PAUSED = "ACCOUNT_PAUSED"
+    PAUSE_NOT_ALLOWED = "PAUSE_NOT_ALLOWED"
+    ALREADY_PAUSED = "ALREADY_PAUSED"
+    NOT_PAUSED = "NOT_PAUSED"
+    PAUSE_MIN_DURATION_NOT_REACHED = "PAUSE_MIN_DURATION_NOT_REACHED"
+    EXAM_ATTEMPT_OPEN = "EXAM_ATTEMPT_OPEN"
 
 
 class ErrorSpec(NamedTuple):
@@ -81,6 +87,12 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.EXAM_ALREADY_SUBMITTED: ErrorSpec(409, T.CONFLICT, "This attempt was already submitted"),
     E.CARD_INCOMPLETE: ErrorSpec(409, T.CONFLICT, "Add the example and the translation before publishing"),
     E.LEVEL_BANDS_MISSING: ErrorSpec(409, T.CONFLICT, "Set the level bands of this language first"),
+    E.ACCOUNT_PAUSED: ErrorSpec(403, T.PERMISSION, "This account is paused; resume it to study"),
+    E.PAUSE_NOT_ALLOWED: ErrorSpec(403, T.PERMISSION, "This account can't be paused now"),
+    E.ALREADY_PAUSED: ErrorSpec(409, T.CONFLICT, "This account is already paused"),
+    E.NOT_PAUSED: ErrorSpec(409, T.CONFLICT, "This account is not paused"),
+    E.PAUSE_MIN_DURATION_NOT_REACHED: ErrorSpec(409, T.CONFLICT, "A pause can only end after 15 days"),
+    E.EXAM_ATTEMPT_OPEN: ErrorSpec(409, T.CONFLICT, "Finish the open exam before pausing"),
 }
 
 GENERIC_BY_STATUS = {

@@ -9,6 +9,7 @@ from sqlalchemy import create_engine
 
 import app.core.redis.session
 import app.modules.auth.models
+import app.modules.billing.models
 import app.modules.curriculum.models
 import app.modules.exams.models
 import app.modules.srs.models

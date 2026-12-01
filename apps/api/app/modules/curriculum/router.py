@@ -8,7 +8,8 @@ from app.core.db import get_session
 from app.core.ratelimit import enforce
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
-from app.modules.auth.service import AdminUser, CurrentUser
+from app.modules.auth.service import AdminUser
+from app.modules.billing.service import ActiveUser
 from app.modules.curriculum import service
 from app.modules.curriculum.models import CardStatus, Level
 from app.modules.curriculum.schemas import (
@@ -167,7 +168,7 @@ async def drop_card(card_id: uuid.UUID, _: AdminUser, db: Db) -> AdminCardOut:
     description="Any learner. Flags a published card for an admin (wrong translation, odd example); the card "
     "stays published. No free text is taken. Limited to 20 reports a day per user.",
 )
-async def report_card(card_id: uuid.UUID, user: CurrentUser, db: Db, redis: RedisDep) -> None:
+async def report_card(card_id: uuid.UUID, user: ActiveUser, db: Db, redis: RedisDep) -> None:
     await enforce(redis, [(f"card-report:{user.id}", 20, 24 * 3600)])
     await service.report(db, card_id)
 

@@ -38,8 +38,10 @@ async def take(redis: Redis, key: str) -> str | None:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
 
 
-async def delete(redis: Redis, key: str) -> None:
+async def delete(redis: Redis, *keys: str) -> None:
+    if not keys:
+        return
     try:
-        await redis.delete(key)
+        await redis.delete(*keys)
     except RedisError as exc:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
