@@ -1,29 +1,42 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 type: software
 ---
 
-# 5. Next.js como BFF e API Python privada
+# 5. Next.js como BFF; API Python privada
 
-## Context
+## Contexto
 
-What forces this decision: the problem, and the constraints (law, budget, hosting, deadline, partner contract).
+O frontend web é Next.js (App Router) e, no futuro, haverá um app mobile. Regras de cota, prova e plano não
+podem ficar no cliente, e um navegador que chama a API direto exige CORS e token acessível ao JavaScript.
 
-## Decision
+## Decisão
 
-What we will do.
+- **Navegador:** fala só com o servidor do Next.js, que guarda a sessão em cookie `HttpOnly` e chama a API Python
+  pela rede privada do Railway.
+- **Rotas:** toda rota tem `page.tsx` (Server Component, carrega a sessão e os dados iniciais) e `PageClient.tsx`
+  (Client Component com `"use client"`).
+- **API:** não fica exposta à internet nesta fase.
+- **Mobile:** quando chegar, a API ganha uma entrada pública com sessão por token opaco guardado no
+  `expo-secure-store` (ADR 0007).
 
-## Alternatives
+## Alternativas
 
-- **Option:** why it was not chosen.
+- **SPA chamando a API direto:** uma camada a menos, mas com CORS, token no navegador e a API exposta desde o
+  primeiro dia.
+- **Backend todo em Next.js:** um runtime só, mas a IA, o SRS e os jobs ficam melhor em Python, e a API já precisa
+  existir para o mobile.
 
-## Trade-offs
+## Custos e ganhos
 
-- **We gain:**
-- **We pay:**
-- **The rejected option would cost:**
+- **Ganhamos:** sem CORS e sem token no JavaScript; o frontend não vê segredo nem gabarito.
+- **Pagamos:** um salto de rede a mais por requisição e duas camadas para manter em sincronia (os tipos da API no
+  TypeScript).
+- **A opção rejeitada custaria:** superfície de ataque maior (SPA) ou lógica de domínio dividida entre dois
+  backends (só Next).
 
-## Consequences
+## Consequências
 
-What changes in code and operations, and what would make us revisit this decision.
+O `QueryClient` do TanStack Query é criado por requisição no servidor e limpo (`clear()`) no logout e no 401.
+Revisitar quando o mobile exigir a API pública.

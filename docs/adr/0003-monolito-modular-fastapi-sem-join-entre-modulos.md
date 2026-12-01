@@ -1,29 +1,41 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 type: software
 ---
 
-# 3. Monolito modular FastAPI sem JOIN entre modulos
+# 3. Monólito modular FastAPI, sem JOIN entre módulos
 
-## Context
+## Contexto
 
-What forces this decision: the problem, and the constraints (law, budget, hosting, deadline, partner contract).
+O MVP é de uso pessoal, mas o domínio já prevê planos, cotas e um módulo de IA com I/O pesado que pode precisar
+escalar sozinho com 100+ usuários.
 
-## Decision
+## Decisão
 
-What we will do.
+Um único processo FastAPI, sem estado em memória (sessão, cota e circuit breaker ficam no Redis), dividido em
+módulos em `apps/api/app/modules/`: `auth`, `curriculum`, `srs`, `exams`, `feed`, `ai_audio`, `quota` e
+`billing`.
 
-## Alternatives
+- Cada módulo é dono das próprias tabelas.
+- Um módulo não faz `JOIN` com tabela de outro nem importa model de outro: chama o serviço público dele
+  (`modules/<nome>/service.py`).
+- Assim o `ai_audio` pode virar um serviço separado sem reescrever os outros.
 
-- **Option:** why it was not chosen.
+## Alternativas
 
-## Trade-offs
+- **Microsserviços desde já:** rede, deploy e observabilidade multiplicados para um usuário só.
+- **Monólito sem fronteiras:** mais rápido no começo, mas extrair o módulo de IA depois exigiria desfazer JOINs
+  espalhados.
 
-- **We gain:**
-- **We pay:**
-- **The rejected option would cost:**
+## Custos e ganhos
 
-## Consequences
+- **Ganhamos:** um deploy só hoje e um caminho de extração claro amanhã.
+- **Pagamos:** algumas consultas viram duas (ex.: buscar os cards e depois o estado SRS com `WHERE id IN (...)`),
+  um pouco mais lentas que um JOIN.
+- **A opção rejeitada custaria:** infra de microsserviços sem necessidade, ou uma reescrita na hora de escalar.
 
-What changes in code and operations, and what would make us revisit this decision.
+## Consequências
+
+A revisão de código recusa import de `app.modules.<outro>.models`. Revisitar se a separação custar desempenho
+medido num caso real.

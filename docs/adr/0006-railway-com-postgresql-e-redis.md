@@ -1,29 +1,41 @@
 ---
-status: proposed
+status: accepted
 date: 2026-11-30
 type: software
 ---
 
 # 6. Railway com PostgreSQL e Redis
 
-## Context
+## Contexto
 
-What forces this decision: the problem, and the constraints (law, budget, hosting, deadline, partner contract).
+A API precisa de PostgreSQL (transações com lock na prova e no billing), Redis (cotas atômicas, rate limit,
+circuit breaker, sessões) e um storage de arquivos para os áudios. O dono não quer administrar servidor nesta
+fase.
 
-## Decision
+## Decisão
 
-What we will do.
+- **Produção:** Railway, com um serviço por app (`apps/api`, `apps/web`) construído pelo `Dockerfile` de cada um,
+  mais PostgreSQL e Redis gerenciados pelo Railway.
+- **Áudios:** storage compatível com S3. No desenvolvimento é o MinIO; o de produção é escolhido quando o áudio
+  for implementado.
+- **Ollama:** só no desenvolvimento, na máquina do dono.
+- **Desenvolvimento:** o `compose.yaml` da raiz sobe PostgreSQL, Redis, MinIO e, com o perfil `local-ai`, o
+  Ollama, todos presos a `127.0.0.1`.
 
-## Alternatives
+## Alternativas
 
-- **Option:** why it was not chosen.
+- **VPS (ex.: Hostinger):** roda tudo, inclusive o Ollama, por preço fixo, mas backup, TLS, atualizações e
+  segurança do servidor ficam com o dono.
+- **Hospedagem compartilhada PHP:** não roda FastAPI nem Redis.
 
-## Trade-offs
+## Custos e ganhos
 
-- **We gain:**
-- **We pay:**
-- **The rejected option would cost:**
+- **Ganhamos:** banco, Redis, TLS e deploy gerenciados, sem servidor para atualizar.
+- **Pagamos:** custo por uso que cresce com os usuários; Ollama fora da produção; o Nginx do plano original vira o
+  roteamento do próprio Railway, sem regras finas de Ingress.
+- **A opção rejeitada custaria:** horas de operação de servidor por mês (VPS).
 
-## Consequences
+## Consequências
 
-What changes in code and operations, and what would make us revisit this decision.
+Revisitar quando o custo mensal do Railway passar o de uma VPS com operação terceirizada, ou se o Ollama precisar
+rodar em produção.
