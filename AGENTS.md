@@ -88,5 +88,4 @@ e2e/                      Playwright (apps/web/e2e)
 - Never read, print or commit `.env`. Secrets only in env vars.
 - Fail closed on login, session, permission, CSRF, quota, pause and exam checks.
 - Docs and code in English. Don't mention other projects or repositories in this repo's docs.
-- One commit per step, Conventional Commits, no `Co-Authored-By` line; stage only your own files, never
-  `git add -A`. Update the step status in the docs/PRD.md release plan in the same commit.
+- Update the step status in the docs/PRD.md release plan.

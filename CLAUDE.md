@@ -10,7 +10,7 @@ You own the security and domain core of the backend: `auth`, `srs`, `exams`, `qu
 plus infra (`compose.yaml`, Dockerfiles, CI) and the security review of anything Antigravity ships in the backend
 (`curriculum`, `feed`). The frontend (`apps/web`) belongs to Antigravity; write the task for it in
 [GEMINI.md](GEMINI.md) instead of building screens yourself. If a task forces a change in a module you don't own,
-make the smallest change and say why in the commit.
+make the smallest change and say why.
 
 What must never break: exam grading and promotion (BR-005), quota limits (BR-008) and the pause lock (BR-010).
 All three are decided only on the server and fail closed.
@@ -66,5 +66,4 @@ Commands are in the README table. Run `make check` from `apps/api` with the virt
 
 - `make check` passes in `apps/api` (lint, types, tests, `pip-audit`) once it exists.
 - New or changed rules are in CONTEXT.md; hard-to-undo choices have an ADR in `docs/adr/`.
-- The step status in the docs/PRD.md release plan is updated in the same commit.
-- One commit per step, Conventional Commits (`type(area): summary`), no `Co-Authored-By` line.
+- The step status in the docs/PRD.md release plan is updated.

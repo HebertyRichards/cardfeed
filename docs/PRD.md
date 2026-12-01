@@ -79,7 +79,7 @@ A language app where studying feels like scrolling a social network:
 
 ## Release plan
 
-Steps in order. A step is set to `done` in the same commit that finishes it.
+Steps in order. A step is set to `done` when it is finished.
 
 | # | Step | Rules | Status |
 |---|---|---|---|

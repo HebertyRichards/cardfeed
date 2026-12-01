@@ -92,5 +92,4 @@ e2e/                      Playwright (apps/web/e2e)
 - Every new `components/ui` and `components/features` component has its stories; user flows have a Playwright
   test at 360px and desktop.
 - New or changed rules are in CONTEXT.md; hard-to-undo choices have an ADR in `docs/adr/`.
-- The step status in the docs/PRD.md release plan is updated in the same commit.
-- One commit per step, Conventional Commits (`type(area): summary`), no `Co-Authored-By` line.
+- The step status in the docs/PRD.md release plan is updated.
