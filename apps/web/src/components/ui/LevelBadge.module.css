@@ -1,0 +1,67 @@
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  border-radius: var(--radius-full);
+  font-weight: var(--weight-bold);
+  letter-spacing: 0.02em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.sm {
+  padding: 0.25rem 0.5rem;
+  font-size: var(--text-xs);
+}
+
+.md {
+  padding: 0.35rem 0.7rem;
+  font-size: var(--text-sm);
+}
+
+.language {
+  font-weight: var(--weight-medium);
+  opacity: 0.85;
+}
+
+.A1 {
+  background: var(--color-level-a1-bg);
+  color: var(--color-level-a1-text);
+}
+
+.A2 {
+  background: var(--color-level-a2-bg);
+  color: var(--color-level-a2-text);
+}
+
+.B1 {
+  background: var(--color-level-b1-bg);
+  color: var(--color-level-b1-text);
+}
+
+.B2 {
+  background: var(--color-level-b2-bg);
+  color: var(--color-level-b2-text);
+}
+
+.C1 {
+  background: var(--color-level-c1-bg);
+  color: var(--color-level-c1-text);
+}
+
+.C2 {
+  background: var(--color-level-c2-bg);
+  color: var(--color-level-c2-text);
+}
+
+.loading {
+  min-width: 3rem;
+  min-height: 1.5rem;
+  background: var(--skeleton-base);
+  color: transparent;
+  animation: cf-pulse 1.3s ease-in-out infinite;
+}
+
+.disabled {
+  opacity: 0.5;
+}
