@@ -8,7 +8,7 @@ checks do app passando e um commit por etapa. Regras citadas como BR-xxx estão 
 | # | Etapa | Dono | Estado |
 |---|---|---|---|
 | 0.1 | Docs: `AGENTS.md`, `CONTEXT.md`, ADRs 0001 a 0008 | Claude | feito |
-| 0.2 | Infra de dev: `compose.yaml` (PostgreSQL, Redis, MinIO, Ollama opcional), Nginx de dev | Claude | a fazer |
+| 0.2 | Infra de dev: `compose.yaml` (PostgreSQL, Redis, Ollama opcional) | Claude | feito |
 | 0.3 | API: esqueleto FastAPI, health, erros padronizados, interface de IA (Groq, Gemini, Ollama), Dockerfile | Claude | a fazer |
 | 0.4 | Web: esqueleto Next.js com `page.tsx` + `PageClient.tsx`, TypeScript estrito, headers de segurança | Claude | a fazer |
 
@@ -29,7 +29,7 @@ checks do app passando e um commit por etapa. Regras citadas como BR-xxx estão 
 
 | # | Etapa | Dono | Regras |
 |---|---|---|---|
-| 2.1 | Storage S3 (MinIO no dev), `audio_asset_id`, geração do áudio de catálogo | Claude | BR-007 |
+| 2.1 | Escolha do storage S3 (dev e produção), `audio_asset_id`, geração do áudio de catálogo | Claude | BR-007 |
 | 2.2 | `quota`: script Lua, reset às 00:00 no fuso, Free semanal, créditos promocionais | Claude | BR-008, ADR 0008 |
 | 2.3 | `ai_audio`: Prompt Guard (entrada e saída), TTS e STT por provedor, circuit breaker no Redis | Claude | ADR 0004 |
 | 2.4 | `feed`: comentários e chat com a IA | Antigravity (rotas) + Claude (revisão de segurança) | BR-008 |

@@ -27,11 +27,11 @@ Cada app roda de dentro da própria pasta. Desenvolvimento local precisa do Dock
 
 | Tarefa | Comando |
 |---|---|
-| Subir PostgreSQL, Redis e MinIO | `docker compose up -d --wait` (raiz; só em `127.0.0.1`) |
+| Subir PostgreSQL e Redis | copie `.env.example` para `.env`, preencha as senhas e rode `docker compose up -d --wait` (raiz; só em `127.0.0.1`) |
 | O mesmo, com Ollama | `docker compose --profile local-ai up -d --wait` |
 | Conferir os docs | `python ~/.claude/skills/project-init/scripts/project_docs.py check .` |
 
-Os comandos da API e do web entram nesta tabela quando cada app existir; só entra comando que já rodou.
+Os comandos do `compose.yaml` ainda não rodaram numa máquina com Docker; confira-os na primeira vez. Os comandos da API e do web entram aqui quando cada app existir.
 
 ## Layout
 
@@ -41,7 +41,6 @@ Os comandos da API e do web entram nesta tabela quando cada app existir; só ent
 - `apps/web/src/components/ui/`: primitivos reutilizáveis (`Button`, `AudioPlayer`, `LevelBadge`...).
 - `apps/web/src/components/features/`: composições de domínio (`CardPost`, `StoryReviewDeck`,
   `LevelExamRunner`, `PausedAccountBanner`...).
-- `infra/`: configuração de dev (Nginx que simula o Ingress). Não é usada no Railway.
 
 ## Regras que não aparecem no código
 

@@ -16,11 +16,10 @@ fase.
 
 - **Produção:** Railway, com um serviço por app (`apps/api`, `apps/web`) construído pelo `Dockerfile` de cada um,
   mais PostgreSQL e Redis gerenciados pelo Railway.
-- **Áudios:** storage compatível com S3. No desenvolvimento é o MinIO; o de produção é escolhido quando o áudio
-  for implementado.
+- **Áudios:** storage compatível com S3, escolhido (dev e produção) na etapa 2.1, quando o áudio entrar.
 - **Ollama:** só no desenvolvimento, na máquina do dono.
-- **Desenvolvimento:** o `compose.yaml` da raiz sobe PostgreSQL, Redis, MinIO e, com o perfil `local-ai`, o
-  Ollama, todos presos a `127.0.0.1`.
+- **Desenvolvimento:** o `compose.yaml` da raiz sobe PostgreSQL e Redis e, com o perfil `local-ai`, o Ollama,
+  todos presos a `127.0.0.1`. Sem Nginx local: o roteamento de produção é o do Railway.
 
 ## Alternativas
 

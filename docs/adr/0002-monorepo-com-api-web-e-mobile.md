@@ -19,8 +19,7 @@ Um repositório só:
 - `apps/web`: Next.js;
 - `apps/mobile`: entra quando o app mobile começar.
 
-Cada app tem as próprias dependências e o próprio lockfile. A infra de dev fica na raiz (`compose.yaml`,
-`infra/`).
+Cada app tem as próprias dependências e o próprio lockfile. A infra de dev fica na raiz (`compose.yaml`).
 
 ## Alternativas
 
