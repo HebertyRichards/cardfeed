@@ -39,7 +39,7 @@ Each app runs from its own folder. Local services need Docker.
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
 | API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
-| API: daily job | `python -m app.modules.billing.job` once a day (pause auto-resume and notices, BR-010); on Railway it runs as a cron service with the API image |
+| API: daily job | `python -m app.modules.billing.job` once a day (pause auto-resume and notices, BR-010); on Railway it runs as a cron service with the API image and the same `DATABASE_URL`, `REDIS_URL`, `RESEND_API_KEY` and `EMAIL_FROM` |
 | Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts and checks 50 cards, repeat), `GET .../cards?flagged=true` to review flagged ones, then `POST /curriculum/{language}/{level}/publish` (ADR 0008, ADR 0010) |
 | Email | set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend); without a key, dev logs the message and other environments send nothing |
 | Audio bucket | create a Railway bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0014); without them audio is off |

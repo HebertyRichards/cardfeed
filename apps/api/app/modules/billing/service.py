@@ -12,11 +12,12 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session, utcnow
+from app.core.email import Mailer
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
 from app.core.redis.session import RedisDep
-from app.modules.auth.service import CurrentUser, User, VerifiedUser
+from app.modules.auth.service import CurrentUser, User, VerifiedUser, contacts
 from app.modules.billing.models import Pause
 from app.modules.billing.schemas import PauseStatusOut
 from app.modules.exams import service as exams
@@ -196,9 +197,17 @@ async def account_state(db: AsyncSession, user: User) -> AccountState:
     return AccountState(plan=user.plan.value, paused=max_resume_at is not None and utcnow() < max_resume_at)
 
 
-async def send_pause_notice(user_id: uuid.UUID, kind: NoticeKind, max_resume_at: datetime) -> None:
-    # No email provider yet; only the id and kind are logged, never the address.
-    logger.info("pause notice not sent (no email provider) user_id=%s kind=%s", user_id, kind)
+async def send_pause_notice(
+    mailer: Mailer, email: str, time_zone: str, kind: NoticeKind, max_resume_at: datetime
+) -> bool:
+    when = max_resume_at.astimezone(ZoneInfo(time_zone)).strftime("%Y-%m-%d %H:%M")
+    left = "7 days" if kind == "7d" else "24 hours"
+    return await mailer.send(
+        email,
+        f"Your pause ends in {left}",
+        f"Your cardfeed pause ends on {when} ({time_zone}). The account resumes on its own then, and your "
+        "review dates move forward by the paused time.\nYou can resume earlier from your account page.",
+    )
 
 
 async def _auto_resume(db: AsyncSession, redis: Redis, now: datetime) -> int:
@@ -222,7 +231,7 @@ async def _auto_resume(db: AsyncSession, redis: Redis, now: datetime) -> int:
         resumed += len(rows)
 
 
-async def _send_notices(db: AsyncSession, now: datetime) -> int:
+async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
     sent = 0
     after: uuid.UUID | None = None
     while True:
@@ -253,14 +262,15 @@ async def _send_notices(db: AsyncSession, now: datetime) -> int:
         if not rows:
             return sent
         after = rows[-1].id
+        people = await contacts(db, [row.user_id for row in rows])
         marks: list[dict[str, object]] = []
         for row in rows:
             last_day = row.notice_24h_sent_at is None and row.max_resume_at <= now + NOTICE_24H
             kind: NoticeKind = "24h" if last_day else "7d"
-            try:
-                await send_pause_notice(row.user_id, kind, row.max_resume_at)
-            except Exception:
-                logger.exception("pause notice failed user_id=%s kind=%s", row.user_id, kind)
+            person = people.get(row.user_id)
+            # Only a notice that went out is marked; a failed one is tried again by the next run.
+            if person is None or not await send_pause_notice(mailer, *person, kind, row.max_resume_at):
+                logger.warning("pause notice not sent user_id=%s kind=%s", row.user_id, kind)
                 continue
             if last_day:
                 seven = row.notice_7d_sent_at or now
@@ -273,8 +283,8 @@ async def _send_notices(db: AsyncSession, now: datetime) -> int:
         sent += len(marks)
 
 
-async def run_daily(db: AsyncSession, redis: Redis, now: datetime) -> None:
+async def run_daily(db: AsyncSession, redis: Redis, mailer: Mailer, now: datetime) -> None:
     """Daily job (BR-010): resumes pauses past `max_resume_at`, then sends the 7-day and 24-hour notices."""
     resumed = await _auto_resume(db, redis, now)
-    notices = await _send_notices(db, now)
+    notices = await _send_notices(db, mailer, now)
     logger.info("billing daily job resumed=%d notices=%d", resumed, notices)

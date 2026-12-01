@@ -130,7 +130,8 @@ implements the rule checks the path and removes the mark in the same change.
   never resumed twice.
 - **Enforced in:** `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `ActiveUser` on the `srs`,
   `exams` and card report routes, `account_state`); `apps/api/app/modules/billing/job.py` (daily auto-resume
-  and the 7-day and 24-hour notices, whose email lands with the email provider); `due_at` moves through
+  and the 7-day and 24-hour notices by email through `app/core/email.py`; a notice that fails stays unmarked
+  and the next run tries again); `due_at` moves through
   `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
   pause per user. Every pause and resume deletes the Redis key `user:{id}:entitlement`.
 

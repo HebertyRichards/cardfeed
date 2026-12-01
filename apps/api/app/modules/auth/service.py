@@ -193,6 +193,14 @@ async def confirm_email(db: AsyncSession, redis: Redis, raw_token: str) -> None:
         await db.commit()
 
 
+async def contacts(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, tuple[str, str]]:
+    """Email and time zone per user in one query, for jobs that write to many users."""
+    if not user_ids:
+        return {}
+    rows = await db.execute(select(User.id, User.email, User.time_zone).where(User.id.in_(user_ids)))
+    return {id_: (email, time_zone) for id_, email, time_zone in rows}
+
+
 async def change_time_zone(db: AsyncSession, user: User, time_zone: str) -> User:
     _check_time_zone(time_zone)
     if time_zone == user.time_zone:

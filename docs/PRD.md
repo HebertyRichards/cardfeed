@@ -130,8 +130,8 @@ Steps in order. A step is set to `done` when it is finished.
 | 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008, BR-019 | done |
 | 2.7 | Screens: personal words (add, list, delete) and the personal tag on cards | ADR 0008 | done |
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | todo |
-| 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | todo |
-| 3.3 | Pause modal and paused-account banner | BR-010 | todo |
+| 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | done |
+| 3.3 | Pause modal and paused-account banner | BR-010 | done |
 | 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-008, BR-012 | todo |
 | 3.5 | Admin console screens and the in-app "what's new" from the changelog | — | todo |
 | 4.1 | Rename Curriculum to official deck in code: module, schemas, routes, web and i18n; table names stay | ADR 0011 | todo |
