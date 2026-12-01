@@ -48,6 +48,7 @@ class ErrorCode(StrEnum):
     AI_LIMIT_REACHED = "AI_LIMIT_REACHED"
     AI_UNAVAILABLE = "AI_UNAVAILABLE"
     WORD_EXISTS = "WORD_EXISTS"
+    STORAGE_UNAVAILABLE = "STORAGE_UNAVAILABLE"
 
 
 class ErrorSpec(NamedTuple):
@@ -93,6 +94,7 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.AI_LIMIT_REACHED: ErrorSpec(429, T.RATE_LIMIT, "Today's limit is used up; it resets at midnight"),
     E.AI_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "The tutor is unavailable, try again in a few minutes"),
     E.WORD_EXISTS: ErrorSpec(409, T.CONFLICT, "This word is already in your words"),
+    E.STORAGE_UNAVAILABLE: ErrorSpec(503, T.UNAVAILABLE, "Audio is unavailable, try again later"),
 }
 
 GENERIC_BY_STATUS = {

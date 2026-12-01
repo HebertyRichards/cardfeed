@@ -14,6 +14,8 @@ class StudyCardOut(BaseModel):
     example: str
     example_back: str
     usage_note: str | None
+    audio_asset_id: uuid.UUID | None = None
+    example_audio_asset_id: uuid.UUID | None = None
 
 
 class TodayOut(BaseModel):

@@ -115,6 +115,8 @@ class CardOut(BaseModel):
     example_back: str
     usage_note: str | None
     part_of_speech: str | None
+    audio_asset_id: uuid.UUID | None = None
+    example_audio_asset_id: uuid.UUID | None = None
 
 
 class AdminCardOut(BaseModel):

@@ -133,6 +133,8 @@ def _card_out(card: Card, tr: CardTranslation) -> CardOut:
         example_back=tr.example_back or "",
         usage_note=tr.usage_note,
         part_of_speech=card.part_of_speech,
+        audio_asset_id=card.audio_asset_id,
+        example_audio_asset_id=card.example_audio_asset_id,
     )
 
 

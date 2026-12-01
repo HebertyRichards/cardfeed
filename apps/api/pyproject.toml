@@ -23,5 +23,10 @@ strict = true
 plugins = ["pydantic.mypy"]
 exclude = ["alembic/"]
 
+# boto3 ships without type hints; only app/core/storage.py touches it.
+[[tool.mypy.overrides]]
+module = ["boto3", "botocore.*"]
+ignore_missing_imports = true
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

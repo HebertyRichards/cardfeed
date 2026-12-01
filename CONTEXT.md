@@ -80,7 +80,9 @@ implements the rule checks the path and removes the mark in the same change.
 - **Rule:** audio for curriculum cards (new cards, reviews, replays and exam listening questions) is generated
   once per card and served from storage; it never counts against the user's AI quota.
 - **Why:** it is shared content; charging quota for it would punish basic study.
-- **Enforced in:** `apps/api/app/modules/curriculum/` and `apps/api/app/modules/quota/` (todo).
+- **Enforced in:** `apps/api/app/modules/ai_audio/` (`audio_assets` without an owner, played by
+  `GET /audio/{audio_asset_id}`, ADR 0011), the ids on `curriculum` cards and `apps/api/app/modules/quota/`
+  (todo).
 
 ### BR-008: Dynamic AI audio quota
 

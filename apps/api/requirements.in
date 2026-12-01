@@ -1,6 +1,7 @@
 alembic
 argon2-cffi
 asyncpg
+boto3
 email-validator
 fastapi
 httpx

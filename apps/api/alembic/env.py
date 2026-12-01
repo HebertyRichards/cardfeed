@@ -5,6 +5,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 # Import each module's models here as they are created, so autogenerate sees them.
+import app.modules.ai_audio.models
 import app.modules.auth.models
 import app.modules.curriculum.models
 import app.modules.exams.models

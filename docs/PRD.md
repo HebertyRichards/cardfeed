@@ -101,9 +101,9 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
 | 1.12 | `auth`: email through Resend, password reset, password and email change, sign out other sessions | BR-017 | done |
 | 1.13 | Screens: forgot and reset password, account page (change password and email), confirm new email | BR-017 | todo |
-| 2.1 | S3 storage choice, `audio_asset_id`, catalog audio generation | BR-007 | todo |
+| 2.1 | Railway bucket, `audio_assets`, `audio_asset_id` on cards, presigned playback route | BR-007, ADR 0011 | done |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
-| 2.3 | `ai_audio`: prompt guard, TTS/STT per provider, circuit breaker | ADR 0003 | todo |
+| 2.3 | `ai_audio`: TTS/STT per provider, catalog audio generation, circuit breaker (prompt guard done in 2.4) | ADR 0003, BR-007 | todo |
 | 2.4 | `feed`: private tutor thread per card (text), prompt guard, daily limit per plan, usage route | BR-013, BR-016 | done |
 | 2.5 | Quota badge, comment drawer, AI-down states | — | todo |
 | 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008, BR-016 | done |

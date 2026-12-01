@@ -39,6 +39,7 @@ Each app runs from its own folder. Local services need Docker.
 | API: all checks | `make check` (ruff, mypy, pytest, pip-audit) |
 | Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts and checks 50 cards, repeat), `GET .../cards?flagged=true` to review flagged ones, then `POST /curriculum/{language}/{level}/publish` (ADR 0008, ADR 0010) |
 | Email | set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend); without a key, dev logs the message and other environments send nothing |
+| Audio bucket | create a Railway bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0011); without them audio is off |
 | API: update locked deps | edit `requirements*.in`, then `make lock` |
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |

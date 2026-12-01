@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 
 import app.core.redis.session
+import app.modules.ai_audio.models
 import app.modules.auth.models
 import app.modules.curriculum.models
 import app.modules.exams.models

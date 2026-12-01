@@ -190,6 +190,8 @@ async def _study_cards(
             example=c.example,
             example_back=c.example_back,
             usage_note=c.usage_note,
+            audio_asset_id=c.audio_asset_id,
+            example_audio_asset_id=c.example_audio_asset_id,
         )
         for c in await curriculum.cards_by_ids(db, card_ids)
     }

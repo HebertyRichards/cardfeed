@@ -93,6 +93,9 @@ class Card(Base):
     front: Mapped[str] = mapped_column(String(200))
     part_of_speech: Mapped[str | None] = mapped_column(String(32))
     example: Mapped[str | None] = mapped_column(String(500))
+    # Catalog audio of the word and of the example (BR-007); ids from ai_audio, no FK across modules.
+    audio_asset_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    example_audio_asset_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     status: Mapped[CardStatus] = mapped_column(
         Enum(CardStatus, name="card_status", values_callable=lambda e: [m.value for m in e]),
         default=CardStatus.draft,
