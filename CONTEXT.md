@@ -78,7 +78,7 @@ implements the rule checks the path and removes the mark in the same change.
   predictable for the user. The sign-up weekday spreads Free resets across the week and closes the gap of
   signing up on Sunday at 23:50.
 - **Enforced in:** `apps/api/app/modules/quota/` (todo): atomic Lua script in Redis with `EXPIREAT` at the next
-  local 00:00, plus a row in `audio_usage_logs`. See D-007 in [DECISIONS.md](DECISIONS.md).
+  local 00:00, plus a row in `audio_usage_logs`. See ADR 0007.
 
 ### BR-009: User time zone
 

@@ -35,7 +35,7 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  # Local models (D-003 in DECISIONS.md). Start with: docker compose --profile local-ai up -d --wait
+  # Local models (ADR 0003). Start with: docker compose --profile local-ai up -d --wait
   ollama:
     image: ollama/ollama:0.40.19
     profiles: ["local-ai"]

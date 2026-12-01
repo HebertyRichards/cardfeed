@@ -1,7 +1,7 @@
 # GEMINI.md
 
 Instructions for Antigravity in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
-[DECISIONS.md](DECISIONS.md). Steps and owners: the roadmap in [README.md](README.md).
+[docs/adr/](docs/adr/). Steps and owners: the roadmap in [README.md](README.md).
 
 ## Your scope
 
@@ -22,7 +22,7 @@ in your final message. Start a step only when every step it depends on is `done`
 
 - **The frontend only shows.** Score, quota, plan, level, dates and `due_at` come from the API; never compute or
   send them. Requests send ids and answers, nothing else.
-- The browser talks only to the Next.js server (D-004). The session id lives in an `HttpOnly` cookie; never in
+- The browser talks only to the Next.js server (ADR 0004). The session id lives in an `HttpOnly` cookie; never in
   `localStorage`, JSON or a URL. Mutations carry a CSRF token.
 - Zod validates every API response at the boundary. TypeScript `strict`, no `any`.
 - AI output is plain text: never `dangerouslySetInnerHTML` or `innerHTML`.
@@ -31,7 +31,7 @@ in your final message. Start a step only when every step it depends on is `done`
   the generic AI-template look (purple gradients, identical cards, emoji as icons).
 - User-facing text goes through i18n (pt-BR first). Code, comments and docs in English. Don't mention other
   projects or repositories in this repo's docs.
-- Backend modules you own follow D-002: own tables, public `service.py`, no JOIN into other modules' tables.
+- Backend modules you own follow ADR 0002: own tables, public `service.py`, no JOIN into other modules' tables.
 - One commit per step, Conventional Commits, no `Co-Authored-By` line. Set the step to `done` in the README
   roadmap in the same commit.
 
@@ -42,7 +42,7 @@ Paste one block at a time into a new Antigravity conversation at the repo root.
 ### 0.4 Web skeleton (after 0.3)
 
 ```text
-Read GEMINI.md, CONTEXT.md and D-004 in DECISIONS.md.
+Read GEMINI.md, CONTEXT.md and ADR 0004.
 Create apps/web with Next.js (App Router, src/ dir), TypeScript strict, pnpm, ESLint, Vitest.
 1. Security headers in next.config: CSP with frame-ancestors 'none', X-Frame-Options DENY, nosniff, HSTS,
    Referrer-Policy; poweredByHeader false.
@@ -70,7 +70,7 @@ Commit: feat(web): visual identity and UI primitives.
 ### 1.2 Session BFF (after 1.1)
 
 ```text
-Read GEMINI.md and D-004, D-005 in DECISIONS.md.
+Read GEMINI.md and ADR 0004, ADR 0005.
 1. Route handlers in src/app/api/auth/ call the API server-side and store the session id in an HttpOnly, Secure,
    SameSite=Lax cookie. The browser never receives the id in JSON.
 2. CSRF token on mutations and Origin check.
@@ -86,7 +86,7 @@ Done when pnpm check passes, login/logout work against the local API, roadmap ma
 ### 1.3 Curriculum module, backend (after 1.1)
 
 ```text
-Read GEMINI.md, CONTEXT.md (BR-001, BR-007) and D-002 in DECISIONS.md.
+Read GEMINI.md, CONTEXT.md (BR-001, BR-007) and ADR 0002.
 Create apps/api/app/modules/curriculum/.
 1. Table curriculum_cards (UUID id, language_code enum, cefr_level enum, sequence_order, front_text, back_text,
    example_text, nullable audio_asset_id), UNIQUE(language_code, cefr_level, sequence_order). Reviewed Alembic
@@ -130,7 +130,7 @@ Done when pnpm check passes and roadmap marks 1.7 done.
 ### 2.4 and 2.5 Comments and AI chat (after 2.2, 2.3; Claude reviews security before merge)
 
 ```text
-Read GEMINI.md, CONTEXT.md (BR-008) and D-003 in DECISIONS.md.
+Read GEMINI.md, CONTEXT.md (BR-008) and ADR 0003.
 1. Backend in apps/api/app/modules/feed/: user comments go through the ai_audio service (prompt guard already
    exists there; don't reimplement it). Generating reply audio uses quota through the quota service.
 2. Web: CommentDrawer on CardPost; QuotaBadge with remaining quota and next reset time from the API.

@@ -1,7 +1,7 @@
 # CLAUDE.md
 
 Instructions for Claude Code in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
-[DECISIONS.md](DECISIONS.md). Steps and owners: the roadmap in [README.md](README.md).
+[docs/adr/](docs/adr/). Steps and owners: the roadmap in [README.md](README.md).
 
 ## Your scope
 
@@ -17,13 +17,13 @@ All three are decided only on the server and fail closed.
 ## API layout
 
 - `apps/api/app/core/`: settings, DB, Redis, errors, utilities with no business rules.
-- `apps/api/app/modules/<module>/`: one module per domain (D-002). Only `service.py` is public; other modules never
+- `apps/api/app/modules/<module>/`: one module per domain (ADR 0002). Only `service.py` is public; other modules never
   import its `models` or JOIN its tables.
 
 ## Rules the code won't tell you
 
 - Read CONTEXT.md before changing behavior it covers; update it in the same change when a rule changes. Don't
-  undo a decision without a new D-xxx entry that replaces it.
+  undo a decision without a new ADR that replaces it.
 - **The server decides.** Exam score and key, level, quota, plan, status, `due_at`, `role` and pause dates are
   computed on the server. Input DTOs use `extra="forbid"` with an explicit field list.
 - **Dates** come from the server clock in the profile time zone, never from the request.
@@ -42,6 +42,6 @@ All three are decided only on the server and fail closed.
 ## Done when
 
 - `make check` passes in `apps/api` (lint, types, tests, `pip-audit`) once it exists.
-- New or changed rules are in CONTEXT.md; hard-to-undo choices are in DECISIONS.md.
+- New or changed rules are in CONTEXT.md; hard-to-undo choices have an ADR in `docs/adr/`.
 - The roadmap status in README.md is updated in the same commit.
 - One commit per step, Conventional Commits (`type(area): summary`), no `Co-Authored-By` line.
