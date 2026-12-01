@@ -231,7 +231,8 @@
     "nav": {
       "feed": "Feed",
       "review": "Repasos",
-      "exam": "Examen"
+      "exam": "Examen",
+      "account": "Cuenta"
     },
     "progress": {
       "eyebrow": "Progreso de hoy",
@@ -302,7 +303,8 @@
       "TOO_MANY_REQUESTS": "Demasiadas solicitudes. Intenta de nuevo en unos instantes.",
       "TEMPORARILY_UNAVAILABLE": "Servicio no disponible temporalmente. Intenta de nuevo en unos minutos.",
       "VALIDATION_ERROR": "No se pudo validar tu respuesta. Intenta de nuevo.",
-      "UNKNOWN_ERROR": "No se pudo cargar tu cola en este momento. Intenta de nuevo."
+      "UNKNOWN_ERROR": "No se pudo cargar tu cola en este momento. Intenta de nuevo.",
+      "ACCOUNT_PAUSED": "Tu cuenta está en pausa. Reactiva la suscripción para seguir estudiando."
     }
   },
   "exam": {
@@ -397,7 +399,85 @@
       "TOO_MANY_REQUESTS": "Demasiadas solicitudes. Intenta de nuevo en unos instantes.",
       "TEMPORARILY_UNAVAILABLE": "Servicio no disponible temporalmente. Intenta de nuevo en unos minutos.",
       "VALIDATION_ERROR": "No se pudieron validar tus respuestas. Intenta de nuevo.",
-      "UNKNOWN_ERROR": "No se pudo completar esta acción ahora. Intenta de nuevo."
+      "UNKNOWN_ERROR": "No se pudo completar esta acción ahora. Intenta de nuevo.",
+      "ACCOUNT_PAUSED": "Tu cuenta está en pausa. Reactiva la suscripción para seguir estudiando."
+    }
+  },
+  "account": {
+    "pageTitle": "Mi cuenta",
+    "description": "Consulta tu plan y gestiona la pausa de la suscripción.",
+    "eyebrow": "Cuenta",
+    "heading": "Tu cuenta",
+    "subheading": "Plan, estado de la suscripción y pausa.",
+    "loadingLabel": "Cargando datos de la cuenta...",
+    "errorTitle": "No pudimos cargar tu cuenta",
+    "retry": "Intentar de nuevo",
+    "planLabel": "Plan",
+    "planFree": "Free",
+    "planVip": "VIP",
+    "statusLabel": "Estado",
+    "statusActive": "Activa",
+    "statusPaused": "En pausa",
+    "pause": {
+      "title": "Pausar suscripción",
+      "description": "Congela tu cuenta por un tiempo sin perder tu progreso.",
+      "button": "Pausar suscripción",
+      "vipOnly": "La pausa de la suscripción es una función del plan VIP.",
+      "unavailable": "La pausa no está disponible para tu cuenta en este momento."
+    },
+    "paused": {
+      "title": "Suscripción en pausa",
+      "pausedSinceLabel": "En pausa desde",
+      "minResumeLabel": "Reactivación manual a partir del",
+      "maxResumeLabel": "Reactivación automática el",
+      "resumeButton": "Reactivar suscripción",
+      "resumingButton": "Reactivando...",
+      "resumeLockedHint": "La reactivación manual estará disponible a partir de la fecha indicada arriba."
+    },
+    "banner": {
+      "title": "Tu cuenta está en pausa",
+      "description": "El feed, las tarjetas, los exámenes y el tutor de IA quedan bloqueados hasta la reactivación.",
+      "autoResumeLabel": "Reactivación automática el"
+    },
+    "pauseDialog": {
+      "title": "¿Pausar tu suscripción?",
+      "description": "Lee los términos de la pausa antes de confirmar.",
+      "termsTitle": "Términos de la pausa",
+      "termsDraft": {
+        "noAccess": "Mientras la cuenta esté en pausa, no hay acceso al feed, las tarjetas, los repasos, los exámenes ni al tutor de IA.",
+        "accountPanelOnly": "Solo siguen disponibles el panel de la cuenta y las solicitudes sobre tus datos.",
+        "minDuration": "La reactivación manual solo es posible después de 15 días de pausa.",
+        "autoResume": "Después de 6 meses, la cuenta se reactiva automáticamente.",
+        "reviewShift": "Al reactivar, las fechas de tus repasos avanzan según el tiempo que la cuenta estuvo en pausa."
+      },
+      "minResumeLabel": "Reactivación manual a partir del",
+      "maxResumeLabel": "Reactivación automática el",
+      "acceptTerms": "Acepto los términos de la pausa",
+      "cancel": "Cancelar",
+      "confirm": "Pausar suscripción",
+      "submitting": "Pausando..."
+    },
+    "pausedNotice": {
+      "message": "Tu cuenta está en pausa. El feed, los repasos y los exámenes vuelven cuando reactives la suscripción.",
+      "link": "Ir a mi cuenta"
+    },
+    "success": {
+      "paused": "Suscripción en pausa.",
+      "resumed": "Suscripción reactivada. ¡Buen estudio!"
+    },
+    "errors": {
+      "PAUSE_NOT_ALLOWED": "La pausa está disponible solo para suscriptores VIP.",
+      "ALREADY_PAUSED": "Tu cuenta ya está en pausa.",
+      "NOT_PAUSED": "Tu cuenta no está en pausa.",
+      "PAUSE_MIN_DURATION_NOT_REACHED": "La reactivación manual aún no está disponible. Espera el período mínimo de pausa.",
+      "EXAM_ATTEMPT_OPEN": "Tienes un examen en curso. Termínalo o espera a que expire antes de pausar.",
+      "EMAIL_NOT_VERIFIED": "Confirma tu correo antes de pausar la suscripción.",
+      "UNAUTHORIZED": "Tu sesión expiró. Inicia sesión de nuevo.",
+      "FORBIDDEN": "Solicitud no autorizada. Recarga la página e intenta de nuevo.",
+      "TOO_MANY_REQUESTS": "Demasiadas solicitudes. Intenta de nuevo en un momento.",
+      "TEMPORARILY_UNAVAILABLE": "Servicio temporalmente no disponible. Intenta de nuevo en unos minutos.",
+      "VALIDATION_ERROR": "No pudimos validar tu solicitud. Intenta de nuevo.",
+      "UNKNOWN_ERROR": "No pudimos completar la acción ahora. Intenta de nuevo."
     }
   }
 }

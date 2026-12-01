@@ -32,6 +32,9 @@ async function ExamSection() {
       nav: allMessages.study.nav,
     },
     exam: allMessages.exam,
+    account: {
+      pausedNotice: allMessages.account.pausedNotice,
+    },
     ui: {
       close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,

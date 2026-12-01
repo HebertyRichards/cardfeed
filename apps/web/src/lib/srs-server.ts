@@ -27,6 +27,9 @@ export async function loadTodayQueueOnServer(nextPath: "/feed" | "/review") {
     if (error instanceof TRPCError && error.code === "UNAUTHORIZED") {
       redirect(`/login?next=${encodeURIComponent(nextPath)}`);
     }
+    if (error instanceof TRPCError && error.message === "ACCOUNT_PAUSED") {
+      redirect("/account");
+    }
     // Leave query unseeded on transient API errors so the client renders a clean error state with retry.
   }
 }

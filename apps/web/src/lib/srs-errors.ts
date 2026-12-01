@@ -1,5 +1,6 @@
 export const SRS_ERROR_CODES = [
   "CARD_NOT_DUE",
+  "ACCOUNT_PAUSED",
   "NOT_FOUND",
   "UNAUTHORIZED",
   "FORBIDDEN",

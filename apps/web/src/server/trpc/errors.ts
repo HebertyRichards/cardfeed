@@ -2,11 +2,16 @@ import "server-only";
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
 import type { AuthErrorCode } from "@/lib/auth-errors";
+import type { BillingErrorCode } from "@/lib/billing-errors";
 import type { ExamErrorCode } from "@/lib/exam-errors";
 import type { SrsErrorCode } from "@/lib/srs-errors";
 import type { ErrorCode } from "@/schema/errors";
 
-type AppErrorCode = AuthErrorCode | SrsErrorCode | ExamErrorCode;
+type AppErrorCode =
+  | AuthErrorCode
+  | SrsErrorCode
+  | ExamErrorCode
+  | BillingErrorCode;
 
 const FASTAPI_TO_TRPC: Record<
   ErrorCode,
@@ -67,6 +72,15 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "CONFLICT",
     appCode: "EXAM_ALREADY_SUBMITTED",
   },
+  ACCOUNT_PAUSED: { trpcCode: "FORBIDDEN", appCode: "ACCOUNT_PAUSED" },
+  PAUSE_NOT_ALLOWED: { trpcCode: "FORBIDDEN", appCode: "PAUSE_NOT_ALLOWED" },
+  ALREADY_PAUSED: { trpcCode: "CONFLICT", appCode: "ALREADY_PAUSED" },
+  NOT_PAUSED: { trpcCode: "CONFLICT", appCode: "NOT_PAUSED" },
+  PAUSE_MIN_DURATION_NOT_REACHED: {
+    trpcCode: "CONFLICT",
+    appCode: "PAUSE_MIN_DURATION_NOT_REACHED",
+  },
+  EXAM_ATTEMPT_OPEN: { trpcCode: "CONFLICT", appCode: "EXAM_ATTEMPT_OPEN" },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.

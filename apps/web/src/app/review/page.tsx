@@ -34,6 +34,9 @@ async function ReviewSection() {
       report: allMessages.study.report,
       errors: allMessages.study.errors,
     },
+    account: {
+      pausedNotice: allMessages.account.pausedNotice,
+    },
     ui: {
       close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,

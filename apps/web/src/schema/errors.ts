@@ -39,6 +39,12 @@ export const ErrorCodeSchema = z.enum([
   "EXAM_COOLDOWN",
   "EXAM_EXPIRED",
   "EXAM_ALREADY_SUBMITTED",
+  "ACCOUNT_PAUSED",
+  "PAUSE_NOT_ALLOWED",
+  "ALREADY_PAUSED",
+  "NOT_PAUSED",
+  "PAUSE_MIN_DURATION_NOT_REACHED",
+  "EXAM_ATTEMPT_OPEN",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 
