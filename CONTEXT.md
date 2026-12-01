@@ -48,7 +48,8 @@ implements the rule checks the path and removes the mark in the same change.
 - **Rule:** the exam to advance (e.g. A1 → A2) unlocks only when every card of the current level has been
   released and reviewed at least once.
 - **Why:** owner's decision. The exam measures what was studied; unlocking it earlier invites guessing.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo).
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (`status`, `start`), counting through
+  `srs.service.level_progress`. There is no exam after C2.
 
 ### BR-005: Pass at 75% or more, graded only on the server
 
@@ -56,15 +57,19 @@ implements the rule checks the path and removes the mark in the same change.
   with an expiry and accepts a single submission per attempt. The answer key never reaches the client. A pass
   records the attempt and promotes the level in the same transaction.
 - **Why:** owner's decision (cutoff); a key or score computed on the client can be forged.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo); `UNIQUE` on the submission by
-  `exam_attempt_id`.
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (`start`, `submit`); `UNIQUE` on
+  `exam_submissions.exam_attempt_id`. Up to 20 multiple-choice questions drawn from the level's cards
+  (meaning, reverse and fill-the-gap from the example), 30 minutes per attempt; asking to start while an attempt
+  is open returns that same attempt, and only the newest attempt of a level can be submitted. Unanswered
+  questions count as wrong. The promotion runs through `srs.service.promote` in the submission's transaction.
 
 ### BR-006: Failing keeps the level and waits 12 hours
 
 - **Rule:** below 75% the level stays, the response lists the cards to review, and a new attempt opens only 12
   hours later.
 - **Why:** owner's decision. Without a wait, the exam becomes trial and error until the questions are memorized.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (todo).
+- **Enforced in:** `apps/api/app/modules/exams/service.py` (`_retry_at`). An attempt left to expire counts
+  as a fail: the 12 hours start at its deadline, so opening and abandoning attempts can't reveal the questions.
 
 ### BR-007: Catalog audio doesn't use quota
 

@@ -36,6 +36,10 @@ class ErrorCode(StrEnum):
     GOOGLE_LOGIN_DISABLED = "GOOGLE_LOGIN_DISABLED"
     GOOGLE_LOGIN_FAILED = "GOOGLE_LOGIN_FAILED"
     CARD_NOT_DUE = "CARD_NOT_DUE"
+    EXAM_LOCKED = "EXAM_LOCKED"
+    EXAM_COOLDOWN = "EXAM_COOLDOWN"
+    EXAM_EXPIRED = "EXAM_EXPIRED"
+    EXAM_ALREADY_SUBMITTED = "EXAM_ALREADY_SUBMITTED"
 
 
 class ErrorSpec(NamedTuple):
@@ -69,6 +73,10 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.GOOGLE_LOGIN_DISABLED: ErrorSpec(503, T.UNAVAILABLE, "Google sign-in is not available"),
     E.GOOGLE_LOGIN_FAILED: ErrorSpec(502, T.UPSTREAM, "Google sign-in failed, try again"),
     E.CARD_NOT_DUE: ErrorSpec(409, T.CONFLICT, "This card is not due for review yet"),
+    E.EXAM_LOCKED: ErrorSpec(409, T.CONFLICT, "Review every card of the level before the exam"),
+    E.EXAM_COOLDOWN: ErrorSpec(409, T.CONFLICT, "A new attempt opens 12 hours after the last one"),
+    E.EXAM_EXPIRED: ErrorSpec(409, T.CONFLICT, "This attempt has expired"),
+    E.EXAM_ALREADY_SUBMITTED: ErrorSpec(409, T.CONFLICT, "This attempt was already submitted"),
 }
 
 GENERIC_BY_STATUS = {

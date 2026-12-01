@@ -185,3 +185,36 @@ async def review(
         raise AppError(ErrorCode.CARD_NOT_DUE)
     await db.commit()
     return ReviewOut(card_id=card_id, due_at=due_at)
+
+
+async def level_progress(
+    db: AsyncSession, redis: Redis, user_id: uuid.UUID, language: curriculum.Language, level: str
+) -> tuple[int, int]:
+    """Cards in the level and how many of them the user has reviewed at least once (BR-004)."""
+    total = len(await curriculum.level_cards(db, redis, language, curriculum.Level(level)))
+    reviewed = (
+        await db.scalar(
+            select(func.count()).where(
+                CardState.user_id == user_id,
+                CardState.language == language,
+                CardState.level == level,
+                CardState.last_reviewed_at.is_not(None),
+            )
+        )
+        or 0
+    )
+    return total, reviewed
+
+
+async def promote(
+    db: AsyncSession, user_id: uuid.UUID, language: curriculum.Language, from_level: str, to_level: str
+) -> None:
+    """Moves the level without committing, so the caller commits it with the passing exam (BR-005)."""
+    result = await db.execute(
+        update(Progress)
+        .where(Progress.user_id == user_id, Progress.language == language, Progress.level == from_level)
+        .values(level=to_level)
+        .execution_options(synchronize_session=False)
+    )
+    if result.rowcount != 1:  # type: ignore[attr-defined]
+        raise AppError(ErrorCode.CONFLICT)
