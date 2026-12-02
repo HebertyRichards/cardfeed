@@ -22,8 +22,9 @@ from app.modules.quota.models import AudioUsage
 from tests.test_auth import sync_db
 from tests.test_billing import TERMS, member
 
-# Tuesday 2026-12-01 12:00 in America/Sao_Paulo; the learner's Free week starts on Thursday (3).
-NOON = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)
+# Tuesday 2099-12-01 12:00 in America/Sao_Paulo; the learner's Free week starts on Thursday (3). The date must
+# stay in the future: the Lua script sets EXPIREAT from this clock; fakeredis expires keys on the real one.
+NOON = datetime(2099, 12, 1, 15, 0, tzinfo=UTC)
 THURSDAY = 3
 
 
@@ -128,11 +129,11 @@ def test_vip_gets_10_per_local_day(vip: Learner, clock: Clock, db_url: str) -> N
     assert vip.refused() == "AUDIO_QUOTA_REACHED"
     status = vip.status()
     assert (status["period"], status["used"], status["limit"]) == ("day", 10, 10)
-    assert status["resets_at"] == datetime(2026, 12, 2, 3, 0, tzinfo=UTC)  # 00:00 in Sao Paulo
+    assert status["resets_at"] == datetime(2099, 12, 2, 3, 0, tzinfo=UTC)  # 00:00 in Sao Paulo
     assert len(logs(db_url)) == 10
-    clock.now = datetime(2026, 12, 2, 2, 59, tzinfo=UTC)
+    clock.now = datetime(2099, 12, 2, 2, 59, tzinfo=UTC)
     assert vip.refused() == "AUDIO_QUOTA_REACHED"
-    clock.now = datetime(2026, 12, 2, 3, 0, tzinfo=UTC)
+    clock.now = datetime(2099, 12, 2, 3, 0, tzinfo=UTC)
     vip.take()
 
 
@@ -141,10 +142,10 @@ def test_free_gets_10_per_week_from_the_signup_weekday(free: Learner, clock: Clo
     assert free.refused() == "AUDIO_QUOTA_REACHED"
     status = free.status()
     assert status["period"] == "week"
-    assert status["resets_at"] == datetime(2026, 12, 3, 3, 0, tzinfo=UTC)  # Thursday 00:00 local
-    clock.now = datetime(2026, 12, 2, 15, 0, tzinfo=UTC)  # a new day, same week
+    assert status["resets_at"] == datetime(2099, 12, 3, 3, 0, tzinfo=UTC)  # Thursday 00:00 local
+    clock.now = datetime(2099, 12, 2, 15, 0, tzinfo=UTC)  # a new day, same week
     assert free.refused() == "AUDIO_QUOTA_REACHED"
-    clock.now = datetime(2026, 12, 3, 3, 0, tzinfo=UTC)
+    clock.now = datetime(2099, 12, 3, 3, 0, tzinfo=UTC)
     free.take()
     assert free.status()["used"] == 1
 
