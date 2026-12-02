@@ -612,7 +612,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 3.3 | Pause modal and paused-account banner | BR-010 | done |
 | 3.4 | Admin: user search, plan courtesy, AI usage and cost per user and plan, action log, changelog | BR-012, BR-021 | done |
 | 3.5 | Admin console screens and in-app "what's new" | BR-021 | done |
-| 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | todo |
+| 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | dropped |
 | 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | todo |
 | 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | todo |
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | todo |
@@ -622,13 +622,9 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 
 ### 4.1 Official deck rename
 
-- Every operation of today's `/curriculum/*` routes exists under the new prefix with the same status codes and
-  error ids; the old prefix answers `404`.
-- Screens, errors and the admin console say "official deck"; no user-facing text says "curriculum".
-- Every official deck card, card state, report and audio that existed before the deploy exists after it, with the
-  same counts.
-- BR-001 acceptance criteria hold on the new routes.
-- Blocked by: D-09 (route prefix name).
+- Dropped on 2026-12-02: the code keeps `curriculum` as the name of the official deck and its routes stay under
+  `/curriculum` (ADR 0008 amendment).
+- Still holds: screens, errors and the admin console say "official deck"; no user-facing text says "curriculum".
 
 ### 4.2 User decks
 
@@ -727,7 +723,8 @@ Deferred and say why.
 
 - **Learners editing the official deck:** the exam stops being fair and catalog audio loses its one-time cost
   (BR-001, ADR 0008).
-- **Keeping the word "curriculum":** two words for one concept in every doc and screen (ADR 0008).
+- **Renaming `curriculum` in code:** 47 API and 30 web files for a change of words, while the tables keep the
+  old name anyway; screens and docs say "official deck" (ADR 0008).
 - **Learners on personal words only, no decks:** no sets and no sharing (ADR 0008).
 - **Only personal words, no shared track:** the exam loses its meaning and every word costs AI (ADR 0008).
 - **Hand-written vocabulary seed:** one person writes every card of every language (ADR 0008).
@@ -850,7 +847,6 @@ No requirement may depend on an item here without saying what happens until it i
 | D-06 | Does a saved personal word land in a private deck? | 4.2 | Personal words stay separate private cards (BR-019) |
 | D-07 | Length limits for deck card text (word, example, translation, deck title and description) | 4.4 | Nothing ships until decided |
 | D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.3, 4.5 | Nothing ships until decided |
-| D-09 | Route prefix for the official deck after the rename | 4.1 | Routes stay under `/curriculum` |
 | D-10 | Does the managed Railway PostgreSQL support `pgvector`? If not, which store replaces it (ADR 0012)? | 4.5 | Nothing ships until decided |
 | D-11 | Source and open license of the informal reference set (ADR 0012) | 4.5 | Nothing ships until decided |
 | D-12 | Pass thresholds for the load test (p95 latency and error rate) | Gate | The app stays closed to other people |

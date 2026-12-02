@@ -56,14 +56,14 @@ _Avoid_: complaint, appeal (an appeal contests a moderation block on the author'
 
 **Deck**:
 A set of cards in one target language: either the official deck or a user deck.
-_Avoid_: curriculum (the old name of the official deck, still in code until step 4.1), course (implies lessons
+_Avoid_: curriculum (the code name of the official deck, never a product word), course (implies lessons
 and a syllabus).
 
 **Official deck**:
 The admin-written, ordered track of cards for one target language, split by CEFR level, shared by every learner
 and the only source of the level exam (BR-001, ADR 0008). Its code still lives in
-`apps/api/app/modules/curriculum/` with `/curriculum` routes and `curriculum_*` tables; the code rename is step
-4.1 and the table names stay (ADR 0008). In `srs` its cards have the source `official`.
+`apps/api/app/modules/curriculum/` with `/curriculum` routes and `curriculum_*` tables, and keeps that name
+(ADR 0008). In `srs` its cards have the source `official`.
 _Avoid_: curriculum, official track, catalog (catalog is the audio of this deck, not the deck).
 
 **User deck**:
