@@ -192,6 +192,16 @@ describe("error schemas", () => {
         trpcCode: "SERVICE_UNAVAILABLE",
         appCode: "STORAGE_UNAVAILABLE",
       },
+      {
+        apiCode: "AUDIO_QUOTA_REACHED",
+        trpcCode: "TOO_MANY_REQUESTS",
+        appCode: "AUDIO_QUOTA_REACHED",
+      },
+      {
+        apiCode: "AUDIO_DISABLED",
+        trpcCode: "SERVICE_UNAVAILABLE",
+        appCode: "AUDIO_DISABLED",
+      },
     ];
 
     for (const entry of cases) {

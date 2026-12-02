@@ -5,13 +5,16 @@ import Link from "next/link";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   AlertCircle,
+  Loader2,
   MessageCircle,
   RefreshCw,
   Send,
   Sparkles,
+  Volume2,
   X,
 } from "lucide-react";
 import { useFormatter } from "next-intl";
+import { AudioPlayer } from "@/components/ui/AudioPlayer";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
@@ -22,8 +25,17 @@ import { cn } from "@/lib/utils";
 import type { Language } from "@/schema/curriculum";
 import type { MessageOut } from "@/schema/feed";
 import type { StudyCardOut } from "@/schema/srs";
+import { useAudioPlayerStore } from "@/stores/audio-player";
 
 const MAX_MESSAGE_LENGTH = 500;
+
+export type TutorReplyAudioState = {
+  status: "loading" | "ready" | "error";
+  url?: string;
+  error?: string;
+  canRetry?: boolean;
+  showVerifyEmailLink?: boolean;
+};
 
 const DEFAULT_LABELS = {
   title: "Tutor deste card",
@@ -45,6 +57,18 @@ const DEFAULT_LABELS = {
   send: "Enviar",
   sending: "Enviando...",
   verifyEmailLink: "Verificar e-mail",
+  listen: "Ouvir",
+  listening: "Gerando áudio...",
+  listenCaption: "Resposta do tutor",
+  audioRetry: "Tentar novamente",
+  audio: {
+    play: "Reproduzir áudio",
+    pause: "Pausar áudio",
+    loading: "Carregando áudio...",
+    unavailable: "Áudio indisponível",
+    playbackError: "Não foi possível reproduzir este áudio.",
+    progress: "Progresso do áudio",
+  },
 };
 
 export function TutorThreadDrawer({
@@ -61,10 +85,13 @@ export function TutorThreadDrawer({
   disabled = false,
   initialDraft = "",
   timeZone,
+  audioDisabled = false,
+  replyAudioByMessageId,
   onOpenChange,
   onRetry,
   onSend,
   onClearSendError,
+  onListenReply,
   labels,
 }: {
   open: boolean;
@@ -80,21 +107,49 @@ export function TutorThreadDrawer({
   disabled?: boolean;
   initialDraft?: string;
   timeZone?: string | null;
+  audioDisabled?: boolean;
+  replyAudioByMessageId?: Readonly<Record<string, TutorReplyAudioState>>;
   onOpenChange: (open: boolean) => void;
   onRetry?: () => void;
   /** Returns true when the message was sent and the input should clear; false keeps the typed text for retry. */
   onSend?: (text: string) => Promise<boolean>;
   onClearSendError?: () => void;
-  labels?: Partial<typeof DEFAULT_LABELS>;
+  onListenReply?: (messageId: string) => void;
+  labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio">> & {
+    audio?: Partial<typeof DEFAULT_LABELS.audio>;
+  };
 }) {
   const format = useFormatter();
   const localTimeZone = useLocalTimeZone(timeZone);
-  const text = { ...DEFAULT_LABELS, ...labels };
+  const text = {
+    ...DEFAULT_LABELS,
+    ...labels,
+    audio: { ...DEFAULT_LABELS.audio, ...labels?.audio },
+  };
+
+  const activeAudioId = useAudioPlayerStore((state) => state.activeId);
+  const playAudio = useAudioPlayerStore((state) => state.play);
+  const pauseAudio = useAudioPlayerStore((state) => state.pause);
 
   const [draft, setDraft] = useState(initialDraft);
   const prevCardIdRef = useRef<string | null>(card?.card_id ?? null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!open && activeAudioId?.startsWith("tutor-reply:")) {
+      pauseAudio(activeAudioId);
+    }
+  }, [activeAudioId, open, pauseAudio]);
+
+  useEffect(() => {
+    return () => {
+      const current = useAudioPlayerStore.getState().activeId;
+      if (current?.startsWith("tutor-reply:")) {
+        useAudioPlayerStore.getState().pause(current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const nextCardId = card?.card_id ?? null;
@@ -297,6 +352,111 @@ export function TutorThreadDrawer({
                           {message.text}
                         </p>
                       </div>
+
+                      {!isLearner && !audioDisabled && onListenReply
+                        ? (() => {
+                            const audioState =
+                              replyAudioByMessageId?.[message.id];
+                            const audioId = `tutor-reply:${message.id}`;
+                            const isLoadingAudio =
+                              audioState?.status === "loading";
+
+                            if (audioState?.status === "ready" && audioState.url) {
+                              return (
+                                <AudioPlayer
+                                  src={audioState.url}
+                                  label={text.listenCaption}
+                                  caption={text.listenCaption}
+                                  disabled={disabled}
+                                  isPlaying={activeAudioId === audioId}
+                                  onPlayStateChange={(next) => {
+                                    if (next) {
+                                      playAudio(audioId);
+                                    } else {
+                                      pauseAudio(audioId);
+                                    }
+                                  }}
+                                  labels={text.audio}
+                                  className="mt-1 w-full max-w-[88%]"
+                                />
+                              );
+                            }
+
+                            return (
+                              <div className="mt-1 flex w-full max-w-[88%] flex-col items-start gap-1.5">
+                                <button
+                                  type="button"
+                                  data-testid="tutor-listen-button"
+                                  data-message-id={message.id}
+                                  disabled={disabled || isLoadingAudio}
+                                  aria-busy={isLoadingAudio || undefined}
+                                  onClick={() => onListenReply(message.id)}
+                                  className="inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-3.5 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                                >
+                                  {isLoadingAudio ? (
+                                    <Loader2
+                                      className="size-4 animate-spin text-primary"
+                                      aria-hidden="true"
+                                    />
+                                  ) : (
+                                    <Volume2
+                                      className="size-4 text-primary"
+                                      aria-hidden="true"
+                                    />
+                                  )}
+                                  <span>
+                                    {isLoadingAudio
+                                      ? text.listening
+                                      : text.listen}
+                                  </span>
+                                </button>
+
+                                {audioState?.status === "error" &&
+                                audioState.error ? (
+                                  <div
+                                    role="alert"
+                                    data-testid="tutor-audio-error"
+                                    data-message-id={message.id}
+                                    className="flex w-full flex-col gap-2 rounded-lg border border-destructive/40 bg-danger-soft px-3 py-2.5 text-xs font-medium text-danger-text"
+                                  >
+                                    <div className="flex items-start gap-2">
+                                      <AlertCircle
+                                        className="mt-0.5 size-3.5 shrink-0"
+                                        aria-hidden="true"
+                                      />
+                                      <span>{audioState.error}</span>
+                                    </div>
+                                    {audioState.canRetry ? (
+                                      <button
+                                        type="button"
+                                        data-testid="tutor-audio-retry"
+                                        onClick={() =>
+                                          onListenReply(message.id)
+                                        }
+                                        className="inline-flex min-h-12 cursor-pointer items-center gap-1.5 self-start rounded-md border border-destructive/30 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                      >
+                                        <RefreshCw
+                                          className="size-3.5"
+                                          aria-hidden="true"
+                                        />
+                                        <span>{text.audioRetry}</span>
+                                      </button>
+                                    ) : null}
+                                    {audioState.showVerifyEmailLink ? (
+                                      <Link
+                                        href={verifyEmailHref}
+                                        onClick={() => onOpenChange(false)}
+                                        className="inline-flex min-h-12 items-center self-start rounded-md border border-destructive/30 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                      >
+                                        {text.verifyEmailLink}
+                                      </Link>
+                                    ) : null}
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })()
+                        : null}
                     </li>
                   );
                 })}

@@ -34,6 +34,7 @@ async function WordsSection() {
       nav: allMessages.study.nav,
       personalTag: allMessages.study.personalTag,
       usage: allMessages.study.usage,
+      audioQuota: allMessages.study.audioQuota,
       tutor: allMessages.study.tutor,
       words: allMessages.study.words,
       errors: allMessages.study.errors,
@@ -44,6 +45,7 @@ async function WordsSection() {
       close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,
       textReveal: allMessages.ui.textReveal,
+      audio: allMessages.ui.audio,
     },
   };
 

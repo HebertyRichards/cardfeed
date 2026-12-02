@@ -78,6 +78,7 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [userUsageDays, setUserUsageDays] = useState<7 | 30 | 90>(30);
   const [grantError, setGrantError] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
   const [endCourtesyOpen, setEndCourtesyOpen] = useState(false);
   const [endCourtesyError, setEndCourtesyError] = useState<string | null>(null);
 
@@ -156,6 +157,9 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   const grantCourtesyMutation = useMutation(
     trpc.admin.grantCourtesy.mutationOptions(),
   );
+  const grantPromoMutation = useMutation(
+    trpc.admin.grantPromo.mutationOptions(),
+  );
   const endCourtesyMutation = useMutation(
     trpc.admin.endCourtesy.mutationOptions(),
   );
@@ -188,6 +192,7 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   function handleSelectUser(userId: string) {
     setSelectedUserId(userId);
     setGrantError(null);
+    setPromoError(null);
     setEndCourtesyError(null);
   }
 
@@ -213,6 +218,31 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
       ]);
     } catch (error: unknown) {
       setGrantError(formatError(error));
+    }
+  }
+
+  async function handleGrantPromo(
+    credits: number,
+    days: number,
+    reason: string,
+  ): Promise<boolean> {
+    if (!selectedUserId) return false;
+    setPromoError(null);
+    try {
+      await grantPromoMutation.mutateAsync({
+        user_id: selectedUserId,
+        credits,
+        days,
+        reason,
+      });
+      showToast("success", t("users.promo.grantedToast"));
+      await queryClient.invalidateQueries({
+        queryKey: trpc.admin.actions.queryKey({ limit: ACTIONS_PAGE_SIZE }),
+      });
+      return true;
+    } catch (error: unknown) {
+      setPromoError(formatError(error));
+      return false;
     }
   }
 
@@ -568,12 +598,15 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
                 }
                 grantSubmitting={grantCourtesyMutation.isPending}
                 grantError={grantError}
+                promoSubmitting={grantPromoMutation.isPending}
+                promoError={promoError}
                 onRetryUser={() => void userDetailQuery.refetch()}
                 onRetryUsage={() => void userAiUsageQuery.refetch()}
                 onUsageDaysChange={setUserUsageDays}
                 onGrantCourtesy={(days, reason) =>
                   void handleGrantCourtesy(days, reason)
                 }
+                onGrantPromo={handleGrantPromo}
                 onRequestEndCourtesy={() => {
                   setEndCourtesyError(null);
                   setEndCourtesyOpen(true);
@@ -707,7 +740,10 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
                           {until ? (
                             <div className="flex flex-wrap gap-1.5">
                               <dt className="font-semibold text-muted-foreground">
-                                {t("actions.untilLabel")}:
+                                {item.action === "promo_granted"
+                                  ? t("actions.creditsUntilLabel")
+                                  : t("actions.untilLabel")}
+                                :
                               </dt>
                               <dd className="font-mono text-foreground">
                                 {until}

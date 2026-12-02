@@ -22,6 +22,7 @@ import {
   type SrsErrorCode,
 } from "@/lib/srs-errors";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
+import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
@@ -82,6 +83,19 @@ export function ReviewPageClient({ language }: { language: Language }) {
     enabled: activeTutorCard !== null,
     retry: false,
   });
+
+  const audioQuotaQuery = useQuery({
+    ...trpc.quota.audio.queryOptions(),
+    enabled: activeTutorCard !== null,
+    retry: false,
+  });
+
+  const { audioDisabled, replyAudioByMessageId, handleListenReply } =
+    useTutorAudio({
+      redirectNext: "/review",
+      quota: audioQuotaQuery.data ?? null,
+      onAccountPaused: () => setPausedByMutation(true),
+    });
 
   const threadQuery = useQuery({
     ...trpc.feed.messages.queryOptions({
@@ -333,6 +347,8 @@ export function ReviewPageClient({ language }: { language: Language }) {
         }
         showVerifyEmailLink={tutorSendErrorCode === "EMAIL_NOT_VERIFIED"}
         verifyEmailHref="/account"
+        audioDisabled={audioDisabled}
+        replyAudioByMessageId={replyAudioByMessageId}
         onOpenChange={(open) => {
           if (!open) {
             setActiveTutorCardId(null);
@@ -344,6 +360,9 @@ export function ReviewPageClient({ language }: { language: Language }) {
         }}
         onSend={handleSendTutorMessage}
         onClearSendError={() => setTutorSendErrorCode(null)}
+        onListenReply={(messageId) => {
+          void handleListenReply(messageId);
+        }}
         labels={{
           title: tTutor("title"),
           subtitle: tTutor("subtitle"),
@@ -362,6 +381,18 @@ export function ReviewPageClient({ language }: { language: Language }) {
           send: tTutor("send"),
           sending: tTutor("sending"),
           verifyEmailLink: tTutor("verifyEmailLink"),
+          listen: tTutor("listen"),
+          listening: tTutor("listening"),
+          listenCaption: tTutor("listenCaption"),
+          audioRetry: tTutor("audioRetry"),
+          audio: {
+            play: tAudio("play"),
+            pause: tAudio("pause"),
+            loading: tAudio("loading"),
+            unavailable: tAudio("unavailable"),
+            playbackError: tAudio("playbackError"),
+            progress: tAudio("progress"),
+          },
         }}
       />
 

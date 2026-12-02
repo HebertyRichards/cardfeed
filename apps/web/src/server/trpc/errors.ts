@@ -106,6 +106,14 @@ export const FASTAPI_TO_TRPC: Record<
     trpcCode: "CONFLICT",
     appCode: "PLAN_CHANGE_NOT_ALLOWED",
   },
+  AUDIO_QUOTA_REACHED: {
+    trpcCode: "TOO_MANY_REQUESTS",
+    appCode: "AUDIO_QUOTA_REACHED",
+  },
+  AUDIO_DISABLED: {
+    trpcCode: "SERVICE_UNAVAILABLE",
+    appCode: "AUDIO_DISABLED",
+  },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.

@@ -30,6 +30,13 @@ const SAMPLE_USAGE = {
       output_tokens: 600,
       cost_usd: null,
     },
+    {
+      feature: "speech" as const,
+      calls: 6,
+      input_tokens: 1800,
+      output_tokens: 450,
+      cost_usd: 0.008,
+    },
   ],
   by_day: [
     { day: "2026-12-01", calls: 6, cost_usd: 0.015 },
@@ -47,6 +54,7 @@ const meta = {
     onUsageDaysChange: () => {},
     onGrantCourtesy: () => {},
     onRequestEndCourtesy: () => {},
+    onGrantPromo: () => {},
   },
 } satisfies Meta<typeof AdminUserDetailPanel>;
 

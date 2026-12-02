@@ -331,6 +331,18 @@
       "loading": "Loading AI limits...",
       "unavailable": "AI tutor unavailable right now"
     },
+    "audioQuota": {
+      "label": "Dynamic audio quota",
+      "loading": "Loading audio quota...",
+      "unavailable": "Audio quota unavailable right now",
+      "leftDay": "{remaining} of {limit} audio today",
+      "leftWeek": "{remaining} of {limit} audio this week",
+      "paused": "Audio paused",
+      "resetsAtTime": "Resets at {time}",
+      "resetsAtDate": "Resets {date}",
+      "promoCredits": "+{credits} promo credits",
+      "promoExpires": "expires {date}"
+    },
     "tutor": {
       "openAction": "Ask tutor",
       "title": "Card tutor",
@@ -347,7 +359,14 @@
       "send": "Send",
       "sending": "Sending...",
       "limitReachedWithReset": "You reached today's tutor message limit. Resets at {time}.",
-      "verifyEmailLink": "Verify email"
+      "verifyEmailLink": "Verify email",
+      "listen": "Listen",
+      "listening": "Generating audio...",
+      "listenCaption": "Tutor reply",
+      "audioRetry": "Try again",
+      "audioQuotaReachedAtTime": "Your audio quota is used up. Resets at {time}.",
+      "audioQuotaReachedAtDate": "Your audio quota is used up. Resets {date}.",
+      "audioUnavailableRefunded": "Could not generate voice audio; your unit was returned. Try again."
     },
     "words": {
       "pageTitle": "My words",
@@ -446,6 +465,8 @@
       "PROMPT_REJECTED": "This text could not be accepted. Rewrite it and try again.",
       "AI_LIMIT_REACHED": "Today's limit is used up. It resets at midnight in your time zone.",
       "AI_UNAVAILABLE": "Tutor unavailable, try again.",
+      "AUDIO_QUOTA_REACHED": "Your audio quota is used up for now.",
+      "AUDIO_DISABLED": "Voice is turned off in this app.",
       "STORAGE_UNAVAILABLE": "Audio is unavailable right now. Try again later.",
       "NOT_FOUND": "This card is not available in your study queue.",
       "UNAUTHORIZED": "Your session expired. Please sign in again.",
@@ -674,6 +695,8 @@
     "PAUSE_MIN_DURATION_NOT_REACHED": "A pause can only end after 15 days.",
     "EXAM_ATTEMPT_OPEN": "Finish the open exam before pausing.",
     "PLAN_CHANGE_NOT_ALLOWED": "This plan change isn't allowed right now.",
+    "AUDIO_QUOTA_REACHED": "Your audio quota is used up for now.",
+    "AUDIO_DISABLED": "Voice is turned off in this app.",
     "UNKNOWN_ERROR": "Could not complete this action right now. Please try again."
   },
   "admin": {
@@ -759,6 +782,20 @@
         "confirmAction": "Fill drafts",
         "cancel": "Cancel",
         "resultSummary": "{filled} filled, {flagged} flagged, {pending} pending left."
+      },
+      "catalogAudio": {
+        "title": "Generate catalog audio",
+        "description": "Speaks the next 10 published cards without audio for this language and level. Keeps running in batches until done or stopped.",
+        "languageLabel": "Target language",
+        "levelLabel": "Level",
+        "start": "Generate audio",
+        "running": "Generating audio...",
+        "stop": "Stop",
+        "stopping": "Stopping after current batch...",
+        "progressSummary": "{filled} generated, {remaining} remaining.",
+        "doneSummary": "Done: {filled} generated, 0 remaining.",
+        "alreadyComplete": "All published cards in this level already have audio.",
+        "stoppedSummary": "Stopped by admin: {filled} generated, {remaining} remaining."
       },
       "cards": {
         "title": "Level cards",
@@ -891,6 +928,18 @@
           "cancel": "Cancel",
           "invalidInput": "Enter days between 1 and 365 and a reason between 3 and 500 characters."
         },
+        "promo": {
+          "title": "Promotional audio credits",
+          "description": "Adds extra dynamic audio credits spent after the regular quota. Every grant is recorded in the action log.",
+          "creditsLabel": "Credits (1 to 100)",
+          "daysLabel": "Valid for days (1 to 90)",
+          "reasonLabel": "Reason (3 to 500 chars)",
+          "reasonPlaceholder": "e.g. Support compensation or promo campaign",
+          "grantButton": "Grant promo credits",
+          "granting": "Granting...",
+          "grantedToast": "Promotional audio credits granted.",
+          "invalidInput": "Enter credits between 1 and 100, days between 1 and 90, and a reason between 3 and 500 characters."
+        },
         "usage": {
           "title": "User AI usage",
           "windowLabel": "Window",
@@ -900,6 +949,7 @@
           "empty": "No AI calls in this window.",
           "featureTutor": "Tutor",
           "featureWord": "Personal words",
+          "featureSpeech": "Speech summary",
           "callsLabel": "Calls",
           "inputTokensLabel": "Input tokens",
           "outputTokensLabel": "Output tokens",
@@ -940,9 +990,11 @@
         "targetLabel": "Target",
         "reasonLabel": "Reason",
         "untilLabel": "VIP until",
+        "creditsUntilLabel": "Credits valid until",
         "types": {
           "courtesy_granted": "Courtesy granted",
           "courtesy_ended": "Courtesy ended",
+          "promo_granted": "Promo audio credits granted",
           "changelog_created": "Changelog created",
           "changelog_edited": "Changelog edited",
           "changelog_published": "Changelog published",

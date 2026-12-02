@@ -75,6 +75,48 @@ describe("nonce CSP and proxy", () => {
     expect(csp).not.toContain("upgrade-insecure-requests");
   });
 
+  it("allows AUDIO_ORIGIN in media-src only for http localhost/127.0.0.1 outside production", () => {
+    const devIp = buildContentSecurityPolicy("dev-nonce", {
+      isDev: true,
+      audioOrigin: "http://127.0.0.1:8333",
+    });
+    expect(devIp).toContain("media-src 'self' https: blob: http://127.0.0.1:8333");
+
+    const devLocalhost = buildContentSecurityPolicy("dev-nonce", {
+      isDev: true,
+      audioOrigin: "http://localhost:8333",
+    });
+    expect(devLocalhost).toContain(
+      "media-src 'self' https: blob: http://localhost:8333",
+    );
+
+    const prod = buildContentSecurityPolicy("prod-nonce", {
+      isDev: false,
+      audioOrigin: "http://127.0.0.1:8333",
+    });
+    expect(prod).toContain("media-src 'self' https: blob:;");
+    expect(prod).not.toContain("127.0.0.1");
+
+    for (const invalid of [
+      "http://evil.example:8333",
+      "http://localhost.evil.example:8333",
+      "http://192.168.1.5:8333",
+      "https://127.0.0.1:8333",
+      "http://127.0.0.1:8333/bucket",
+      "http://127.0.0.1:8333; script-src 'unsafe-inline'",
+      "http://user:pass@127.0.0.1:8333",
+      "not-a-url",
+    ]) {
+      const csp = buildContentSecurityPolicy("dev-nonce", {
+        isDev: true,
+        audioOrigin: invalid,
+      });
+      expect(csp, `must reject ${invalid}`).toContain(
+        "media-src 'self' https: blob:;",
+      );
+    }
+  });
+
   it("attaches per-request nonce CSP in proxy", () => {
     const request = new NextRequest("http://localhost:3000/");
     const response = proxy(request);

@@ -320,4 +320,54 @@ describe("tRPC admin router", () => {
       message: "PLAN_CHANGE_NOT_ALLOWED",
     });
   });
+
+  it("grants promo credits (204) and enforces CSRF and 404 mapping", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(makeErrorResponse(404, "NOT_FOUND", "not_found"));
+
+    const foreignCtx = await createTRPCContext({
+      headers: new Headers({
+        origin: "https://evil.example",
+        cookie: `${SESSION_COOKIE_NAME}=admin-session-token`,
+      }),
+    });
+    await expect(
+      createCaller(foreignCtx).admin.grantPromo({
+        user_id: USER_ID,
+        credits: 10,
+        days: 30,
+        reason: "Support gift",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "FORBIDDEN" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const ctx = await createTRPCContext({ headers: makeAuthedHeaders() });
+    const caller = createCaller(ctx);
+
+    const res = await caller.admin.grantPromo({
+      user_id: USER_ID,
+      credits: 15,
+      days: 45,
+      reason: "  Promo reward  ",
+    });
+    expect(res).toEqual({ granted: true });
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      `http://127.0.0.1:8000/admin/users/${USER_ID}/promo-credits`,
+    );
+    expect(fetchSpy.mock.calls[0]?.[1]?.method).toBe("POST");
+    expect(fetchSpy.mock.calls[0]?.[1]?.body).toBe(
+      JSON.stringify({ credits: 15, days: 45, reason: "Promo reward" }),
+    );
+
+    await expect(
+      caller.admin.grantPromo({
+        user_id: USER_ID,
+        credits: 10,
+        days: 30,
+        reason: "Unknown user",
+      }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND", message: "NOT_FOUND" });
+  });
 });

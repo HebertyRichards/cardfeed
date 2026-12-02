@@ -58,6 +58,19 @@ export const EndCourtesyInSchema = z.strictObject({
 });
 export type EndCourtesyIn = z.infer<typeof EndCourtesyInSchema>;
 
+export const GrantPromoInSchema = z.strictObject({
+  user_id: z.uuid(),
+  credits: z.number().int().min(1).max(100),
+  days: z.number().int().min(1).max(90),
+  reason: z.string().trim().min(3).max(500),
+});
+export type GrantPromoIn = z.infer<typeof GrantPromoInSchema>;
+
+export const GrantPromoOutSchema = z.object({
+  granted: z.literal(true),
+});
+export type GrantPromoOut = z.infer<typeof GrantPromoOutSchema>;
+
 export const UsageSchema = z.object({
   calls: z.number().int().nonnegative(),
   input_tokens: z.number().int().nonnegative(),
@@ -66,7 +79,7 @@ export const UsageSchema = z.object({
 });
 export type Usage = z.infer<typeof UsageSchema>;
 
-export const AiUsageFeatureSchema = z.enum(["tutor", "word"]);
+export const AiUsageFeatureSchema = z.enum(["tutor", "word", "speech"]);
 export type AiUsageFeature = z.infer<typeof AiUsageFeatureSchema>;
 
 export const UserAiUsageByFeatureSchema = UsageSchema.extend({
@@ -121,6 +134,7 @@ export type AdminAiUsageOut = z.infer<typeof AdminAiUsageOutSchema>;
 export const AdminActionTypeSchema = z.enum([
   "courtesy_granted",
   "courtesy_ended",
+  "promo_granted",
   "changelog_created",
   "changelog_edited",
   "changelog_published",

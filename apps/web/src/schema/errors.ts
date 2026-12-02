@@ -55,6 +55,8 @@ export const ErrorCodeSchema = z.enum([
   "PAUSE_MIN_DURATION_NOT_REACHED",
   "EXAM_ATTEMPT_OPEN",
   "PLAN_CHANGE_NOT_ALLOWED",
+  "AUDIO_QUOTA_REACHED",
+  "AUDIO_DISABLED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 

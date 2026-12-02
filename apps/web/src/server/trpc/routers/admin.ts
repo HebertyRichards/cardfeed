@@ -1,5 +1,5 @@
 import "server-only";
-import { apiRequest } from "@/lib/api";
+import { apiRequest, apiRequestVoid } from "@/lib/api";
 import {
   AdminActionsInSchema,
   AdminActionsOutSchema,
@@ -11,6 +11,8 @@ import {
   AdminUsersSearchInSchema,
   EndCourtesyInSchema,
   GrantCourtesyInSchema,
+  GrantPromoInSchema,
+  GrantPromoOutSchema,
   UserAiUsageInSchema,
   UserAiUsageOutSchema,
 } from "@/schema/admin";
@@ -105,6 +107,27 @@ export const adminRouter = createTRPCRouter({
           },
         );
         return data;
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  grantPromo: protectedProcedure
+    .input(GrantPromoInSchema)
+    .output(GrantPromoOutSchema)
+    .mutation(async ({ ctx, input }) => {
+      try {
+        await apiRequestVoid(`/admin/users/${input.user_id}/promo-credits`, {
+          method: "POST",
+          body: {
+            credits: input.credits,
+            days: input.days,
+            reason: input.reason,
+          },
+          headers: ctx.apiHeaders,
+          acceptStatuses: [204],
+        });
+        return { granted: true as const };
       } catch (error: unknown) {
         throw mapApiErrorToTRPCError(error);
       }

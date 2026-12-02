@@ -9,6 +9,7 @@ import { useFormatter, useTranslations } from "next-intl";
 import { AddWordForm } from "@/components/features/AddWordForm";
 import { AiUsageBadge } from "@/components/features/AiUsageBadge";
 import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
+import { AudioQuotaBadge } from "@/components/features/AudioQuotaBadge";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
@@ -26,6 +27,7 @@ import {
   type SrsErrorCode,
 } from "@/lib/srs-errors";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
+import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
@@ -41,6 +43,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   const tNav = useTranslations("study.nav");
   const tStudy = useTranslations("study");
   const tUsage = useTranslations("study.usage");
+  const tAudioQuota = useTranslations("study.audioQuota");
   const tTutor = useTranslations("study.tutor");
   const tWords = useTranslations("study.words");
   const tProgress = useTranslations("study.progress");
@@ -89,6 +92,18 @@ export function FeedPageClient({ language }: { language: Language }) {
     ...trpc.feed.usage.queryOptions(),
     retry: false,
   });
+
+  const audioQuotaQuery = useQuery({
+    ...trpc.quota.audio.queryOptions(),
+    retry: false,
+  });
+
+  const { audioDisabled, replyAudioByMessageId, handleListenReply } =
+    useTutorAudio({
+      redirectNext: "/feed",
+      quota: audioQuotaQuery.data ?? null,
+      onAccountPaused: () => setPausedByMutation(true),
+    });
 
   const activeTutorCard =
     activeTutorCardId !== null
@@ -432,6 +447,30 @@ export function FeedPageClient({ language }: { language: Language }) {
               formatResetsAt: (time) => tUsage("resetsAt", { time }),
             }}
           />
+
+          <AudioQuotaBadge
+            quota={audioQuotaQuery.data ?? null}
+            loading={audioQuotaQuery.isPending}
+            unavailable={audioQuotaQuery.isError}
+            labels={{
+              label: tAudioQuota("label"),
+              loading: tAudioQuota("loading"),
+              unavailable: tAudioQuota("unavailable"),
+              paused: tAudioQuota("paused"),
+              formatLeftDay: (remaining, limit) =>
+                tAudioQuota("leftDay", { remaining, limit }),
+              formatLeftWeek: (remaining, limit) =>
+                tAudioQuota("leftWeek", { remaining, limit }),
+              formatResetsAtTime: (time) =>
+                tAudioQuota("resetsAtTime", { time }),
+              formatResetsAtDate: (date) =>
+                tAudioQuota("resetsAtDate", { date }),
+              formatPromoCredits: (credits) =>
+                tAudioQuota("promoCredits", { credits }),
+              formatPromoExpires: (date) =>
+                tAudioQuota("promoExpires", { date }),
+            }}
+          />
         </div>
 
         <AddWordForm
@@ -593,6 +632,8 @@ export function FeedPageClient({ language }: { language: Language }) {
         }
         showVerifyEmailLink={tutorSendErrorCode === "EMAIL_NOT_VERIFIED"}
         verifyEmailHref="/account"
+        audioDisabled={audioDisabled}
+        replyAudioByMessageId={replyAudioByMessageId}
         onOpenChange={(open) => {
           if (!open) {
             setActiveTutorCardId(null);
@@ -604,6 +645,9 @@ export function FeedPageClient({ language }: { language: Language }) {
         }}
         onSend={handleSendTutorMessage}
         onClearSendError={() => setTutorSendErrorCode(null)}
+        onListenReply={(messageId) => {
+          void handleListenReply(messageId);
+        }}
         labels={{
           title: tTutor("title"),
           subtitle: tTutor("subtitle"),
@@ -622,6 +666,11 @@ export function FeedPageClient({ language }: { language: Language }) {
           send: tTutor("send"),
           sending: tTutor("sending"),
           verifyEmailLink: tTutor("verifyEmailLink"),
+          listen: tTutor("listen"),
+          listening: tTutor("listening"),
+          listenCaption: tTutor("listenCaption"),
+          audioRetry: tTutor("audioRetry"),
+          audio: audioLabels,
         }}
       />
 

@@ -331,6 +331,18 @@
       "loading": "Carregando limite de IA...",
       "unavailable": "Tutor de IA indisponível agora"
     },
+    "audioQuota": {
+      "label": "Cota de áudio dinâmico",
+      "loading": "Carregando cota de áudio...",
+      "unavailable": "Cota de áudio indisponível agora",
+      "leftDay": "{remaining} de {limit} áudios hoje",
+      "leftWeek": "{remaining} de {limit} áudios na semana",
+      "paused": "Áudio pausado",
+      "resetsAtTime": "Renova às {time}",
+      "resetsAtDate": "Renova em {date}",
+      "promoCredits": "+{credits} créditos",
+      "promoExpires": "expira em {date}"
+    },
     "tutor": {
       "openAction": "Perguntar ao tutor",
       "title": "Tutor deste card",
@@ -347,7 +359,14 @@
       "send": "Enviar",
       "sending": "Enviando...",
       "limitReachedWithReset": "Você atingiu o limite diário de mensagens ao tutor. Renova às {time}.",
-      "verifyEmailLink": "Verificar e-mail"
+      "verifyEmailLink": "Verificar e-mail",
+      "listen": "Ouvir",
+      "listening": "Gerando áudio...",
+      "listenCaption": "Resposta do tutor",
+      "audioRetry": "Tentar novamente",
+      "audioQuotaReachedAtTime": "Sua cota de áudio acabou. Renova às {time}.",
+      "audioQuotaReachedAtDate": "Sua cota de áudio acabou. Renova em {date}.",
+      "audioUnavailableRefunded": "Não foi possível gerar o áudio; sua unidade foi devolvida. Tente novamente."
     },
     "words": {
       "pageTitle": "Minhas palavras",
@@ -446,6 +465,8 @@
       "PROMPT_REJECTED": "Não foi possível aceitar este texto. Reformule e tente novamente.",
       "AI_LIMIT_REACHED": "Você atingiu o limite diário. Ele renova à meia-noite no seu fuso horário.",
       "AI_UNAVAILABLE": "Tutor indisponível, tente novamente.",
+      "AUDIO_QUOTA_REACHED": "Sua cota de áudio dinâmico acabou por agora.",
+      "AUDIO_DISABLED": "O recurso de voz está desativado neste aplicativo.",
       "STORAGE_UNAVAILABLE": "Áudio indisponível no momento. Tente novamente mais tarde.",
       "NOT_FOUND": "Este card não está disponível na sua fila de estudo.",
       "UNAUTHORIZED": "Sua sessão expirou. Faça login novamente.",
@@ -674,6 +695,8 @@
     "PAUSE_MIN_DURATION_NOT_REACHED": "A pausa só pode terminar após 15 dias.",
     "EXAM_ATTEMPT_OPEN": "Conclua o exame em andamento antes de pausar.",
     "PLAN_CHANGE_NOT_ALLOWED": "Esta alteração de plano não é permitida agora.",
+    "AUDIO_QUOTA_REACHED": "Sua cota de áudio dinâmico acabou por agora.",
+    "AUDIO_DISABLED": "O recurso de voz está desativado neste aplicativo.",
     "UNKNOWN_ERROR": "Não foi possível concluir a ação agora. Tente novamente."
   },
   "admin": {
@@ -759,6 +782,20 @@
         "confirmAction": "Gerar rascunhos",
         "cancel": "Cancelar",
         "resultSummary": "{filled} preenchidos, {flagged} sinalizados, {pending} pendentes restantes."
+      },
+      "catalogAudio": {
+        "title": "Gerar áudio do catálogo",
+        "description": "Gera áudio para os próximos 10 cards publicados sem áudio neste idioma e nível. Continua em lotes até zerar ou você parar.",
+        "languageLabel": "Idioma alvo",
+        "levelLabel": "Nível",
+        "start": "Gerar áudio",
+        "running": "Gerando áudio...",
+        "stop": "Parar",
+        "stopping": "Parando após o lote atual...",
+        "progressSummary": "{filled} gerados, {remaining} restantes.",
+        "doneSummary": "Concluído: {filled} gerados, 0 restantes.",
+        "alreadyComplete": "Todos os cards publicados deste nível já têm áudio.",
+        "stoppedSummary": "Pausado pelo admin: {filled} gerados, {remaining} restantes."
       },
       "cards": {
         "title": "Cards do nível",
@@ -891,6 +928,18 @@
           "cancel": "Cancelar",
           "invalidInput": "Informe dias entre 1 e 365 e um motivo com 3 a 500 caracteres."
         },
+        "promo": {
+          "title": "Créditos promocionais de áudio",
+          "description": "Adiciona créditos extras de áudio dinâmico usados após a cota regular. A ação fica registrada no log.",
+          "creditsLabel": "Créditos (1 a 100)",
+          "daysLabel": "Validade em dias (1 a 90)",
+          "reasonLabel": "Motivo (3 a 500 caracteres)",
+          "reasonPlaceholder": "Ex.: compensação ou campanha promocional",
+          "grantButton": "Conceder créditos",
+          "granting": "Concedendo...",
+          "grantedToast": "Créditos promocionais concedidos.",
+          "invalidInput": "Informe créditos entre 1 e 100, dias entre 1 e 90 e um motivo com 3 a 500 caracteres."
+        },
         "usage": {
           "title": "Uso de IA do usuário",
           "windowLabel": "Período",
@@ -900,6 +949,7 @@
           "empty": "Nenhuma chamada de IA neste período.",
           "featureTutor": "Tutor",
           "featureWord": "Palavras pessoais",
+          "featureSpeech": "Resumo para voz",
           "callsLabel": "Chamadas",
           "inputTokensLabel": "Tokens entrada",
           "outputTokensLabel": "Tokens saída",
@@ -940,9 +990,11 @@
         "targetLabel": "Alvo",
         "reasonLabel": "Motivo",
         "untilLabel": "VIP até",
+        "creditsUntilLabel": "Créditos válidos até",
         "types": {
           "courtesy_granted": "Cortesia concedida",
           "courtesy_ended": "Cortesia encerrada",
+          "promo_granted": "Créditos de áudio concedidos",
           "changelog_created": "Novidade criada",
           "changelog_edited": "Novidade editada",
           "changelog_published": "Novidade publicada",

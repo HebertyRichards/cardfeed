@@ -1,7 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
-import { AlertCircle, Gift, RefreshCw, ShieldOff } from "lucide-react";
+import { AlertCircle, Gift, RefreshCw, ShieldOff, Sparkles } from "lucide-react";
 import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +10,13 @@ import { Label } from "@/components/ui/label";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatApiDate, formatApiDateTime } from "@/i18n/format";
-import { GrantCourtesyInSchema, type AdminUser, type UserAiUsageOut } from "@/schema/admin";
+import {
+  GrantCourtesyInSchema,
+  GrantPromoInSchema,
+  type AdminUser,
+  type AiUsageFeature,
+  type UserAiUsageOut,
+} from "@/schema/admin";
 
 function formatUsdOrDash(
   format: ReturnType<typeof useFormatter>,
@@ -50,12 +56,15 @@ export function AdminUserDetailPanel({
   usageError = null,
   grantSubmitting = false,
   grantError = null,
+  promoSubmitting = false,
+  promoError = null,
   disabled = false,
   onRetryUser,
   onRetryUsage,
   onUsageDaysChange,
   onGrantCourtesy,
   onRequestEndCourtesy,
+  onGrantPromo,
 }: {
   user: AdminUser | null;
   userLoading?: boolean;
@@ -66,12 +75,19 @@ export function AdminUserDetailPanel({
   usageError?: string | null;
   grantSubmitting?: boolean;
   grantError?: string | null;
+  promoSubmitting?: boolean;
+  promoError?: string | null;
   disabled?: boolean;
   onRetryUser?: () => void;
   onRetryUsage?: () => void;
   onUsageDaysChange: (days: 7 | 30 | 90) => void;
   onGrantCourtesy: (days: number, reason: string) => void;
   onRequestEndCourtesy: () => void;
+  onGrantPromo: (
+    credits: number,
+    days: number,
+    reason: string,
+  ) => Promise<boolean> | void;
 }) {
   const t = useTranslations("admin.console.users");
   const tUi = useTranslations("ui");
@@ -80,11 +96,19 @@ export function AdminUserDetailPanel({
 
   const daysId = useId();
   const reasonId = useId();
+  const promoCreditsId = useId();
+  const promoDaysId = useId();
+  const promoReasonId = useId();
   const usageWindowId = useId();
 
   const [daysInput, setDaysInput] = useState("30");
   const [reasonInput, setReasonInput] = useState("");
   const [localError, setLocalError] = useState<string | null>(null);
+
+  const [promoCreditsInput, setPromoCreditsInput] = useState("10");
+  const [promoDaysInput, setPromoDaysInput] = useState("30");
+  const [promoReasonInput, setPromoReasonInput] = useState("");
+  const [promoLocalError, setPromoLocalError] = useState<string | null>(null);
 
   if (userLoading) {
     return (
@@ -165,11 +189,56 @@ export function AdminUserDetailPanel({
     onGrantCourtesy(parsed.data.days, parsed.data.reason);
   }
 
+  async function handleGrantPromoSubmit(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+    if (!user) return;
+    if (
+      !/^\d+$/.test(promoCreditsInput.trim()) ||
+      !/^\d+$/.test(promoDaysInput.trim())
+    ) {
+      setPromoLocalError(t("promo.invalidInput"));
+      return;
+    }
+    const parsed = GrantPromoInSchema.safeParse({
+      user_id: user.id,
+      credits: Number(promoCreditsInput.trim()),
+      days: Number(promoDaysInput.trim()),
+      reason: promoReasonInput,
+    });
+    if (!parsed.success) {
+      setPromoLocalError(t("promo.invalidInput"));
+      return;
+    }
+    setPromoLocalError(null);
+    const ok = await onGrantPromo(
+      parsed.data.credits,
+      parsed.data.days,
+      parsed.data.reason,
+    );
+    if (ok) {
+      setPromoReasonInput("");
+    }
+  }
+
+  function featureLabel(feature: AiUsageFeature): string {
+    switch (feature) {
+      case "tutor":
+        return t("usage.featureTutor");
+      case "word":
+        return t("usage.featureWord");
+      case "speech":
+        return t("usage.featureSpeech");
+    }
+  }
+
   const createdFormatted = formatApiDateTime(format, user.created_at, timeZone);
   const periodEndFormatted = user.current_period_end
     ? formatApiDateTime(format, user.current_period_end, timeZone)
     : null;
   const displayGrantError = localError ?? grantError;
+  const displayPromoError = promoLocalError ?? promoError;
 
   return (
     <section
@@ -322,6 +391,96 @@ export function AdminUserDetailPanel({
         </form>
       </div>
 
+      <div className="space-y-3 border-b border-border pb-5">
+        <div>
+          <h3 className="text-base font-semibold text-foreground">
+            {t("promo.title")}
+          </h3>
+          <p className="text-xs text-muted-foreground">
+            {t("promo.description")}
+          </p>
+        </div>
+
+        <form
+          onSubmit={(event) => void handleGrantPromoSubmit(event)}
+          className="space-y-3"
+        >
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={promoCreditsId}>{t("promo.creditsLabel")}</Label>
+              <Input
+                id={promoCreditsId}
+                inputMode="numeric"
+                value={promoCreditsInput}
+                onChange={(event) => setPromoCreditsInput(event.target.value)}
+                disabled={disabled || promoSubmitting}
+                data-testid="promo-credits-input"
+                className="h-12 font-mono text-base tabular-nums md:text-base"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={promoDaysId}>{t("promo.daysLabel")}</Label>
+              <Input
+                id={promoDaysId}
+                inputMode="numeric"
+                value={promoDaysInput}
+                onChange={(event) => setPromoDaysInput(event.target.value)}
+                disabled={disabled || promoSubmitting}
+                data-testid="promo-days-input"
+                className="h-12 font-mono text-base tabular-nums md:text-base"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label htmlFor={promoReasonId}>{t("promo.reasonLabel")}</Label>
+            <Input
+              id={promoReasonId}
+              value={promoReasonInput}
+              onChange={(event) => setPromoReasonInput(event.target.value)}
+              placeholder={t("promo.reasonPlaceholder")}
+              minLength={3}
+              maxLength={500}
+              disabled={disabled || promoSubmitting}
+              data-testid="promo-reason-input"
+              className="h-12 text-base md:text-base"
+            />
+          </div>
+
+          {displayPromoError ? (
+            <div
+              role="alert"
+              data-testid="promo-form-error"
+              className="flex items-start gap-2 rounded-lg border border-destructive/40 bg-danger-soft px-3.5 py-2.5 text-sm text-danger-text"
+            >
+              <AlertCircle
+                className="mt-0.5 size-4 shrink-0"
+                aria-hidden="true"
+              />
+              <span>{displayPromoError}</span>
+            </div>
+          ) : null}
+
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              loading={promoSubmitting}
+              disabled={disabled || promoSubmitting}
+              data-testid="grant-promo-button"
+              className="min-h-12"
+            >
+              <Sparkles className="size-4" aria-hidden="true" />
+              <span>
+                {promoSubmitting
+                  ? t("promo.granting")
+                  : t("promo.grantButton")}
+              </span>
+            </Button>
+          </div>
+        </form>
+      </div>
+
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-base font-semibold text-foreground">
@@ -387,9 +546,7 @@ export function AdminUserDetailPanel({
                   className="rounded-lg border border-border bg-background/60 p-3.5"
                 >
                   <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {row.feature === "tutor"
-                      ? t("usage.featureTutor")
-                      : t("usage.featureWord")}
+                    {featureLabel(row.feature)}
                   </p>
                   <dl className="mt-2 grid grid-cols-2 gap-2 text-xs">
                     <div>

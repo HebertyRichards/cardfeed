@@ -5,6 +5,8 @@ export function proxy(request: NextRequest) {
   const nonce = generateNonce();
   const csp = buildContentSecurityPolicy(nonce, {
     isDev: process.env.NODE_ENV === "development",
+    isProduction: process.env.NODE_ENV === "production",
+    audioOrigin: process.env.AUDIO_ORIGIN,
   });
 
   const requestHeaders = new Headers(request.headers);

@@ -8,6 +8,7 @@ import { AlertCircle, BookmarkPlus, RefreshCw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { AddWordForm } from "@/components/features/AddWordForm";
 import { AiUsageBadge } from "@/components/features/AiUsageBadge";
+import { AudioQuotaBadge } from "@/components/features/AudioQuotaBadge";
 import { DeleteWordDialog } from "@/components/features/DeleteWordDialog";
 import { PersonalWordCard } from "@/components/features/PersonalWordCard";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
@@ -24,6 +25,7 @@ import {
   type SrsErrorCode,
 } from "@/lib/srs-errors";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
+import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
 import type { StudyCardOut } from "@/schema/srs";
 import { useTRPC } from "@/server/trpc/client";
@@ -39,11 +41,13 @@ export function WordsPageClient({ language }: { language: Language }) {
   const tNav = useTranslations("study.nav");
   const tStudy = useTranslations("study");
   const tUsage = useTranslations("study.usage");
+  const tAudioQuota = useTranslations("study.audioQuota");
   const tTutor = useTranslations("study.tutor");
   const tWords = useTranslations("study.words");
   const tErrors = useTranslations("study.errors");
   const tUi = useTranslations("ui");
   const tReveal = useTranslations("ui.textReveal");
+  const tAudio = useTranslations("ui.audio");
 
   const [addWordErrorCode, setAddWordErrorCode] = useState<SrsErrorCode | null>(
     null,
@@ -74,6 +78,17 @@ export function WordsPageClient({ language }: { language: Language }) {
     ...trpc.feed.usage.queryOptions(),
     retry: false,
   });
+
+  const audioQuotaQuery = useQuery({
+    ...trpc.quota.audio.queryOptions(),
+    retry: false,
+  });
+
+  const { audioDisabled, replyAudioByMessageId, handleListenReply } =
+    useTutorAudio({
+      redirectNext: "/words",
+      quota: audioQuotaQuery.data ?? null,
+    });
 
   const words = wordsQuery.data?.words ?? [];
   const activeTutorCard =
@@ -319,21 +334,47 @@ export function WordsPageClient({ language }: { language: Language }) {
           </p>
         </div>
 
-        <AiUsageBadge
-          usage={usageQuery.data ?? null}
-          loading={usageQuery.isPending}
-          unavailable={usageQuery.isError}
-          labels={{
-            label: tUsage("label"),
-            loading: tUsage("loading"),
-            unavailable: tUsage("unavailable"),
-            formatChatLeft: (remaining, limit) =>
-              tUsage("chatLeft", { remaining, limit }),
-            formatWordsLeft: (remaining, limit) =>
-              tUsage("wordsLeft", { remaining, limit }),
-            formatResetsAt: (time) => tUsage("resetsAt", { time }),
-          }}
-        />
+        <div className="space-y-2.5">
+          <AiUsageBadge
+            usage={usageQuery.data ?? null}
+            loading={usageQuery.isPending}
+            unavailable={usageQuery.isError}
+            labels={{
+              label: tUsage("label"),
+              loading: tUsage("loading"),
+              unavailable: tUsage("unavailable"),
+              formatChatLeft: (remaining, limit) =>
+                tUsage("chatLeft", { remaining, limit }),
+              formatWordsLeft: (remaining, limit) =>
+                tUsage("wordsLeft", { remaining, limit }),
+              formatResetsAt: (time) => tUsage("resetsAt", { time }),
+            }}
+          />
+
+          <AudioQuotaBadge
+            quota={audioQuotaQuery.data ?? null}
+            loading={audioQuotaQuery.isPending}
+            unavailable={audioQuotaQuery.isError}
+            labels={{
+              label: tAudioQuota("label"),
+              loading: tAudioQuota("loading"),
+              unavailable: tAudioQuota("unavailable"),
+              paused: tAudioQuota("paused"),
+              formatLeftDay: (remaining, limit) =>
+                tAudioQuota("leftDay", { remaining, limit }),
+              formatLeftWeek: (remaining, limit) =>
+                tAudioQuota("leftWeek", { remaining, limit }),
+              formatResetsAtTime: (time) =>
+                tAudioQuota("resetsAtTime", { time }),
+              formatResetsAtDate: (date) =>
+                tAudioQuota("resetsAtDate", { date }),
+              formatPromoCredits: (credits) =>
+                tAudioQuota("promoCredits", { credits }),
+              formatPromoExpires: (date) =>
+                tAudioQuota("promoExpires", { date }),
+            }}
+          />
+        </div>
 
         <AddWordForm
           submitting={addWordMutation.isPending}
@@ -477,6 +518,8 @@ export function WordsPageClient({ language }: { language: Language }) {
         }
         showVerifyEmailLink={tutorSendErrorCode === "EMAIL_NOT_VERIFIED"}
         verifyEmailHref="/account"
+        audioDisabled={audioDisabled}
+        replyAudioByMessageId={replyAudioByMessageId}
         onOpenChange={(open) => {
           if (!open) {
             setActiveTutorCardId(null);
@@ -488,6 +531,9 @@ export function WordsPageClient({ language }: { language: Language }) {
         }}
         onSend={handleSendTutorMessage}
         onClearSendError={() => setTutorSendErrorCode(null)}
+        onListenReply={(messageId) => {
+          void handleListenReply(messageId);
+        }}
         labels={{
           title: tTutor("title"),
           subtitle: tTutor("subtitle"),
@@ -506,6 +552,18 @@ export function WordsPageClient({ language }: { language: Language }) {
           send: tTutor("send"),
           sending: tTutor("sending"),
           verifyEmailLink: tTutor("verifyEmailLink"),
+          listen: tTutor("listen"),
+          listening: tTutor("listening"),
+          listenCaption: tTutor("listenCaption"),
+          audioRetry: tTutor("audioRetry"),
+          audio: {
+            play: tAudio("play"),
+            pause: tAudio("pause"),
+            loading: tAudio("loading"),
+            unavailable: tAudio("unavailable"),
+            playbackError: tAudio("playbackError"),
+            progress: tAudio("progress"),
+          },
         }}
       />
 

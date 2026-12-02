@@ -423,6 +423,16 @@ test.describe("admin console and learner what's new", () => {
               words: { used: 0, limit: 3, resets_at: "2026-12-02T03:00:00Z" },
             };
           }
+          if (proc === "quota.audio") {
+            return {
+              period: "day",
+              used: 0,
+              limit: 10,
+              resets_at: "2026-12-02T03:00:00Z",
+              promo_credits: 0,
+              promo_expires_at: null,
+            };
+          }
           return {};
         });
 
@@ -476,6 +486,162 @@ test.describe("admin console and learner what's new", () => {
         Object.keys(window.localStorage),
       );
       expect(storageKeys).toEqual(["cardfeed_changelog_seen_at"]);
+    });
+
+    test(`admin grants promo audio credits and sees promo_granted in action log and speech in AI usage (${viewport.name})`, async ({
+      context,
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await setSessionCookie(context, "e2e-admin-session");
+
+      const learnerRecord = {
+        id: LEARNER_ID,
+        email: "learner@example.com",
+        role: "user",
+        email_verified: true,
+        created_at: "2026-10-01T10:00:00Z",
+        plan: "free",
+        status: "active",
+        current_period_end: null as string | null,
+        levels: [{ language: "en-US", level: "A2" }],
+      };
+
+      const promoPayloads: unknown[] = [];
+      const actionLog: Array<{
+        id: string;
+        created_at: string;
+        admin_email: string;
+        action: string;
+        target_email: string | null;
+        reason: string | null;
+        until: string | null;
+      }> = [];
+
+      await page.route("**/api/trpc/**", async (route) => {
+        const url = route.request().url();
+        const procedures = getTrpcProcedures(url);
+
+        if (route.request().method() === "POST") {
+          const body = route.request().postDataJSON() as Record<
+            string,
+            unknown
+          >;
+          const results = procedures.map((proc, index) => {
+            const input = body[String(index)] as
+              | {
+                  user_id?: string;
+                  credits?: number;
+                  days?: number;
+                  reason?: string;
+                }
+              | undefined;
+            if (proc === "admin.grantPromo") {
+              promoPayloads.push(input);
+              actionLog.unshift({
+                id: "33333333-3333-4333-8333-333333333333",
+                created_at: "2026-12-01T16:00:00Z",
+                admin_email: "admin@example.com",
+                action: "promo_granted",
+                target_email: learnerRecord.email,
+                reason: input?.reason ?? null,
+                until: "2026-12-31T16:00:00Z",
+              });
+              return { granted: true };
+            }
+            return {};
+          });
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: trpcResponse(url, results),
+          });
+          return;
+        }
+
+        const results = procedures.map((proc) => {
+          if (proc === "admin.users") {
+            return { users: [learnerRecord] };
+          }
+          if (proc === "admin.userDetail") {
+            return learnerRecord;
+          }
+          if (proc === "admin.userAiUsage") {
+            return {
+              days: 30,
+              by_feature: [
+                {
+                  feature: "tutor",
+                  calls: 4,
+                  input_tokens: 1200,
+                  output_tokens: 400,
+                  cost_usd: 0.01,
+                },
+                {
+                  feature: "speech",
+                  calls: 2,
+                  input_tokens: 600,
+                  output_tokens: 180,
+                  cost_usd: 0.004,
+                },
+              ],
+              by_day: [{ day: "2026-12-01", calls: 6, cost_usd: 0.014 }],
+            };
+          }
+          if (proc === "admin.actions") {
+            return { actions: actionLog };
+          }
+          return {};
+        });
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: trpcResponse(url, results),
+        });
+      });
+
+      const response = await page.goto("/admin");
+      expect(response?.status()).toBe(200);
+      assertSecurityHeaders(response);
+      await assertNoHorizontalOverflow(page);
+
+      await page.getByTestId(`admin-user-row-${LEARNER_ID}`).click();
+      const detail = page.getByTestId("admin-user-detail");
+      await expect(detail).toContainText("Resumo para voz");
+
+      const promoButton = page.getByTestId("grant-promo-button");
+      const promoBox = await promoButton.boundingBox();
+      expect(promoBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+
+      await page.getByTestId("promo-credits-input").fill("15");
+      await page.getByTestId("promo-days-input").fill("30");
+      await page
+        .getByTestId("promo-reason-input")
+        .fill("Campanha de boas-vindas");
+      await promoButton.click();
+
+      await expect(page.getByTestId("toast")).toContainText(
+        "Créditos promocionais concedidos.",
+      );
+      expect(promoPayloads).toEqual([
+        {
+          user_id: LEARNER_ID,
+          credits: 15,
+          days: 30,
+          reason: "Campanha de boas-vindas",
+        },
+      ]);
+
+      await page.getByTestId("admin-console-tab-actions").click();
+      const actionsList = page.getByTestId("admin-actions-list");
+      await expect(actionsList).toContainText("Créditos de áudio concedidos");
+      await expect(actionsList).toContainText("Créditos válidos até");
+      await expect(actionsList).toContainText("Campanha de boas-vindas");
+      await assertNoHorizontalOverflow(page);
     });
   }
 });

@@ -8,6 +8,7 @@ import {
   AdminUsersSearchInSchema,
   EndCourtesyInSchema,
   GrantCourtesyInSchema,
+  GrantPromoInSchema,
   UserAiUsageInSchema,
   UserAiUsageOutSchema,
 } from "./admin";
@@ -98,6 +99,56 @@ describe("admin schemas", () => {
       }).success,
     ).toBe(false);
 
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 20,
+        days: 30,
+        reason: "Promo campaign",
+      }).success,
+    ).toBe(true);
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 0,
+        days: 30,
+        reason: "Promo campaign",
+      }).success,
+    ).toBe(false);
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 101,
+        days: 30,
+        reason: "Promo campaign",
+      }).success,
+    ).toBe(false);
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 10,
+        days: 91,
+        reason: "Promo campaign",
+      }).success,
+    ).toBe(false);
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 10,
+        days: 30,
+        reason: "ab",
+      }).success,
+    ).toBe(false);
+    expect(
+      GrantPromoInSchema.safeParse({
+        user_id: USER_ID,
+        credits: 10,
+        days: 30,
+        reason: "Valid reason",
+        extra: true,
+      }).success,
+    ).toBe(false);
+
     expect(UserAiUsageInSchema.safeParse({ user_id: USER_ID, days: 90 }).success).toBe(true);
     expect(UserAiUsageInSchema.safeParse({ user_id: USER_ID, days: 91 }).success).toBe(false);
     expect(UserAiUsageInSchema.safeParse({ user_id: USER_ID, days: 0 }).success).toBe(false);
@@ -126,10 +177,18 @@ describe("admin schemas", () => {
           output_tokens: 1500,
           cost_usd: null,
         },
+        {
+          feature: "speech",
+          calls: 3,
+          input_tokens: 900,
+          output_tokens: 200,
+          cost_usd: 0.002,
+        },
       ],
       by_day: [{ day: "2026-12-01", calls: 4, cost_usd: null }],
     });
     expect(userUsage.by_feature[0]?.cost_usd).toBeNull();
+    expect(userUsage.by_feature[1]?.feature).toBe("speech");
 
     const overview = AdminAiUsageOutSchema.parse({
       days: 30,
@@ -164,6 +223,18 @@ describe("admin schemas", () => {
         action: "courtesy_granted",
         target_email: "learner@example.com",
         reason: "Partner access",
+        until: "2027-01-01T12:00:00Z",
+      }).success,
+    ).toBe(true);
+
+    expect(
+      AdminActionSchema.safeParse({
+        id: USER_ID,
+        created_at: "2026-12-01T12:00:00Z",
+        admin_email: "admin@example.com",
+        action: "promo_granted",
+        target_email: "learner@example.com",
+        reason: "Promo campaign",
         until: "2027-01-01T12:00:00Z",
       }).success,
     ).toBe(true);

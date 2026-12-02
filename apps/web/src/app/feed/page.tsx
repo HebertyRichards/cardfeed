@@ -34,6 +34,7 @@ async function FeedSection() {
       nav: allMessages.study.nav,
       personalTag: allMessages.study.personalTag,
       usage: allMessages.study.usage,
+      audioQuota: allMessages.study.audioQuota,
       tutor: allMessages.study.tutor,
       words: allMessages.study.words,
       progress: allMessages.study.progress,

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -19,6 +19,7 @@ import {
   type AdminCardEditorValues,
 } from "@/components/features/AdminCardEditorDialog";
 import { AdminCardRow } from "@/components/features/AdminCardRow";
+import { AdminCatalogAudioPanel } from "@/components/features/AdminCatalogAudioPanel";
 import { AdminConfirmDialog } from "@/components/features/AdminConfirmDialog";
 import { AdminShellHeader } from "@/components/features/AdminShellHeader";
 import { Badge } from "@/components/ui/badge";
@@ -122,6 +123,24 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const [fillError, setFillError] = useState<string | null>(null);
   const [fillResult, setFillResult] = useState<FillOut | null>(null);
 
+  // Catalog audio fill state
+  const [audioLanguage, setAudioLanguage] = useState("en-US");
+  const [audioLevel, setAudioLevel] = useState<Level>("A1");
+  const [audioRunning, setAudioRunning] = useState(false);
+  const [audioStopping, setAudioStopping] = useState(false);
+  const [audioTotalFilled, setAudioTotalFilled] = useState(0);
+  const [audioRemaining, setAudioRemaining] = useState<number | null>(null);
+  const [audioCompleted, setAudioCompleted] = useState(false);
+  const [audioStoppedByUser, setAudioStoppedByUser] = useState(false);
+  const [audioError, setAudioError] = useState<string | null>(null);
+  const audioRunningRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      audioRunningRef.current = false;
+    };
+  }, []);
+
   const langCodeId = useId();
   const langNameId = useId();
   const langTargetId = useId();
@@ -200,6 +219,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   );
   const publishLevelMutation = useMutation(
     trpc.curriculum.publishLevel.mutationOptions(),
+  );
+  const fillCatalogAudioMutation = useMutation(
+    trpc.audio.fillCatalog.mutationOptions(),
   );
 
   function showToast(tone: "success" | "error" | "info", message: string) {
@@ -431,6 +453,47 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
     } catch (error: unknown) {
       setBulkPublishError(formatError(error));
     }
+  }
+
+  async function handleStartCatalogAudio() {
+    if (audioRunningRef.current) return;
+    audioRunningRef.current = true;
+    setAudioRunning(true);
+    setAudioStopping(false);
+    setAudioTotalFilled(0);
+    setAudioRemaining(null);
+    setAudioCompleted(false);
+    setAudioStoppedByUser(false);
+    setAudioError(null);
+
+    let accumulated = 0;
+    try {
+      while (audioRunningRef.current) {
+        const result = await fillCatalogAudioMutation.mutateAsync({
+          language: audioLanguage,
+          level: audioLevel,
+        });
+        accumulated += result.filled;
+        setAudioTotalFilled(accumulated);
+        setAudioRemaining(result.remaining);
+        if (result.remaining === 0 || result.filled === 0) {
+          setAudioCompleted(true);
+          break;
+        }
+      }
+    } catch (error: unknown) {
+      setAudioError(formatError(error));
+    } finally {
+      audioRunningRef.current = false;
+      setAudioRunning(false);
+      setAudioStopping(false);
+    }
+  }
+
+  function handleStopCatalogAudio() {
+    audioRunningRef.current = false;
+    setAudioStopping(true);
+    setAudioStoppedByUser(true);
   }
 
   const cards = cardsQuery.data?.cards ?? [];
@@ -898,6 +961,39 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 </Button>
               </div>
             </section>
+
+            <div className="lg:col-span-2">
+              <AdminCatalogAudioPanel
+                languages={targetLanguages}
+                language={audioLanguage}
+                level={audioLevel}
+                running={audioRunning}
+                stopping={audioStopping}
+                totalFilled={audioTotalFilled}
+                remaining={audioRemaining}
+                completed={audioCompleted}
+                stoppedByUser={audioStoppedByUser}
+                error={audioError}
+                onLanguageChange={(next) => {
+                  setAudioLanguage(next);
+                  setAudioError(null);
+                  setAudioRemaining(null);
+                  setAudioTotalFilled(0);
+                  setAudioCompleted(false);
+                  setAudioStoppedByUser(false);
+                }}
+                onLevelChange={(next) => {
+                  setAudioLevel(next);
+                  setAudioError(null);
+                  setAudioRemaining(null);
+                  setAudioTotalFilled(0);
+                  setAudioCompleted(false);
+                  setAudioStoppedByUser(false);
+                }}
+                onStart={() => void handleStartCatalogAudio()}
+                onStop={handleStopCatalogAudio}
+              />
+            </div>
           </div>
         ) : null}
 

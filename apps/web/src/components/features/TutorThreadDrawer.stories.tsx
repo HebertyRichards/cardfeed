@@ -44,6 +44,7 @@ const meta = {
     timeZone: "America/Sao_Paulo",
     onOpenChange: () => {},
     onSend: async (): Promise<boolean> => true,
+    onListenReply: () => {},
   },
 } satisfies Meta<typeof TutorThreadDrawer>;
 
@@ -99,5 +100,46 @@ export const EmailNotVerified: Story = {
 export const Disabled: Story = {
   args: {
     disabled: true,
+  },
+};
+
+export const AudioLoading: Story = {
+  args: {
+    replyAudioByMessageId: {
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": {
+        status: "loading",
+      },
+    },
+  },
+};
+
+export const AudioQuotaReached: Story = {
+  args: {
+    replyAudioByMessageId: {
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": {
+        status: "error",
+        error: "Sua cota de áudio acabou. Renova às 00:00.",
+        canRetry: false,
+      },
+    },
+  },
+};
+
+export const AudioUnavailableWithRetry: Story = {
+  args: {
+    replyAudioByMessageId: {
+      "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb": {
+        status: "error",
+        error:
+          "Não foi possível gerar o áudio; sua unidade foi devolvida. Tente novamente.",
+        canRetry: true,
+      },
+    },
+  },
+};
+
+export const AudioDisabledHidden: Story = {
+  args: {
+    audioDisabled: true,
   },
 };
