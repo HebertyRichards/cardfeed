@@ -22,6 +22,7 @@ from app.modules.ai_audio.speech import make_speech
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.curriculum.router import router as curriculum_router
+from app.modules.decks.router import router as decks_router
 from app.modules.exams.router import router as exams_router
 from app.modules.feed.router import router as feed_router
 from app.modules.quota.router import router as quota_router
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(curriculum_router)
     app.include_router(srs_router)
+    app.include_router(decks_router)
     app.include_router(exams_router)
     app.include_router(feed_router)
     app.include_router(audio_router)

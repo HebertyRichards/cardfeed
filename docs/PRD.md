@@ -146,8 +146,10 @@ A requirement says what the product does and how to check it, never how it is bu
 ### BR-002: 5 new cards per calendar day
 
 - **Rule:** at most 5 new cards per user per local calendar day (profile time zone, BR-009), released in order
-  within the current level. Cards from the learner's own decks (BR-016) count toward the same 5. A released card
-  nobody answered stays in the next day's new list and does not free a slot.
+  within the current level. Cards from the learner's own decks (BR-016) count toward the same 5: while the current
+  level still has official cards to release, they take at most 2 of the 5; when it has none left (waiting for the
+  exam), they fill every free slot, oldest deck first and in deck order. A released card nobody answered stays in
+  the next day's new list and does not free a slot.
 - **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
 - **Acceptance criteria:**
   - `GET /srs/{language}/today` returns `new_limit: 5`; once `released_today` is 5, a 6th new card is not released
@@ -159,8 +161,10 @@ A requirement says what the product does and how to check it, never how it is bu
   - a card released on day D and not answered appears in `new` on day D+1 and still counts toward day D; day D+1
     releases up to 5 more;
   - new cards follow the official deck order of the current level;
-  - with user decks (step 4.2), user deck cards and official cards released on one local day add up to at most 5.
-- **Status:** built (step 1.4); user deck share todo (step 4.2).
+  - user deck cards and official cards released on one local day add up to at most 5;
+  - while the current level has official cards left, at most 2 user deck cards are released on one local day;
+    with none left, user deck cards fill all 5.
+- **Status:** built (steps 1.4, 4.2).
 
 ### BR-003: Reviews don't count against the new-card limit
 
@@ -418,7 +422,12 @@ A requirement says what the product does and how to check it, never how it is bu
   deck is visible only to its owner. A **public** deck is visible to everyone, but each of its texts (title,
   description, every card) shows only after moderation (BR-018) and, for cards, the AI review (BR-017). Making a
   private deck public, or editing a public one, runs both again on what changed. User deck cards count toward the
-  daily 5 (BR-002) and never enter the level exam (BR-004, BR-005).
+  daily 5 (BR-002) and never enter the level exam (BR-004, BR-005). Limits: Free 5 decks, VIP 50 (an unknown plan
+  gets the Free number), 200 cards per deck; a word up to 80 characters, its translation up to 200, the example
+  and its translation up to 500 each, a usage note up to 300, a deck title up to 80 and a description up to 300.
+  Each learner also has one **saved-words deck** per language that holds the personal words they save (BR-019):
+  it can be paused, takes no card written by hand and can't be deleted. Deleting a card or a deck removes it from
+  the learner's study.
 - **Why:** owner's decision. Learners study what they meet outside the app; the exam stays fair because it only
   uses the official deck.
 - **Acceptance criteria:**
@@ -430,8 +439,15 @@ A requirement says what the product does and how to check it, never how it is bu
     only the changed texts, and unchanged texts stay visible;
   - user deck cards and official cards released on one local day add up to at most 5 (BR-002);
   - no exam question comes from a user deck card, and user deck cards change neither `cards_total` nor
-    `cards_reviewed` (BR-004).
-- **Status:** todo (steps 4.2, 4.6). Blocked by open decisions D-04, D-05, D-06.
+    `cards_reviewed` (BR-004);
+  - a Free learner's 6th deck answers `409 DECK_LIMIT_REACHED` (VIP: the 51st); a deck's 201st card answers
+    `409 DECK_FULL`; the same word twice in one deck answers `409 CARD_EXISTS`;
+  - a field over its length limit answers `422`; a card whose example lacks the word or that holds a link or
+    markup answers `422 CARD_CHECK_FAILED`;
+  - adding, editing or deleting a card by hand in the saved-words deck answers `409 DECK_LOCKED`, and so does
+    deleting that deck;
+  - a deleted card or deck no longer appears in `GET /srs/{language}/today`.
+- **Status:** built for private decks (step 4.2); todo: public decks (step 4.3), screens (step 4.6).
 
 ### BR-017: AI review against the declared register
 
@@ -613,7 +629,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 3.4 | Admin: user search, plan courtesy, AI usage and cost per user and plan, action log, changelog | BR-012, BR-021 | done |
 | 3.5 | Admin console screens and in-app "what's new" | BR-021 | done |
 | 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | dropped |
-| 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | todo |
+| 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | done (private; public in 4.3) |
 | 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | todo |
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | todo |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
@@ -630,8 +646,9 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 
 - BR-016 acceptance criteria hold, and BR-002 holds with user deck cards in the feed.
 - A personal word saved after this step follows D-06.
-- Blocked by: D-04 (split of the daily 5), D-05 (deck and card limits per plan), D-06 (personal words and
-  private decks).
+- Decided on 2026-12-02: D-04 (at most 2 of the 5 while official cards remain), D-05 (deck, card and length
+  limits) and D-06 (saved words go to a saved-words deck); the rules are in BR-002 and BR-016.
+- Publishing a deck is step 4.3: until then every deck is private.
 
 ### 4.3 Moderation
 
@@ -644,7 +661,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 - BR-017 acceptance criteria hold.
 - The same word, sentence, register and variety reviewed twice add one AI call to the usage, not two.
 - The author can mark "I disagree" on a verdict, and the mark reaches the admin queue for public cards.
-- Blocked by: D-07 (length limits for deck card text).
+- Length limits: BR-016 (D-07, decided in step 4.2).
 
 ### 4.5 Retrieval for the public review
 
@@ -842,10 +859,10 @@ No requirement may depend on an item here without saying what happens until it i
 | D-01 | Does a saved personal word get audio, and does it use the dynamic audio quota (BR-008)? | No step | Personal words have no audio |
 | D-02 | Which native languages beyond `pt-BR`, and which frequency list (source and license) per new target language? | Adding a language (no step) | Only `en-US` → `pt-BR`; learners read `pt-BR` translations |
 | D-03 | How would an AI grade of an open question enter the 75% calculation? | AI-graded exam questions (deferred) | The exam has only server-graded multiple choice |
-| D-04 | How do the daily 5 split between official and user deck cards, and does user deck card audio use the dynamic audio quota? | 4.2, 4.6 | Nothing ships until decided |
-| D-05 | Deck and card limits per plan for user decks | 4.2, 4.6 | Nothing ships until decided |
-| D-06 | Does a saved personal word land in a private deck? | 4.2 | Personal words stay separate private cards (BR-019) |
-| D-07 | Length limits for deck card text (word, example, translation, deck title and description) | 4.4 | Nothing ships until decided |
+| D-04 | Does user deck card audio use the dynamic audio quota? (The split of the daily 5 was decided in step 4.2, BR-002.) | No step | User deck cards have no audio |
+| D-05 | Deck and card limits per plan for user decks | — | Decided 2026-12-02, step 4.2: see BR-016 |
+| D-06 | Does a saved personal word land in a private deck? | — | Decided 2026-12-02, step 4.2: yes, a saved-words deck per language (BR-016) |
+| D-07 | Length limits for deck card text (word, example, translation, deck title and description) | — | Decided 2026-12-02, step 4.2: see BR-016 |
 | D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.3, 4.5 | Nothing ships until decided |
 | D-10 | Does the managed Railway PostgreSQL support `pgvector`? If not, which store replaces it (ADR 0012)? | 4.5 | Nothing ships until decided |
 | D-11 | Source and open license of the informal reference set (ADR 0012) | 4.5 | Nothing ships until decided |

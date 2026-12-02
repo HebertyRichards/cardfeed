@@ -68,16 +68,16 @@ _Avoid_: curriculum, official track, catalog (catalog is the audio of this deck,
 
 **User deck**:
 A deck written by a learner, either **private** (only the owner sees it; anyone else gets 404) or **public**
-(everyone sees it, each text only after the AI review and moderation) (BR-016, ADR 0008). Not built yet (step
-4.2, planned `decks` module).
+(everyone sees it, each text only after the AI review and moderation) (BR-016, ADR 0008). In code
+(`apps/api/app/modules/decks/`) the decks a learner writes have `kind = custom`; the **saved-words deck** has
+`kind = words`. Public decks come with step 4.3.
 _Avoid_: custom deck, personal deck (confused with personal words), community deck.
 
 **Personal word**:
-A word a learner saves; the AI drafts it into a private card in that learner's study, after the prompt guard
-(ADR 0008, BR-019). In code it is a personal card: `PersonalCard` (`srs_personal_cards`) in
-`apps/api/app/modules/srs/models.py`, with the source `personal` on its card state; the route helper is
-`add_word` and the AI usage feature is `word`. It never reaches other learners or the exam and doesn't take a
-slot of the daily new cards. It is not a user deck card: it belongs to no deck.
+A word a learner saves; the AI drafts it, after the prompt guard, into a card of that learner's **saved-words
+deck** for the language (ADR 0008, BR-016, BR-019). The route helper is `add_word` and the AI usage feature is
+`word`. It never reaches other learners or the exam and doesn't take a slot of the daily new cards. Its card
+state has the source `personal`, like every user deck card.
 _Avoid_: saved word, vocabulary item, user card.
 
 **Target language** and **native language**:
@@ -212,14 +212,14 @@ _Avoid_: score, grade.
 
 **Register**:
 The style a card's text is written in: `formal`, `neutral`, `informal`, `slang` or `vulgar`, declared by the
-author of a user deck card and checked by the AI review (BR-017). Learners see it as a label on the card. Not in
-code yet.
+author of a user deck card and checked by the AI review (BR-017). Learners see it as a label on the card
+(`Register` in `apps/api/app/modules/decks/models.py`).
 _Avoid_: tone, level (level is CEFR).
 
 **Variety**:
 The regional form a user deck card is written in, such as `en-US` or `en-GB`, declared with the register
-(BR-017). It qualifies one card; the language code of the target language row identifies the language studied.
-Not in code yet.
+(BR-017). It qualifies one card; the language code of the target language row identifies the language
+studied.
 _Avoid_: dialect, locale (locale is the interface language).
 
 **Moderation**:
@@ -364,7 +364,7 @@ _Avoid_: release notes (implies the repo's releases), news.
   per **native language**. A **user deck** has many **Cards** and one owner.
 - A **frequency list** feeds the official deck; **level bands** place its words in levels; the AI writes
   **drafts**, which an admin publishes or the server **flags**.
-- A **personal word** is one private **Card** of one learner and belongs to no deck.
+- A **personal word** is one private **Card** in its learner's saved-words deck, one such deck per language.
 - A learner has one current **Level** per language and one **card state** (`due_at`) per **released card**,
   whatever its source.
 - A **Level exam** has many **Attempts**; each attempt has at most one **submission**; a passing **Attempt**

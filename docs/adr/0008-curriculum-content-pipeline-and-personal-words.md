@@ -169,3 +169,17 @@ Consequences:
 
 - One mapping to remember: `curriculum` (code) = official deck (product); the glossary says so.
 - Step 4.1 leaves the release plan, and the open decision on the route prefix goes with it.
+
+## Amendment (as built, step 4.2)
+
+- User decks live in `apps/api/app/modules/decks/` (`deck_decks`, `deck_cards`). Saved words became cards of a
+  per-language **saved-words deck** there (`kind = words`); `srs_personal_cards` is gone, and the step 2.6 rules
+  (due at once, no slot of the daily 5, never in the exam, BR-019 limit) are unchanged.
+- The SRS keeps the source `personal` on `srs_card_states` for every user deck card, saved word or not, instead
+  of a new `deck` value: the feed and the web schemas already read `personal`, so a new value would have broken
+  both for no change in behavior. `srs` asks `decks` for the content; `decks` never imports `srs` and gets
+  `srs.service.forget` passed in to drop study states when it deletes cards, in the same transaction.
+- The split of the daily 5 (open decision D-04) was settled as at most 2 user deck cards while the level has
+  official cards left (`DECK_NEW_PER_DAY` in `apps/api/app/modules/srs/service.py`), all 5 otherwise. Rejected:
+  a separate allowance on top of the 5, which breaks the pace BR-002 exists for; and no cap, which lets a large
+  deck crowd out the official track and delay the exam.

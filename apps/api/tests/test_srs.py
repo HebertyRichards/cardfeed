@@ -180,9 +180,7 @@ def test_a_study_card_without_content_fails_instead_of_vanishing(
 
     async def orphan(db: Any) -> None:
         state = await db.scalar(select(CardState).limit(1))
-        await db.execute(
-            update(CardState).where(CardState.id == state.id).values(source=CardSource.personal)
-        )
+        await db.execute(update(CardState).where(CardState.id == state.id).values(source=CardSource.personal))
         await db.commit()
 
     run_db(db_url, orphan)

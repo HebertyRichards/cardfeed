@@ -11,6 +11,7 @@ import app.modules.ai_audio.models
 import app.modules.auth.models
 import app.modules.billing.models
 import app.modules.curriculum.models
+import app.modules.decks.models
 import app.modules.exams.models
 import app.modules.feed.models
 import app.modules.quota.models
