@@ -38,6 +38,11 @@ async function AccountSection() {
       accountSettings: allMessages.auth.accountSettings,
       errors: allMessages.auth.errors,
     },
+    whatsNew: allMessages.whatsNew,
+    errors: allMessages.errors,
+    ui: {
+      close: allMessages.ui.close,
+    },
   };
 
   return (

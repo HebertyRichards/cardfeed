@@ -1,6 +1,7 @@
 import asyncio
 import json
 import re
+import time
 from typing import Any
 
 import fakeredis
@@ -257,3 +258,21 @@ def test_mailer_retries_twice_and_never_raises(no_sleep: None) -> None:
 
 def test_mailer_without_a_key_sends_nothing() -> None:
     assert run_mailer([]) == []
+
+
+def test_mailer_gives_up_when_the_provider_never_answers(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(email, "SEND_DEADLINE_SECONDS", 0.05)
+
+    async def hang(_: httpx.Request) -> httpx.Response:
+        await asyncio.Event().wait()
+        raise AssertionError("unreachable")
+
+    async def go() -> tuple[bool, float]:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(hang)) as http:
+            started = time.monotonic()
+            sent = await Mailer(make_settings(**SENDER), http).send("ana@example.com", "Hi", "Body")
+            return sent, time.monotonic() - started
+
+    sent, took = asyncio.run(asyncio.wait_for(go(), 2))  # without the deadline the send would hang forever
+    assert sent is False
+    assert took < 1

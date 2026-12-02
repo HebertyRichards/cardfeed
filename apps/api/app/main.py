@@ -14,13 +14,17 @@ from app.core.email import Mailer
 from app.core.errors import RequestIdMiddleware, register_error_handlers
 from app.core.redis.session import make_redis
 from app.core.storage import Storage
+from app.modules.admin.router import public_router as changelog_router
+from app.modules.admin.router import router as admin_router
 from app.modules.ai_audio.chat import ChatModel
 from app.modules.ai_audio.router import router as audio_router
+from app.modules.ai_audio.speech import make_speech
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.curriculum.router import router as curriculum_router
 from app.modules.exams.router import router as exams_router
 from app.modules.feed.router import router as feed_router
+from app.modules.quota.router import router as quota_router
 from app.modules.srs.router import router as srs_router
 
 
@@ -38,6 +42,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.mailer = Mailer(settings, app.state.http)
         app.state.storage = Storage(settings)
         app.state.chat = ChatModel(settings)
+        app.state.speech = make_speech(settings)
+        if settings.environment == "dev":
+            await app.state.storage.ensure_bucket()
         try:
             yield
         finally:
@@ -76,4 +83,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feed_router)
     app.include_router(audio_router)
     app.include_router(billing_router)
+    app.include_router(admin_router)
+    app.include_router(quota_router)
+    app.include_router(changelog_router)
     return app

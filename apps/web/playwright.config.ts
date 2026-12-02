@@ -27,6 +27,7 @@ export default defineConfig({
     timeout: 120_000,
     env: {
       SITE_URL: BASE_URL,
+      API_URL: "http://127.0.0.1:3101",
     },
   },
 });

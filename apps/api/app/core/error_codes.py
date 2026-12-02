@@ -56,6 +56,8 @@ class ErrorCode(StrEnum):
     PAUSE_MIN_DURATION_NOT_REACHED = "PAUSE_MIN_DURATION_NOT_REACHED"
     EXAM_ATTEMPT_OPEN = "EXAM_ATTEMPT_OPEN"
     PLAN_CHANGE_NOT_ALLOWED = "PLAN_CHANGE_NOT_ALLOWED"
+    AUDIO_QUOTA_REACHED = "AUDIO_QUOTA_REACHED"
+    AUDIO_DISABLED = "AUDIO_DISABLED"
 
 
 class ErrorSpec(NamedTuple):
@@ -109,6 +111,8 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.PAUSE_MIN_DURATION_NOT_REACHED: ErrorSpec(409, T.CONFLICT, "A pause can only end after 15 days"),
     E.EXAM_ATTEMPT_OPEN: ErrorSpec(409, T.CONFLICT, "Finish the open exam before pausing"),
     E.PLAN_CHANGE_NOT_ALLOWED: ErrorSpec(409, T.CONFLICT, "This plan change isn't allowed now"),
+    E.AUDIO_QUOTA_REACHED: ErrorSpec(429, T.RATE_LIMIT, "Your audio quota is used up for now"),
+    E.AUDIO_DISABLED: ErrorSpec(503, T.UNAVAILABLE, "Voice is off in this app"),
 }
 
 GENERIC_BY_STATUS = {

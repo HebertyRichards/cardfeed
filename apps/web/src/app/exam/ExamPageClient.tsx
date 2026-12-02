@@ -19,6 +19,7 @@ import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
 import { LevelExamResult } from "@/components/features/LevelExamResult";
 import { LevelExamRunner } from "@/components/features/LevelExamRunner";
+import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Progress } from "@/components/ui/progress";
@@ -205,6 +206,7 @@ export function ExamPageClient({ language }: { language: Language }) {
               <UserRound className="size-4 sm:hidden" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
             </Link>
+            <WhatsNewHeaderButton />
           </nav>
         </div>
       </header>

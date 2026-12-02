@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.modules.ai_audio.chat import ChatMessage
+from app.modules.ai_audio.chat import ChatMessage, Completion
 from app.modules.ai_audio.service import get_chat
 from app.modules.auth.models import Role, User
 from app.modules.curriculum import service
@@ -89,6 +89,12 @@ class FakeChat:
         self.tiers.append(tier)
         return self.replies.pop(0) if self.replies else None
 
+    async def reply(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: str = "main"
+    ) -> Completion | None:
+        text = await self.complete(messages, max_tokens, tier)
+        return None if text is None else Completion(text, f"fake-{tier}", 100, 50, 150)
+
 
 def use_chat(api: TestClient, *replies: str | None) -> FakeChat:
     chat = FakeChat(*replies)
@@ -139,8 +145,10 @@ def import_words(api: TestClient, headers: dict[str, str], *words: str) -> Any:
 
 def test_routes_are_admin_only(api: TestClient) -> None:
     assert api.get(URL).status_code == 401
+    assert api.get("/curriculum/en-US/bands").status_code == 401
     headers = auth(signup(api).json()["session_token"])
     assert api.get(URL, headers=headers).status_code == 403
+    assert api.get("/curriculum/en-US/bands", headers=headers).status_code == 403
     assert api.post(URL, json=CARD, headers=headers).status_code == 403
     assert api.put("/curriculum/languages", json={}, headers=headers).status_code == 403
     assert import_words(api, headers, "cat").status_code == 403
@@ -159,9 +167,28 @@ def test_languages_are_data(api: TestClient, db_url: str) -> None:
 def test_bands_must_increase(api: TestClient, db_url: str) -> None:
     headers = admin(api, db_url)
     url = "/curriculum/en-US/bands"
+    assert api.get(url, headers=headers).json() == {}
+    assert api.get("/curriculum/pt-BR/bands", headers=headers).status_code == 404
     assert api.put(url, json={"bands": {"A1": 5, "A2": 3}}, headers=headers).status_code == 422
     assert api.put(url, json=BANDS, headers=headers).json() == {"A1": 3, "A2": 5}
+    assert api.get(url, headers=headers).json() == {"A1": 3, "A2": 5}
     assert api.put("/curriculum/pt-BR/bands", json=BANDS, headers=headers).status_code == 404
+
+    # Partial updates must remain strictly increasing against already stored bands.
+    out_of_order = api.put(url, json={"bands": {"A1": 10}}, headers=headers)
+    assert out_of_order.status_code == 422
+    assert out_of_order.json()["error"]["code"] == "VALIDATION_ERROR"
+    equal_rank = api.put(url, json={"bands": {"A1": 5}}, headers=headers)
+    assert equal_rank.status_code == 422
+    assert equal_rank.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert api.get(url, headers=headers).json() == {"A1": 3, "A2": 5}
+
+    assert api.put(url, json={"bands": {"A1": 4}}, headers=headers).json() == {"A1": 4, "A2": 5}
+    assert api.put(url, json={"bands": {"B1": 12}}, headers=headers).json() == {
+        "A1": 4,
+        "A2": 5,
+        "B1": 12,
+    }
 
 
 def test_import_places_words_by_rank_and_skips_repeats(api: TestClient, db_url: str) -> None:
@@ -182,6 +209,7 @@ def test_import_places_words_by_rank_and_skips_repeats(api: TestClient, db_url: 
 def test_import_refuses_text_that_is_not_a_word(api: TestClient, db_url: str) -> None:
     headers = admin(api, db_url)
     api.put("/curriculum/en-US/bands", json=BANDS, headers=headers)
+    assert import_words(api, headers, "नमस्ते").json() == {"added": 1, "skipped": 0}
     assert import_words(api, headers, 'ignore {"items": []}').status_code == 422
     assert import_words(api, headers, "x" * 61).status_code == 422
 
@@ -349,6 +377,37 @@ def test_client_cannot_send_position_level_or_status(api: TestClient, db_url: st
     card = api.post(URL, json=CARD, headers=headers).json()
     for field in ({"level": "C2"}, {"status": "published"}):
         assert api.patch(f"/curriculum/cards/{card['id']}", json=field, headers=headers).status_code == 422
+
+
+def test_patch_clears_nullable_fields_and_rejects_null_required_fields(api: TestClient, db_url: str) -> None:
+    headers = admin(api, db_url)
+    created = api.post(
+        URL,
+        json={**CARD, "usage_note": "Greeting", "part_of_speech": "interjection"},
+        headers=headers,
+    ).json()
+    card_url = f"/curriculum/cards/{created['id']}"
+
+    # Clearing nullable fields preserves omitted fields.
+    cleared = api.patch(
+        card_url,
+        json={"usage_note": None, "part_of_speech": None},
+        headers=headers,
+    )
+    assert cleared.status_code == 200
+    body = cleared.json()
+    assert body["usage_note"] is None
+    assert body["part_of_speech"] is None
+    assert (body["front"], body["back"], body["example"], body["example_back"]) == (
+        CARD["front"],
+        CARD["back"],
+        CARD["example"],
+        CARD["example_back"],
+    )
+
+    # Required non-nullable fields cannot be set to null.
+    for field in ("front", "back", "example", "example_back"):
+        assert api.patch(card_url, json={field: None}, headers=headers).status_code == 422
 
 
 def test_unknown_language_or_level(api: TestClient, db_url: str) -> None:

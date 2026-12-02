@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import random
-from typing import Annotated
+from collections.abc import Mapping
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import BackgroundTasks, Depends, Request
@@ -12,8 +13,16 @@ logger = logging.getLogger("cardfeed.email")
 
 RESEND_URL = "https://api.resend.com/emails"
 TIMEOUT_SECONDS = 10.0
+# httpx times each read and write on its own, so a provider that trickles bytes could hold a send (and the
+# rows a job locked for it) far longer; this caps a whole send, retries included.
+SEND_DEADLINE_SECONDS = 25.0
 MAX_RETRIES = 2
 RETRY_STATUS = {429, 500, 502, 503, 504}
+# Refusals about this one message (bad address, invalid field); any other refusal (401, 403...) is about the
+# account, so it fails every send the same way.
+RECIPIENT_STATUS = {400, 422}
+
+Delivery = Literal["sent", "refused", "failed"]
 
 
 class Mailer:
@@ -26,15 +35,28 @@ class Mailer:
         self._http = http
 
     async def send(self, to: str, subject: str, text: str) -> bool:
+        return await self.deliver(to, subject, text) == "sent"
+
+    async def deliver(self, to: str, subject: str, text: str) -> Delivery:
+        """Like `send`, telling a refusal of this message ("refused") from a provider that is not working
+        ("failed"), so a job stops only for the second."""
         key, sender = self._settings.resend_api_key, self._settings.email_from
         if key is None or not sender:
             if self._settings.environment == "dev":
                 logger.info("email not sent (no provider) subject=%r\n%s", subject, text)
             else:
                 logger.warning("email provider not configured; email not sent subject=%r", subject)
-            return False
+            return "failed"
         payload = {"from": sender, "to": [to], "subject": subject, "text": text}
         headers = {"Authorization": f"Bearer {key.get_secret_value()}"}
+        try:
+            async with asyncio.timeout(SEND_DEADLINE_SECONDS):
+                return await self._post(payload, headers, subject)
+        except TimeoutError:
+            logger.error("email not sent: no answer within %ss subject=%r", SEND_DEADLINE_SECONDS, subject)
+            return "failed"
+
+    async def _post(self, payload: Mapping[str, object], headers: dict[str, str], subject: str) -> Delivery:
         for attempt in range(MAX_RETRIES + 1):
             try:
                 resp = await self._http.post(
@@ -44,15 +66,17 @@ class Mailer:
                 logger.warning("email transport error attempt=%d type=%s", attempt, type(exc).__name__)
             else:
                 if resp.is_success:
-                    return True
+                    return "sent"
                 # Only the error name: the message can quote the recipient's address.
                 logger.warning("email refused status=%d name=%s", resp.status_code, _error_name(resp))
+                if resp.status_code in RECIPIENT_STATUS:
+                    return "refused"
                 if resp.status_code not in RETRY_STATUS:
-                    return False
+                    return "failed"
             if attempt < MAX_RETRIES:
                 await asyncio.sleep(0.5 * 2**attempt + random.uniform(0, 0.25))  # noqa: S311 (jitter, not crypto)
         logger.error("email not sent after retries subject=%r", subject)
-        return False
+        return "failed"
 
 
 def _error_name(resp: httpx.Response) -> str:

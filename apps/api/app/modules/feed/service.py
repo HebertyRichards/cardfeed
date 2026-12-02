@@ -10,7 +10,7 @@ from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.ratelimit import consume, refund, used
-from app.modules.ai_audio.service import ChatMessage, ChatModel, clean_text
+from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_text
 from app.modules.curriculum import service as curriculum
 from app.modules.feed.models import Author, TutorMessage
 from app.modules.feed.schemas import ExchangeOut, MessageOut, UsageOut, UsagesOut
@@ -102,7 +102,7 @@ async def send(
         )
     messages.append({"role": "user", "content": text})
 
-    reply = await chat.complete(messages, max_tokens=REPLY_MAX_TOKENS)
+    reply = await chat_for_user(db, chat, user_id, plan, AIFeature.tutor, messages, REPLY_MAX_TOKENS)
     reply = reply.strip()[:REPLY_MAX_LENGTH] if reply else None
     if not reply:
         await refund(redis, key)
@@ -123,6 +123,22 @@ async def send(
     db.add_all([question, answer])
     await db.commit()
     return ExchangeOut(question=_out(question), reply=_out(answer))
+
+
+async def reply_to_speak(db: AsyncSession, user_id: uuid.UUID, message_id: uuid.UUID) -> tuple[str, str]:
+    """The text and card language of one of the learner's tutor replies, for dynamic audio; 404 for a
+    learner message or anyone else's."""
+    message = await db.scalar(
+        select(TutorMessage).where(
+            TutorMessage.id == message_id,
+            TutorMessage.user_id == user_id,
+            TutorMessage.author == Author.tutor,
+        )
+    )
+    if message is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    language, _ = await _require_card(db, user_id, message.card_id)
+    return message.text, language
 
 
 async def usage(redis: Redis, user_id: uuid.UUID, plan: str, time_zone: str) -> UsagesOut:

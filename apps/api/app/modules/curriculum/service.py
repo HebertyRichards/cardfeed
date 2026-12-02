@@ -4,10 +4,11 @@ import re
 import secrets
 import uuid
 from datetime import timedelta
+from typing import NamedTuple
 
 from pydantic import TypeAdapter, ValidationError
 from redis.asyncio import Redis
-from sqlalchemy import Select, and_, func, select, update
+from sqlalchemy import Select, and_, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -42,6 +43,7 @@ from app.modules.curriculum.schemas import (
     PublishOut,
     VerdictBatch,
     VerdictItem,
+    bands_increasing,
 )
 
 logger = logging.getLogger("cardfeed.curriculum")
@@ -82,13 +84,26 @@ async def save_language(db: AsyncSession, data: LanguageIn) -> LanguageOut:
     return LanguageOut.model_validate(language)
 
 
-async def set_bands(db: AsyncSession, language: str, data: BandsIn) -> dict[Level, int]:
+async def bands(db: AsyncSession, language: str) -> dict[Level, int]:
     await require_target(db, language)
+    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
+    return {level: max_rank for level, max_rank in rows}
+
+
+async def set_bands(db: AsyncSession, language: str, data: BandsIn) -> dict[Level, int]:
+    # Lock the language row so concurrent band writes validate against the same stored state.
+    lang = await db.get(Language, language, with_for_update=True)
+    if lang is None or not lang.target:
+        raise AppError(ErrorCode.NOT_FOUND)
+    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
+    merged = {level: max_rank for level, max_rank in rows}
+    merged.update(data.bands)
+    if not bands_increasing(merged):
+        raise AppError(ErrorCode.VALIDATION_ERROR)
     for level, max_rank in data.bands.items():
         await db.merge(LevelBand(language=language, level=level, max_rank=max_rank))
     await db.commit()
-    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
-    return {level: max_rank for level, max_rank in rows}
+    return merged
 
 
 def _cache_key(language: str, level: Level, native: str) -> str:
@@ -119,6 +134,66 @@ async def _invalidate(db: AsyncSession, redis: Redis, language: str, level: Leve
             await kv.delete(redis, _cache_key(language, level, native))
     except AppError:
         logger.warning("curriculum cache invalidation failed; stale for up to %s", CACHE_TTL)
+
+
+async def cards_without_audio(
+    db: AsyncSession, language: str, level: Level, limit: int
+) -> tuple[list[tuple[uuid.UUID, str, str | None]], int]:
+    """Published cards of a level that still have no catalog audio (BR-007), in track order, as
+    (id, word, example), and how many there are in total."""
+    missing = and_(
+        Card.language == language,
+        Card.level == level,
+        Card.status == CardStatus.published,
+        Card.audio_asset_id.is_(None),
+    )
+    rows = await db.execute(
+        select(Card.id, Card.front, Card.example).where(missing).order_by(Card.position).limit(limit)
+    )
+    total = await db.scalar(select(func.count(Card.id)).where(missing)) or 0
+    return [(card_id, front, example) for card_id, front, example in rows], total
+
+
+class CardAudio(NamedTuple):
+    """Catalog audio made for a card, with the text it speaks."""
+
+    word: str
+    example: str | None
+    word_audio_id: uuid.UUID
+    example_audio_id: uuid.UUID | None
+
+
+async def attach_card_audio(db: AsyncSession, audio: dict[uuid.UUID, CardAudio]) -> set[uuid.UUID]:
+    """Attaches catalog audio ids in the caller's transaction, only to cards whose word and example are still
+    the text that was spoken (row locks keep an edit from landing in between). A card edited meanwhile keeps
+    no audio and is filled again. Returns the cards attached; the caller commits, then `catalog_changed`."""
+    if not audio:
+        return set()
+    still_same = or_(
+        *(
+            and_(Card.id == card_id, Card.front == made.word, Card.example.is_not_distinct_from(made.example))
+            for card_id, made in audio.items()
+        )
+    )
+    attached = set(await db.scalars(select(Card.id).where(still_same).with_for_update()))
+    if attached:
+        await db.execute(
+            update(Card),
+            [
+                {
+                    "id": card_id,
+                    "audio_asset_id": audio[card_id].word_audio_id,
+                    "example_audio_asset_id": audio[card_id].example_audio_id,
+                }
+                for card_id in attached
+            ],
+        )
+    return attached
+
+
+async def catalog_changed(db: AsyncSession, redis: Redis, language: str, level: Level) -> None:
+    """Drops the level's cached reads after a committed change made outside this module."""
+    await _invalidate(db, redis, language, level)
 
 
 def _card_out(card: Card, tr: CardTranslation) -> CardOut:
@@ -288,7 +363,7 @@ async def update_card(
     db: AsyncSession, redis: Redis, card_id: uuid.UUID, data: CardPatchIn, native: str
 ) -> AdminCardOut:
     card, tr = await _card_with_translation(db, card_id, native)
-    fields = data.model_dump(exclude_none=True)
+    fields = data.model_dump(exclude_unset=True)
     translated = {f: fields.pop(f) for f in _TRANSLATION_FIELDS if f in fields}
     if translated:
         await _require_native(db, native)

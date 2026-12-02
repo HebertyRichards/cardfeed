@@ -201,6 +201,23 @@ async def contacts(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUI
     return {id_: (email, time_zone) for id_, email, time_zone in rows}
 
 
+async def find_users(db: AsyncSession, query: str | None, limit: int) -> list[User]:
+    """Admin search by part of the email, newest accounts first. LIKE wildcards in the query are taken
+    literally."""
+    statement = select(User).order_by(User.created_at.desc(), User.id).limit(limit)
+    if query:
+        escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        statement = statement.where(User.email.ilike(f"%{escaped}%", escape="\\"))
+    return list((await db.scalars(statement)).all())
+
+
+async def get_user(db: AsyncSession, user_id: uuid.UUID) -> User:
+    user = await db.get(User, user_id)
+    if user is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    return user
+
+
 async def change_time_zone(db: AsyncSession, user: User, time_zone: str) -> User:
     _check_time_zone(time_zone)
     if time_zone == user.time_zone:

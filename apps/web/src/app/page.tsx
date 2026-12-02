@@ -9,7 +9,7 @@ import { createTRPCContext } from "@/server/trpc/context";
 import { createCaller } from "@/server/trpc/root";
 import { getQueryClient, HydrateClient, trpc } from "@/server/trpc/server";
 import { HomePageClient } from "./HomePageClient";
-import HomeLoading from "./loading";
+import HomeLoading from "./HomeLoading";
 
 export const dynamic = "force-dynamic";
 

@@ -6,4 +6,4 @@ pip-tools
 pytest
 ruff
 aiosqlite
-fakeredis
+fakeredis[lua]

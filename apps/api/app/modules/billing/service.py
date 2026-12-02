@@ -1,6 +1,7 @@
 import calendar
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, NamedTuple
 from zoneinfo import ZoneInfo
@@ -12,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session, utcnow
-from app.core.email import Mailer
+from app.core.email import Delivery, Mailer
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
@@ -32,6 +33,7 @@ NOTICE_7D = timedelta(days=7)
 NOTICE_24H = timedelta(hours=24)
 # Each auto-resumed user loads all of their card states, so batches stay small.
 JOB_BATCH = 100
+MAX_FAILED_NOTICES = 3
 ENTITLEMENT_TTL = timedelta(minutes=5)
 
 Db = Annotated[AsyncSession, Depends(get_session)]
@@ -285,8 +287,9 @@ async def _refuse(db: AsyncSession) -> AppError:
     return AppError(ErrorCode.PLAN_CHANGE_NOT_ALLOWED)
 
 
-# Plan transitions (BR-012). No route calls them yet: the admin courtesy (step 3.4) and, later, the payment
-# gateway will. Usage counters are keyed by day and never touched, so a change never resets a limit.
+# Plan transitions (BR-012). The admin courtesy (step 3.4) uses `grant_courtesy` and `revoke`; the payment
+# gateway will use the rest. Usage counters are keyed by day and never touched, so a change never resets a
+# limit.
 async def grant_vip(
     db: AsyncSession, redis: Redis, user_id: uuid.UUID, until: datetime | None
 ) -> Entitlement:
@@ -333,12 +336,57 @@ async def revoke(db: AsyncSession, redis: Redis, user_id: uuid.UUID) -> Entitlem
     return await _changed(db, redis, user_id)
 
 
+async def grant_courtesy(
+    db: AsyncSession, redis: Redis, user_id: uuid.UUID, days: int, before_commit: Callable[[datetime], None]
+) -> datetime:
+    """Admin courtesy: VIP for `days` more, counted from the end of a running VIP period so it never
+    shortens one. A paused account or a VIP with no end date is refused. `before_commit` gets the new end
+    so the caller's log row lands in the same transaction."""
+    now = utcnow()
+    sub = await _locked_subscription(db, user_id)
+    effective = _effective(sub, now)
+    running_end = sub.current_period_end if sub is not None and effective.plan == PlanTier.vip else now
+    if effective.status == SubscriptionStatus.paused or running_end is None:
+        raise await _refuse(db)
+    until = running_end + timedelta(days=days)
+    if sub is None:
+        sub = Subscription(user_id=user_id, created_at=now)
+        db.add(sub)
+    sub.plan_tier, sub.status = PlanTier.vip, SubscriptionStatus.active
+    sub.current_period_end, sub.updated_at = until, now
+    before_commit(until)
+    await _changed(db, redis, user_id)
+    return until
+
+
+class SubscriptionView(NamedTuple):
+    plan: PlanTier
+    status: SubscriptionStatus
+    current_period_end: datetime | None
+
+
+async def subscriptions(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, SubscriptionView]:
+    """Effective plan, status and period end per user in one query, for the admin user list."""
+    now = utcnow()
+    rows = {}
+    if user_ids:
+        found = await db.scalars(select(Subscription).where(Subscription.user_id.in_(user_ids)))
+        rows = {sub.user_id: sub for sub in found}
+    views = {}
+    for user_id in user_ids:
+        sub = rows.get(user_id)
+        plan, status = _effective(sub, now)
+        end = sub.current_period_end if sub is not None and plan == PlanTier.vip else None
+        views[user_id] = SubscriptionView(plan, status, end)
+    return views
+
+
 async def send_pause_notice(
     mailer: Mailer, email: str, time_zone: str, kind: NoticeKind, max_resume_at: datetime
-) -> bool:
+) -> Delivery:
     when = max_resume_at.astimezone(ZoneInfo(time_zone)).strftime("%Y-%m-%d %H:%M")
     left = "7 days" if kind == "7d" else "24 hours"
-    return await mailer.send(
+    return await mailer.deliver(
         email,
         f"Your pause ends in {left}",
         f"Your cardfeed pause ends on {when} ({time_zone}). The account resumes on its own then, and your "
@@ -388,7 +436,7 @@ async def _expire(db: AsyncSession, redis: Redis, now: datetime) -> int:
 
 
 async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
-    sent = 0
+    sent = failures = 0
     after: uuid.UUID | None = None
     while True:
         query = (
@@ -420,14 +468,31 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
         after = rows[-1].id
         people = await contacts(db, [row.user_id for row in rows])
         marks: list[dict[str, object]] = []
+        provider_down = False
         for row in rows:
             last_day = row.notice_24h_sent_at is None and row.max_resume_at <= now + NOTICE_24H
             kind: NoticeKind = "24h" if last_day else "7d"
             person = people.get(row.user_id)
-            # Only a notice that went out is marked; a failed one is tried again by the next run.
-            if person is None or not await send_pause_notice(mailer, *person, kind, row.max_resume_at):
-                logger.warning("pause notice not sent user_id=%s kind=%s", row.user_id, kind)
+            # Only a notice that went out is marked; a failed one is tried again by the next run. A problem
+            # with one learner (no contact, address refused) is skipped without counting as a provider
+            # failure, so it never holds back the notices of everyone after it.
+            if person is None:
+                logger.warning("pause notice skipped, no contact user_id=%s kind=%s", row.user_id, kind)
                 continue
+            delivery = await send_pause_notice(mailer, *person, kind, row.max_resume_at)
+            if delivery == "refused":
+                logger.warning("pause notice refused user_id=%s kind=%s", row.user_id, kind)
+                continue
+            if delivery == "failed":
+                logger.warning("pause notice not sent user_id=%s kind=%s", row.user_id, kind)
+                failures += 1
+                # Each failed send can take the whole send deadline while this batch stays locked; after a
+                # few in a row the provider is down, so the rest wait for the next run instead.
+                if failures >= MAX_FAILED_NOTICES:
+                    provider_down = True
+                    break
+                continue
+            failures = 0
             if last_day:
                 seven = row.notice_7d_sent_at or now
                 marks.append({"id": row.id, "notice_7d_sent_at": seven, "notice_24h_sent_at": now})
@@ -437,6 +502,9 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
             await db.execute(update(Pause), marks)
         await db.commit()
         sent += len(marks)
+        if provider_down:
+            logger.error("email provider failing; the remaining pause notices wait for the next run")
+            return sent
 
 
 async def run_daily(db: AsyncSession, redis: Redis, mailer: Mailer, now: datetime) -> None:

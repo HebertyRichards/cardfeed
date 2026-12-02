@@ -8,6 +8,7 @@ import { AlertCircle, Mail, RefreshCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { ChangeEmailCard } from "@/components/features/ChangeEmailCard";
 import { ChangePasswordCard } from "@/components/features/ChangePasswordCard";
+import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -170,6 +171,7 @@ export function AccountSecurityPageClient() {
             >
               {tNav("account")}
             </Link>
+            <WhatsNewHeaderButton />
           </nav>
         </div>
       </header>

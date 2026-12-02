@@ -183,6 +183,21 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
               };
             }
 
+            if (proc === "quota.audio") {
+              return {
+                result: {
+                  data: {
+                    period: "day",
+                    used: 2,
+                    limit: 10,
+                    resets_at: "2026-12-02T03:00:00Z",
+                    promo_credits: 0,
+                    promo_expires_at: null,
+                  },
+                },
+              };
+            }
+
             if (proc === "feed.messages") {
               return {
                 result: {
@@ -510,6 +525,21 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
             return { result: { data: { messages: [] } } };
           }
 
+          if (proc === "quota.audio") {
+            return {
+              result: {
+                data: {
+                  period: "week",
+                  used: 1,
+                  limit: 10,
+                  resets_at: "2026-12-07T03:00:00Z",
+                  promo_credits: 0,
+                  promo_expires_at: null,
+                },
+              },
+            };
+          }
+
           return { result: { data: null } };
         });
 
@@ -595,5 +625,377 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
     await post.getByRole("button", { name: "Mostrar tradução" }).click();
     await expect(post).toContainText("na verdade");
     await post.getByRole("button", { name: "Entendi" }).click();
+  });
+
+  for (const viewport of VIEWPORTS) {
+    test(`listens to a tutor reply, shows audio quota with promo credits, and retries on AI_UNAVAILABLE (${viewport.name})`, async ({
+      context,
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await setSessionCookie(context);
+
+      let audioUsed = 2;
+      let listenAttempts = 0;
+      let audioFetches = 0;
+      const requestedMessageIds: string[] = [];
+      const mockAudioUrl = "https://audio.cardfeed.example/tutor/reply-1.wav";
+
+      // Small valid 16-bit mono PCM WAV (~0.15 s of silence) so Chromium decodes and loads it.
+      const sampleRate = 8000;
+      const numSamples = 1200;
+      const dataSize = numSamples * 2;
+      const silentWav = Buffer.alloc(44 + dataSize);
+      silentWav.write("RIFF", 0);
+      silentWav.writeUInt32LE(36 + dataSize, 4);
+      silentWav.write("WAVE", 8);
+      silentWav.write("fmt ", 12);
+      silentWav.writeUInt32LE(16, 16);
+      silentWav.writeUInt16LE(1, 20);
+      silentWav.writeUInt16LE(1, 22);
+      silentWav.writeUInt32LE(sampleRate, 24);
+      silentWav.writeUInt32LE(sampleRate * 2, 28);
+      silentWav.writeUInt16LE(2, 32);
+      silentWav.writeUInt16LE(16, 34);
+      silentWav.write("data", 36);
+      silentWav.writeUInt32LE(dataSize, 40);
+
+      await page.route(mockAudioUrl, async (route) => {
+        audioFetches += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "audio/wav",
+          headers: {
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(silentWav.length),
+          },
+          body: silentWav,
+        });
+      });
+
+      await page.route("**/api/trpc/**", async (route) => {
+        const url = route.request().url();
+        const procedures = getTrpcProcedures(url);
+
+        if (route.request().method() === "GET" && procedures.length > 0) {
+          const items = procedures.map((proc) => {
+            if (proc === "srs.today") {
+              return {
+                result: {
+                  data: {
+                    date: "2026-12-01",
+                    level: "A1",
+                    new_limit: 5,
+                    released_today: 1,
+                    new: [OFFICIAL_CARD],
+                    reviews: [],
+                    reviews_total: 0,
+                  },
+                },
+              };
+            }
+            if (proc === "feed.usage") {
+              return {
+                result: {
+                  data: {
+                    chat: {
+                      used: 1,
+                      limit: 20,
+                      resets_at: "2026-12-02T03:00:00Z",
+                    },
+                    words: {
+                      used: 0,
+                      limit: 3,
+                      resets_at: "2026-12-02T03:00:00Z",
+                    },
+                  },
+                },
+              };
+            }
+            if (proc === "quota.audio") {
+              return {
+                result: {
+                  data: {
+                    period: "day",
+                    used: audioUsed,
+                    limit: 10,
+                    resets_at: "2026-12-02T03:00:00Z",
+                    promo_credits: 4,
+                    promo_expires_at: "2026-12-20T15:00:00Z",
+                  },
+                },
+              };
+            }
+            if (proc === "feed.messages") {
+              return {
+                result: {
+                  data: {
+                    messages: [
+                      {
+                        id: MSG_Q_1,
+                        role: "learner",
+                        text: "Como usar actually?",
+                        created_at: "2026-12-01T15:00:00Z",
+                      },
+                      {
+                        id: MSG_R_1,
+                        role: "tutor",
+                        text: "Use actually para dizer na verdade.",
+                        created_at: "2026-12-01T15:00:01Z",
+                      },
+                    ],
+                  },
+                },
+              };
+            }
+            return { result: { data: null } };
+          });
+
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: JSON.stringify(items),
+          });
+          return;
+        }
+
+        if (url.includes("audio.tutorReply")) {
+          const body = route.request().postDataJSON() as Record<
+            string,
+            { message_id: string }
+          >;
+          const item = body["0"]!;
+          requestedMessageIds.push(item.message_id);
+          listenAttempts += 1;
+
+          if (listenAttempts === 1) {
+            await route.fulfill({
+              status: 503,
+              contentType: "application/json",
+              body: trpcBatchError(
+                "AI_UNAVAILABLE",
+                "SERVICE_UNAVAILABLE",
+                503,
+                "audio.tutorReply",
+              ),
+            });
+            return;
+          }
+
+          audioUsed += 1;
+          await route.fulfill({
+            status: 200,
+            contentType: "application/json",
+            body: trpcBatchSuccess({
+              audio_asset_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+              url: mockAudioUrl,
+              expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+            }),
+          });
+          return;
+        }
+
+        await route.continue();
+      });
+
+      const response = await page.goto("/feed");
+      expect(response?.status()).toBe(200);
+      assertSecurityHeaders(response);
+      await assertNoHorizontalOverflow(page);
+
+      // Audio quota badge shows remaining units, promo credits with expiry, and reset time.
+      await expect(page.getByTestId("audio-quota-remaining")).toContainText(
+        "8 de 10",
+      );
+      await expect(page.getByTestId("audio-quota-promo")).toContainText(
+        "+4 créditos",
+      );
+      await expect(page.getByTestId("audio-quota-reset")).toBeVisible();
+
+      // Open tutor drawer and click Listen on the tutor reply.
+      await page.getByTestId("card-tutor-button").first().click();
+      const drawer = page.getByTestId("tutor-drawer");
+      await expect(drawer).toBeVisible();
+
+      const listenBtn = drawer.getByTestId("tutor-listen-button");
+      const listenBox = await listenBtn.boundingBox();
+      expect(listenBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+
+      // First attempt fails with 503 AI_UNAVAILABLE (unit refunded) -> offers retry.
+      await listenBtn.click();
+      await expect(drawer.getByTestId("tutor-audio-error")).toContainText(
+        "devolvida",
+      );
+      const retryBtn = drawer.getByTestId("tutor-audio-retry");
+      await expect(retryBtn).toBeVisible();
+
+      // Retry succeeds -> renders <audio>, loads the playable fixture, and updates quota badge.
+      await retryBtn.click();
+      const audioEl = drawer.locator("audio");
+      await expect(audioEl).toHaveAttribute("src", mockAudioUrl);
+      await expect
+        .poll(() => audioFetches)
+        .toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(async () =>
+          audioEl.evaluate((el: HTMLAudioElement) => ({
+            loaded: el.readyState >= 1,
+            hasDuration: Number.isFinite(el.duration) && el.duration > 0,
+            hasError: el.error !== null,
+          })),
+        )
+        .toEqual({ loaded: true, hasDuration: true, hasError: false });
+      await expect(page.getByTestId("audio-quota-remaining")).toContainText(
+        "7 de 10",
+      );
+      expect(requestedMessageIds).toEqual([MSG_R_1, MSG_R_1]);
+      await assertNoHorizontalOverflow(page);
+    });
+  }
+
+  test("shows quota-reached reset time and hides listen button when AUDIO_DISABLED", async ({
+    context,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await setSessionCookie(context);
+
+    let listenCall = 0;
+
+    await page.route("**/api/trpc/**", async (route) => {
+      const url = route.request().url();
+      const procedures = getTrpcProcedures(url);
+
+      if (route.request().method() === "GET" && procedures.length > 0) {
+        const items = procedures.map((proc) => {
+          if (proc === "srs.today") {
+            return {
+              result: {
+                data: {
+                  date: "2026-12-01",
+                  level: "A1",
+                  new_limit: 5,
+                  released_today: 1,
+                  new: [OFFICIAL_CARD],
+                  reviews: [],
+                  reviews_total: 0,
+                },
+              },
+            };
+          }
+          if (proc === "feed.usage") {
+            return {
+              result: {
+                data: {
+                  chat: {
+                    used: 2,
+                    limit: 20,
+                    resets_at: "2026-12-02T03:00:00Z",
+                  },
+                  words: {
+                    used: 0,
+                    limit: 3,
+                    resets_at: "2026-12-02T03:00:00Z",
+                  },
+                },
+              },
+            };
+          }
+          if (proc === "quota.audio") {
+            return {
+              result: {
+                data: {
+                  period: "day",
+                  used: 10,
+                  limit: 10,
+                  resets_at: "2026-12-02T03:00:00Z",
+                  promo_credits: 0,
+                  promo_expires_at: null,
+                },
+              },
+            };
+          }
+          if (proc === "feed.messages") {
+            return {
+              result: {
+                data: {
+                  messages: [
+                    {
+                      id: MSG_R_1,
+                      role: "tutor",
+                      text: "Use actually para corrigir uma ideia.",
+                      created_at: "2026-12-01T15:00:01Z",
+                    },
+                  ],
+                },
+              },
+            };
+          }
+          return { result: { data: null } };
+        });
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(items),
+        });
+        return;
+      }
+
+      if (url.includes("audio.tutorReply")) {
+        listenCall += 1;
+        if (listenCall === 1) {
+          await route.fulfill({
+            status: 429,
+            contentType: "application/json",
+            body: trpcBatchError(
+              "AUDIO_QUOTA_REACHED",
+              "TOO_MANY_REQUESTS",
+              429,
+              "audio.tutorReply",
+            ),
+          });
+          return;
+        }
+        await route.fulfill({
+          status: 503,
+          contentType: "application/json",
+          body: trpcBatchError(
+            "AUDIO_DISABLED",
+            "SERVICE_UNAVAILABLE",
+            503,
+            "audio.tutorReply",
+          ),
+        });
+        return;
+      }
+
+      await route.continue();
+    });
+
+    await page.goto("/feed");
+    await expect(page.getByTestId("audio-quota-remaining")).toContainText(
+      "0 de 10",
+    );
+
+    await page.getByTestId("card-tutor-button").first().click();
+    const drawer = page.getByTestId("tutor-drawer");
+    await expect(drawer).toBeVisible();
+
+    const listenBtn = drawer.getByTestId("tutor-listen-button");
+    await listenBtn.click();
+
+    // 429 AUDIO_QUOTA_REACHED shows when the quota resets.
+    const audioError = drawer.getByTestId("tutor-audio-error");
+    await expect(audioError).toContainText("Sua cota de áudio acabou");
+    await expect(audioError).toContainText("Renova");
+
+    // Second click simulates 503 AUDIO_DISABLED: listen button disappears.
+    await listenBtn.click();
+    await expect(drawer.getByTestId("tutor-listen-button")).toHaveCount(0);
+    await expect(drawer.getByTestId("tutor-audio-error")).toHaveCount(0);
   });
 });

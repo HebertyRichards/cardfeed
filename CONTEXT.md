@@ -86,12 +86,14 @@ implements the rule checks the path and removes the mark in the same change.
   once per card and served from storage; it never counts against the user's AI quota.
 - **Why:** it is shared content; charging quota for it would punish basic study.
 - **Enforced in:** `apps/api/app/modules/ai_audio/` (`audio_assets` without an owner, played by
-  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards and `apps/api/app/modules/quota/`
-  (todo).
+  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards, filled by an admin through
+  `POST /audio/catalog/{language}/{level}/fill` (`ai_audio/voice.py`, ADR 0015). Only dynamic audio calls
+  `quota.service.take`.
 
 ### BR-008: Dynamic AI audio quota
 
-- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota:
+- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota, and one audio speaks
+  at most 300 characters (a longer tutor reply is summarized first, ADR 0015):
   - VIP: 10 per calendar day, resetting at 00:00 in the user's time zone;
   - Free: 10 per week, resetting at 00:00 on the weekday the account was created (`free_reset_weekday`, 0 to 6,
     set at sign-up and never changed by the client);
@@ -101,8 +103,17 @@ implements the rule checks the path and removes the mark in the same change.
 - **Why:** owner's decision to control AI cost. A rolling 24h window is not allowed: a fixed reset time is
   predictable for the user. The sign-up weekday spreads Free resets across the week and closes the gap of
   signing up on Sunday at 23:50.
-- **Enforced in:** `apps/api/app/modules/quota/` (todo): atomic Lua script in Redis with `EXPIREAT` at the next
-  local 00:00, plus a row in `audio_usage_logs`. See ADR 0007.
+- **Enforced in:** `apps/api/app/modules/quota/service.py` (`take`, `give_back`, `status`; ADR 0007). A Lua
+  script in Redis checks the plan's counter and increments both the day and the week counter, each with
+  `EXPIREAT` at its local 00:00, so a plan change carries the usage (BR-012). Every unit is a row in
+  `audio_usage_logs`, removed if the audio fails; if the script fails, the count runs on those rows under a
+  per-user lock, and a counter never starts below those rows, so units counted while Redis was down still
+  count once it is back. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
+  account (`403 ACCOUNT_PAUSED`). `GET /quota/audio` shows what is left; admins grant credits (BR-021).
+  `POST /audio/tutor/{message_id}` (`ai_audio/voice.py`) speaks a tutor reply once, with the voice of the
+  learner's native language (the tutor answers in it): asking again returns the same audio without a new
+  unit. The unit is taken before any paid call, the summary included, and any failure after that gives it
+  back.
 
 ### BR-009: User time zone
 
@@ -133,7 +144,8 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `ActiveUser` on the `srs`,
   `exams` and card report routes, `account_state`); `apps/api/app/modules/billing/job.py` (daily auto-resume
   and the 7-day and 24-hour notices by email through `app/core/email.py`; a notice that fails stays unmarked
-  and the next run tries again); `due_at` moves through
+  and the next run tries again; each send gives up after 25 seconds, and after 3 failed sends in a row the run
+  stops, so a provider outage never holds the locked rows for long); `due_at` moves through
   `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
   pause per user. Pause and resume set the subscription status to `paused` and back to `active` in the same
   transaction, and delete the Redis key `user:{id}:entitlement`.
@@ -157,8 +169,8 @@ implements the rule checks the path and removes the mark in the same change.
   VIP, or a renewal), `cancel` (VIP until `current_period_end`; with no period end it ends now), `revoke`
   (VIP ends at once and an open pause ends with it) and the daily job, which turns a VIP whose period ran
   out into Free `expired`. Each change deletes the Redis key `user:{id}:entitlement` after its commit. The
-  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. No
-  route calls these yet: the admin courtesy (step 3.4) and the payment gateway will.
+  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. The
+  admin courtesy (BR-021) calls `grant_courtesy` and `revoke`; the payment gateway will call the rest.
 
 ### BR-013: AI and plans only with a verified email
 
@@ -263,6 +275,26 @@ implements the rule checks the path and removes the mark in the same change.
   Redis by hash (ADR 0005); rate limits in `apps/api/app/modules/auth/router.py`. Email goes out after the
   response through `app/core/email.py`.
 
+### BR-021: Admin console
+
+- **Rule:** only the `admin` role reaches `/admin`. An admin can:
+  - search users and see their plan, status, period end and level per language;
+  - grant a VIP courtesy of 1 to 365 days with a required reason. It counts from the end of a running VIP
+    period, so it never shortens one, and is refused for a paused account or a VIP with no end date;
+  - end VIP at once, with a reason (an open pause ends with it);
+  - see AI calls, tokens and cost per user, feature and plan, never the conversation text;
+  - grant promotional audio credits (1 to 100, expiring in 1 to 90 days) with a reason (BR-008);
+  - write, edit, publish and delete changelog entries; learners see only published ones.
+
+  Every courtesy, promo grant and changelog change is written to the action log with the admin, the target and the
+  reason, in the same transaction as the change: a refused change leaves no log row.
+- **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI
+  text cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.
+- **Enforced in:** `apps/api/app/modules/admin/` (`AdminUser` on every route, `admin_actions`,
+  `changelog_entries`); `billing.service.grant_courtesy`; `ai_audio.service.chat_for_user` logs every
+  answered AI call in `ai_usage_logs` with its tokens and its cost from the `LLM_*_PRICE` settings (empty: cost
+  unknown), even when the answer is unusable, because the provider bills it.
+
 ## Language
 
 **Card**: a study unit in a deck: the word in the target language shown inside an example sentence, with the
@@ -308,6 +340,11 @@ _Avoid_: credits (credits are only the promotional ones).
 **Subscription**: a user's plan tier (`free` or `vip`), its status (`active`, `paused`, `canceled`,
 `expired`) and the end of the paid period (BR-015). No subscription means Free. _Avoid_: membership.
 
+**Courtesy**: VIP days an admin grants by hand, with a reason, outside any payment (BR-021). _Avoid_: gift,
+bonus.
+
+**Changelog**: the "what's new" notes an admin publishes to learners (BR-021).
+
 **Pause**: the `paused` state of a VIP subscription, with the account frozen (BR-010). _Avoid_: suspension
 (suspension would be a penalty).
 
@@ -320,8 +357,8 @@ _Avoid_: credits (credits are only the promotional ones).
 
 ## Open questions
 
-- Audio for personal words: none until dynamic audio exists (steps 2.2 and 2.3); then it would use the
-  dynamic audio quota (BR-008).
+- Audio for personal words: dynamic audio exists now (ADR 0015); whether a saved word gets audio, and
+  whether it uses the dynamic audio quota (BR-008), is open.
 - Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
   per language when it is added.
 - Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new

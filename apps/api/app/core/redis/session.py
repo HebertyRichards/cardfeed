@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends, Request
-from redis.asyncio import Redis
+from redis.asyncio import Redis as Redis  # re-exported: modules take the type from here
 
 from app.core.config import Settings
 

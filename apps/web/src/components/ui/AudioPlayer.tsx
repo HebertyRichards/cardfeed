@@ -128,7 +128,7 @@ export function AudioPlayer({
             playing ? `${text.pause}: ${label}` : `${text.play}: ${label}`
           }
           aria-busy={loading || undefined}
-          className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-xs transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-card disabled:pointer-events-none disabled:opacity-50 cursor-pointer"
         >
           {loading ? (
             <Loader2 className="size-4 animate-spin" aria-hidden="true" />

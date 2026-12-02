@@ -77,7 +77,8 @@ A language app where studying feels like scrolling a social network:
 - Every limit, score and date is decided on the server; the frontend only displays (security rules in
   CLAUDE.md and GEMINI.md).
 - AI provider is Groq, Google Gemini or local Ollama, chosen per deployment; Ollama mode has no voice (ADR 0003).
-- Hosting on Railway with managed PostgreSQL and Redis (ADR 0006).
+- Hosting on Railway with managed PostgreSQL and Redis (ADR 0006). The first phase runs only on the owner's
+  machine with `compose.yaml`; Railway comes before opening to other people.
 - Data protection: account data export and deletion must stay available even when the account is paused
   (BR-010).
 - Moderation runs on an external provider behind an interface; only the content text is sent, never account data
@@ -119,12 +120,12 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | done |
 | 1.9 | `curriculum` quality: sentence translation, usage note, cheaper draft model, AI review pass, flags, bulk publish, drop, learner report | BR-001, ADR 0010 | done |
 | 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | done |
-| 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
+| 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | done |
 | 1.12 | `auth`: email through Resend, password reset, password and email change, sign out other sessions | BR-020 | done |
 | 1.13 | Screens: forgot and reset password, account page (change password and email), confirm new email | BR-020 | done |
 | 2.1 | Railway bucket, `audio_assets`, `audio_asset_id` on cards, presigned playback route | BR-007, ADR 0014 | done |
-| 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | todo |
-| 2.3 | `ai_audio`: TTS/STT per provider, catalog audio generation, circuit breaker (prompt guard done in 2.4) | ADR 0003, BR-007 | todo |
+| 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | done |
+| 2.3 | `ai_audio`: TTS through Amazon Polly (STT later), catalog audio generation, circuit breaker (prompt guard done in 2.4) | ADR 0015, BR-007 | done |
 | 2.4 | `feed`: private tutor thread per card (text), prompt guard, daily limit per plan, usage route | BR-013, BR-019 | done |
 | 2.5 | Quota badge, comment drawer, AI-down states | — | done |
 | 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008, BR-019 | done |
@@ -132,8 +133,8 @@ Steps in order. A step is set to `done` when it is finished.
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | done |
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | done |
 | 3.3 | Pause modal and paused-account banner | BR-010 | done |
-| 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-008, BR-012 | todo |
-| 3.5 | Admin console screens and the in-app "what's new" from the changelog | — | todo |
+| 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-012, BR-021 | done |
+| 3.5 | Admin console screens and the in-app "what's new" from the changelog | BR-021 | done |
 | 4.1 | Rename Curriculum to official deck in code: module, schemas, routes, web and i18n; table names stay | ADR 0011 | todo |
 | 4.2 | `decks`: private and public user decks, deck cards in the daily 5 through the `srs` `source` column, never in the exam | BR-002, BR-016, ADR 0011 | todo |
 | 4.3 | `moderation`: external provider behind an interface, categories, fail closed, appeal to the admin queue | BR-018, ADR 0013 | todo |
@@ -144,6 +145,11 @@ Steps in order. A step is set to `done` when it is finished.
 
 Before opening to other people: payment gateway and BR-011, legal review of the terms, cost per user vs plan
 price, midnight spike plan, load test (100 to 500 users), mobile app with a public API entry point (ADR 0004, ADR 0005).
+
+Not now (known gaps, decided on 2026-12-02 to wait): the API tests run on SQLite and fakeredis, so row locks,
+PostgreSQL enums and time zones in stored dates are only exercised by the CI migrations; the daily billing job
+has never run against real PostgreSQL, Redis and email; the Docker images are never built in CI (RF-28); e2e
+mocks the API (RF-26); and the review findings below.
 
 ## Review findings
 

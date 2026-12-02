@@ -254,14 +254,28 @@ test.describe("i18n with next-intl (pt-BR, en, es)", () => {
 
         if (
           procedures.length > 0 &&
-          procedures.every((p) => p === "srs.today" || p === "feed.usage")
+          procedures.every(
+            (p) => p === "srs.today" || p === "feed.usage" || p === "quota.audio",
+          )
         ) {
           if (procedures.includes("srs.today")) {
             requestedStudyUrls.push(decodeURIComponent(url));
           }
           const items = procedures.map((proc) => ({
             result: {
-              data: proc === "srs.today" ? SAMPLE_TODAY_QUEUE : SAMPLE_USAGE,
+              data:
+                proc === "srs.today"
+                  ? SAMPLE_TODAY_QUEUE
+                  : proc === "quota.audio"
+                    ? {
+                        period: "day",
+                        used: 2,
+                        limit: 10,
+                        resets_at: "2026-12-02T03:00:00Z",
+                        promo_credits: 0,
+                        promo_expires_at: null,
+                      }
+                    : SAMPLE_USAGE,
             },
           }));
           await route.fulfill({

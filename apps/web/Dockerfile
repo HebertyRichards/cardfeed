@@ -6,7 +6,7 @@ ARG PNPM_VERSION=12.16.1
 ENV NEXT_TELEMETRY_DISABLED=1 CI=1
 RUN npm install --global --no-fund --no-audit pnpm@${PNPM_VERSION}
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
 # Read at build time: robots.txt and sitemap.xml are static, NEXT_PUBLIC_* is inlined into the browser bundle.

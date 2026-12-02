@@ -68,6 +68,15 @@ const SAMPLE_USAGE = {
   words: { used: 0, limit: 3, resets_at: "2026-12-02T03:00:00Z" },
 };
 
+const SAMPLE_AUDIO_QUOTA = {
+  period: "day",
+  used: 1,
+  limit: 10,
+  resets_at: "2026-12-02T03:00:00Z",
+  promo_credits: 0,
+  promo_expires_at: null,
+};
+
 function getTrpcProcedures(url: string): string[] {
   const pathname = new URL(url).pathname;
   const prefix = "/api/trpc/";
@@ -167,7 +176,9 @@ test.describe("daily feed and story review flows", () => {
 
         if (
           procedures.length > 0 &&
-          procedures.every((p) => p === "srs.today" || p === "feed.usage")
+          procedures.every(
+            (p) => p === "srs.today" || p === "feed.usage" || p === "quota.audio",
+          )
         ) {
           const items = procedures.map((proc) => {
             if (proc === "srs.today") {
@@ -177,6 +188,9 @@ test.describe("daily feed and story review flows", () => {
                   ? EMPTY_TODAY_QUEUE
                   : SAMPLE_TODAY_QUEUE;
               return { result: { data: payload } };
+            }
+            if (proc === "quota.audio") {
+              return { result: { data: SAMPLE_AUDIO_QUOTA } };
             }
             return { result: { data: SAMPLE_USAGE } };
           });
@@ -478,7 +492,9 @@ test.describe("daily feed and story review flows", () => {
       const procedures = getTrpcProcedures(url);
       if (
         procedures.length > 0 &&
-        procedures.every((p) => p === "srs.today" || p === "feed.usage")
+        procedures.every(
+          (p) => p === "srs.today" || p === "feed.usage" || p === "quota.audio",
+        )
       ) {
         let sawError = false;
         const items = procedures.map((proc) => {
@@ -499,6 +515,9 @@ test.describe("daily feed and story review flows", () => {
               };
             }
             return { result: { data: EMPTY_TODAY_QUEUE } };
+          }
+          if (proc === "quota.audio") {
+            return { result: { data: SAMPLE_AUDIO_QUOTA } };
           }
           return { result: { data: SAMPLE_USAGE } };
         });
