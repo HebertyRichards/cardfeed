@@ -50,6 +50,16 @@ async def save_language(body: LanguageIn, _: AdminUser, db: Db) -> LanguageOut:
     return await service.save_language(db, body)
 
 
+@router.get(
+    "/{language}/bands",
+    summary="Get the level bands",
+    description="Admin only. Highest frequency rank per CEFR level saved for this language; empty when "
+    "no bands are set yet.",
+)
+async def get_bands(language: LanguageCode, _: AdminUser, db: Db) -> dict[Level, int]:
+    return await service.bands(db, language)
+
+
 @router.put(
     "/{language}/bands",
     summary="Set the level bands",

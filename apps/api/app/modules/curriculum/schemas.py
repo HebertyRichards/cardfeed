@@ -33,6 +33,11 @@ class LanguageOut(BaseModel):
     native: bool
 
 
+def bands_increasing(bands: dict[Level, int]) -> bool:
+    ranks = [bands[level] for level in Level if level in bands]
+    return bool(ranks) and ranks[0] >= 1 and all(a < b for a, b in pairwise(ranks))
+
+
 class BandsIn(BaseModel):
     """Highest frequency rank per level, increasing from A1 to C2."""
 
@@ -43,8 +48,7 @@ class BandsIn(BaseModel):
     @field_validator("bands")
     @classmethod
     def increasing(cls, bands: dict[Level, int]) -> dict[Level, int]:
-        ranks = [bands[level] for level in Level if level in bands]
-        if ranks[0] < 1 or any(a >= b for a, b in pairwise(ranks)):
+        if not bands_increasing(bands):
             raise ValueError("ranks must be positive and increase with the level")
         return bands
 
@@ -100,6 +104,13 @@ class CardPatchIn(BaseModel):
     example_back: str | None = Field(default=None, min_length=1, max_length=500)
     usage_note: str | None = Field(default=None, min_length=1, max_length=300)
     part_of_speech: str | None = Field(default=None, min_length=1, max_length=32)
+
+    @field_validator("front", "back", "example", "example_back")
+    @classmethod
+    def reject_null_required(cls, value: str | None) -> str:
+        if value is None:
+            raise ValueError("field cannot be null")
+        return value
 
 
 class CardOut(BaseModel):

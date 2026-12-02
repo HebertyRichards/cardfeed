@@ -42,6 +42,7 @@ from app.modules.curriculum.schemas import (
     PublishOut,
     VerdictBatch,
     VerdictItem,
+    bands_increasing,
 )
 
 logger = logging.getLogger("cardfeed.curriculum")
@@ -82,13 +83,26 @@ async def save_language(db: AsyncSession, data: LanguageIn) -> LanguageOut:
     return LanguageOut.model_validate(language)
 
 
-async def set_bands(db: AsyncSession, language: str, data: BandsIn) -> dict[Level, int]:
+async def bands(db: AsyncSession, language: str) -> dict[Level, int]:
     await require_target(db, language)
+    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
+    return {level: max_rank for level, max_rank in rows}
+
+
+async def set_bands(db: AsyncSession, language: str, data: BandsIn) -> dict[Level, int]:
+    # Lock the language row so concurrent band writes validate against the same stored state.
+    lang = await db.get(Language, language, with_for_update=True)
+    if lang is None or not lang.target:
+        raise AppError(ErrorCode.NOT_FOUND)
+    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
+    merged = {level: max_rank for level, max_rank in rows}
+    merged.update(data.bands)
+    if not bands_increasing(merged):
+        raise AppError(ErrorCode.VALIDATION_ERROR)
     for level, max_rank in data.bands.items():
         await db.merge(LevelBand(language=language, level=level, max_rank=max_rank))
     await db.commit()
-    rows = await db.execute(select(LevelBand.level, LevelBand.max_rank).where(LevelBand.language == language))
-    return {level: max_rank for level, max_rank in rows}
+    return merged
 
 
 def _cache_key(language: str, level: Level, native: str) -> str:
@@ -327,7 +341,7 @@ async def update_card(
     db: AsyncSession, redis: Redis, card_id: uuid.UUID, data: CardPatchIn, native: str
 ) -> AdminCardOut:
     card, tr = await _card_with_translation(db, card_id, native)
-    fields = data.model_dump(exclude_none=True)
+    fields = data.model_dump(exclude_unset=True)
     translated = {f: fields.pop(f) for f in _TRANSLATION_FIELDS if f in fields}
     if translated:
         await _require_native(db, native)
