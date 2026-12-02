@@ -1,4 +1,5 @@
 import io
+from collections.abc import Callable
 from typing import Any
 
 import fakeredis
@@ -11,6 +12,8 @@ from sqlalchemy import func, select, update
 
 import app.modules.quota.service
 from app.core.breaker import CircuitBreaker
+from app.core.error_codes import ErrorCode
+from app.core.errors import AppError
 from app.core.storage import Storage
 from app.modules.ai_audio.models import AIUsage, AudioAsset
 from app.modules.ai_audio.service import get_speech
@@ -18,7 +21,7 @@ from app.modules.ai_audio.speech import NoSpeech, PollySpeech
 from app.modules.ai_audio.voice import SPOKEN_MAX, _cut
 from app.modules.auth.models import Role, User
 from app.modules.billing.models import PlanTier
-from app.modules.curriculum.models import Level
+from app.modules.curriculum.models import Card, Level
 from tests.test_audio import BUCKET
 from tests.test_auth import auth, signup, sync_db
 from tests.test_billing import member
@@ -30,15 +33,25 @@ MP3 = b"ID3fake"
 class FakeSpeech:
     enabled = True
 
-    def __init__(self, fail_after: int | None = None) -> None:
+    def __init__(self, fail_after: int | None = None, on_speak: Callable[[str], None] | None = None) -> None:
         self.spoken: list[tuple[str, str]] = []
         self.fail_after = fail_after
+        self.on_speak = on_speak
 
     async def synthesize(self, text: str, language: str) -> bytes | None:
         if self.fail_after is not None and len(self.spoken) >= self.fail_after:
             return None
         self.spoken.append((text, language))
+        if self.on_speak is not None:
+            self.on_speak(text)
         return MP3
+
+
+class BrokenSpeech:
+    enabled = True
+
+    async def synthesize(self, text: str, language: str) -> bytes | None:
+        raise RuntimeError("unexpected")
 
 
 @pytest.fixture
@@ -109,7 +122,7 @@ def test_a_reply_is_spoken_once_and_charged_once(
     first = speak(api, learner, message_id)
     assert first.status_code == 200, first.text
     assert first.headers["cache-control"] == "private, no-store"
-    assert speech.spoken == [("Use it for a happy accident.", "en-US")]
+    assert speech.spoken == [("Use it for a happy accident.", "pt-BR")]  # the tutor answers in pt-BR
     assert quota_used(api, learner) == 1
     (key,) = stored
     assert key.startswith("users/") and stored[key] == MP3
@@ -127,7 +140,7 @@ def test_a_long_reply_is_summarized_before_it_is_spoken(
     message_id, chat = tutor_reply(api, learner, long, "A happy accident, said in one short sentence.")
     speech = use_speech(api, FakeSpeech())
     assert speak(api, learner, message_id).status_code == 200
-    assert speech.spoken == [("A happy accident, said in one short sentence.", "en-US")]
+    assert speech.spoken == [("A happy accident, said in one short sentence.", "pt-BR")]
     assert chat.tiers[-1] == "draft"
     engine = sync_db(db_url)
     with engine.connect() as conn:
@@ -153,6 +166,26 @@ def test_failed_voice_gives_the_unit_back(api: TestClient, learner: dict[str, st
     assert (resp.status_code, resp.json()["error"]["code"]) == (503, "AI_UNAVAILABLE")
     assert quota_used(api, learner) == 0
     assert count(db_url, AudioAsset) == 0
+
+
+def test_an_unexpected_failure_gives_the_unit_back(api: TestClient, learner: dict[str, str]) -> None:
+    message_id, _ = tutor_reply(api, learner, "Short answer.")
+    use_speech(api, BrokenSpeech())
+    with pytest.raises(RuntimeError):
+        speak(api, learner, message_id)
+    assert quota_used(api, learner) == 0
+
+
+def test_no_summary_is_paid_once_the_quota_is_used_up(
+    api: TestClient, learner: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(app.modules.quota.service, "AUDIO_LIMIT", {"vip": 1, "free": 1})
+    first, _ = tutor_reply(api, learner, "One.")
+    second, chat = tutor_reply(api, learner, "This word means a happy accident. " * 20, "A summary.")
+    use_speech(api, FakeSpeech())
+    assert speak(api, learner, first).status_code == 200
+    assert speak(api, learner, second).json()["error"]["code"] == "AUDIO_QUOTA_REACHED"
+    assert "draft" not in chat.tiers
 
 
 def test_voice_off_answers_503_before_charging(api: TestClient, learner: dict[str, str]) -> None:
@@ -228,6 +261,38 @@ def test_catalog_fill_keeps_what_was_done_when_the_voice_fails(
     assert api.post(FILL, headers=boss).json()["error"]["code"] == "AI_UNAVAILABLE"
 
 
+def test_a_failed_upload_keeps_the_cards_already_done(
+    api: TestClient, boss: dict[str, str], learner: dict[str, str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    files: list[str] = []
+
+    async def put(_: Storage, key: str, data: bytes, content_type: str) -> None:
+        if len(files) == 4:  # word and example of 2 cards
+            raise AppError(ErrorCode.STORAGE_UNAVAILABLE)
+        files.append(key)
+
+    monkeypatch.setattr(Storage, "put", put)
+    use_speech(api, FakeSpeech())
+    assert api.post(FILL, headers=boss).json() == {"filled": 2, "remaining": 10}
+    assert api.post(FILL, headers=boss).json()["error"]["code"] == "STORAGE_UNAVAILABLE"
+
+
+def test_a_card_edited_during_the_fill_gets_no_stale_audio(
+    api: TestClient, boss: dict[str, str], learner: dict[str, str], db_url: str
+) -> None:
+    def edit(text: str) -> None:
+        if text == "A1-1":
+            engine = sync_db(db_url)
+            with engine.begin() as conn:
+                conn.execute(update(Card).where(Card.front == "A1-1").values(front="A1-1 edited"))
+            engine.dispose()
+
+    speech = use_speech(api, FakeSpeech(on_speak=edit))
+    assert api.post(FILL, headers=boss).json() == {"filled": 9, "remaining": 3}
+    assert api.post(FILL, headers=boss).json() == {"filled": 3, "remaining": 0}
+    assert ("A1-1 edited", "en-US") in speech.spoken
+
+
 # ---------- pieces ----------
 
 
@@ -248,6 +313,9 @@ def test_breaker_opens_after_failures_and_tries_again_later() -> None:
     assert not breaker.allow()
     now[0] = 30
     assert breaker.allow()
+    assert not breaker.allow()  # one probe at a time
+    now[0] = 60
+    assert breaker.allow()  # the probe never recorded: another one after a cooldown
     breaker.record(True)
     breaker.record(False)
     assert breaker.allow()

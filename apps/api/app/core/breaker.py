@@ -17,7 +17,15 @@ class CircuitBreaker:
         self._open_until: float | None = None
 
     def allow(self) -> bool:
-        return self._open_until is None or self._clock() >= self._open_until
+        if self._open_until is None:
+            return True
+        now = self._clock()
+        if now < self._open_until:
+            return False
+        # One probe per cooldown: concurrent calls keep waiting, and a probe that never records (cancelled)
+        # lets the next one through after another cooldown instead of leaving the breaker stuck.
+        self._open_until = now + self._cooldown
+        return True
 
     def record(self, ok: bool) -> None:
         if ok:

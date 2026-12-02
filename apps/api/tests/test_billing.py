@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 import app.modules.billing.service
 import app.modules.srs.service
+from app.core.email import Delivery
 from app.core.errors import AppError
 from app.modules.auth.models import User
 from app.modules.billing import service as billing
@@ -218,13 +219,19 @@ def test_six_months_clamp_to_the_end_of_the_month() -> None:
 
 
 class FakeMailer:
-    def __init__(self, ok: bool = True) -> None:
+    def __init__(self, ok: bool = True, refuse: set[str] | None = None) -> None:
         self.ok = ok
+        self.refuse = refuse or set()
         self.sent: list[tuple[str, str, str]] = []
 
-    async def send(self, to: str, subject: str, text: str) -> bool:
+    async def deliver(self, to: str, subject: str, text: str) -> Delivery:
         self.sent.append((to, subject, text))
-        return self.ok
+        if to in self.refuse:
+            return "refused"
+        return "sent" if self.ok else "failed"
+
+    async def send(self, to: str, subject: str, text: str) -> bool:
+        return await self.deliver(to, subject, text) == "sent"
 
 
 def call(
@@ -470,3 +477,16 @@ def test_notice_run_stops_after_three_failed_sends(
     up = FakeMailer()
     run_daily(db_url, redis_server, up, end - timedelta(days=5))
     assert len(up.sent) == 5
+
+
+def test_refused_addresses_do_not_stop_the_notice_run(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    for n in range(5):
+        headers = member(api, db_url, email=f"vip{n}@example.com")
+        assert api.post("/billing/pause", json=TERMS, headers=headers).status_code == 200
+    end = datetime(2027, 6, 1, 15, 0, tzinfo=UTC)
+    mailer = FakeMailer(refuse={f"vip{n}@example.com" for n in range(3)})
+    run_daily(db_url, redis_server, mailer, end - timedelta(days=6))
+    assert len(mailer.sent) == 5
+    assert sum(p.notice_7d_sent_at is not None for p in pauses(db_url)) == 2

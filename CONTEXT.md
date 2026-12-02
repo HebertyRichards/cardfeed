@@ -107,10 +107,13 @@ implements the rule checks the path and removes the mark in the same change.
   script in Redis checks the plan's counter and increments both the day and the week counter, each with
   `EXPIREAT` at its local 00:00, so a plan change carries the usage (BR-012). Every unit is a row in
   `audio_usage_logs`, removed if the audio fails; if the script fails, the count runs on those rows under a
-  per-user lock. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
+  per-user lock, and a counter never starts below those rows, so units counted while Redis was down still
+  count once it is back. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
   account (`403 ACCOUNT_PAUSED`). `GET /quota/audio` shows what is left; admins grant credits (BR-021).
-  `POST /audio/tutor/{message_id}` (`ai_audio/voice.py`) speaks a tutor reply once: asking again returns the
-  same audio without a new unit, and a failed voice gives the unit back.
+  `POST /audio/tutor/{message_id}` (`ai_audio/voice.py`) speaks a tutor reply once, with the voice of the
+  learner's native language (the tutor answers in it): asking again returns the same audio without a new
+  unit. The unit is taken before any paid call, the summary included, and any failure after that gives it
+  back.
 
 ### BR-009: User time zone
 

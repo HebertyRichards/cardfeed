@@ -195,6 +195,15 @@ def test_give_back_returns_the_unit_and_drops_the_log(vip: Learner, db_url: str)
     assert logs(db_url) == []
 
 
+def test_giving_back_twice_refunds_once(vip: Learner, clock: Clock) -> None:
+    vip.grant(1, NOON + timedelta(days=3))
+    vip.take_many(10)
+    promo = vip.take()
+    vip.give_back(promo)
+    vip.give_back(promo)
+    assert vip.status()["promo_credits"] == 1
+
+
 def test_paused_account_gets_nothing(vip: Learner, api: TestClient) -> None:
     vip.grant(5, NOON + timedelta(days=30))
     assert api.post("/billing/pause", json=TERMS, headers=vip.headers).status_code == 200
@@ -217,6 +226,16 @@ def test_counts_on_postgresql_when_redis_fails(vip: Learner, redis_server: faker
     with pytest.raises(AppError) as caught:
         vip.take(redis=down)
     assert caught.value.code.value == "AUDIO_QUOTA_REACHED"
+    assert vip.refused() == "AUDIO_QUOTA_REACHED"  # Redis is back, still counting the 6 taken without it
+    assert vip.status()["used"] == 10
+
+
+def test_a_lost_counter_starts_from_the_logged_units(
+    vip: Learner, redis_server: fakeredis.FakeServer
+) -> None:
+    vip.take_many(10)
+    fakeredis.FakeRedis(server=redis_server).flushall()
+    assert vip.refused() == "AUDIO_QUOTA_REACHED"
 
 
 def test_quota_route(api: TestClient, vip: Learner) -> None:

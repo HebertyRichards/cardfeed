@@ -12,8 +12,6 @@ from datetime import date, datetime, time, timedelta
 from typing import NamedTuple
 from zoneinfo import ZoneInfo
 
-from redis.asyncio import Redis
-from redis.exceptions import RedisError
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -21,6 +19,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
+from app.core.redis.session import Redis
+from app.core.redis.utils import RedisDown, peek, run_script
 from app.modules.auth.service import User
 from app.modules.billing import service as billing
 from app.modules.quota.models import AudioSource, AudioUsage, QuotaAccount
@@ -31,16 +31,21 @@ logger = logging.getLogger("cardfeed.quota")
 AUDIO_LIMIT = {"vip": 10, "free": 10}  # VIP per day, Free per week
 
 # KEYS[1] is the plan's counter, KEYS[2] the other one; both move together so a plan change carries usage.
+# ARGV[4] and ARGV[5] are the units logged on PostgreSQL for each period: a counter never starts below them,
+# so units counted there while Redis was down (or a counter Redis lost) still count once it is back.
 _TAKE = """
-local used = tonumber(redis.call('GET', KEYS[1]) or '0')
+local function current(key, logged)
+  return math.max(tonumber(redis.call('GET', key) or '0'), tonumber(logged))
+end
+local used = current(KEYS[1], ARGV[4])
 if used >= tonumber(ARGV[1]) then
   return -1
 end
-local n = redis.call('INCR', KEYS[1])
+redis.call('SET', KEYS[1], used + 1)
 redis.call('EXPIREAT', KEYS[1], ARGV[2])
-redis.call('INCR', KEYS[2])
+redis.call('SET', KEYS[2], current(KEYS[2], ARGV[5]) + 1)
 redis.call('EXPIREAT', KEYS[2], ARGV[3])
-return n
+return used + 1
 """
 
 _GIVE_BACK = """
@@ -102,23 +107,31 @@ async def _lock_account(db: AsyncSession, user_id: uuid.UUID) -> QuotaAccount:
         )
         if account is not None:
             return account
-        db.add(QuotaAccount(user_id=user_id))
+        # A savepoint, so losing the race undoes only this insert and keeps the caller's pending rows
+        # (the admin action logged with a promo grant).
         try:
-            await db.flush()
+            async with db.begin_nested():
+                db.add(QuotaAccount(user_id=user_id))
         except IntegrityError:
-            await db.rollback()  # created by a concurrent request; lock that one
+            pass  # created by a concurrent request; lock that one
     raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE)
 
 
-async def _used_in_db(db: AsyncSession, user_id: uuid.UUID, since: datetime) -> int:
-    used = await db.scalar(
-        select(func.count(AudioUsage.id)).where(
-            AudioUsage.user_id == user_id,
-            AudioUsage.source == AudioSource.quota,
-            AudioUsage.created_at >= since,
+async def _used_in_db(db: AsyncSession, user_id: uuid.UUID, day: Period, week: Period) -> tuple[int, int]:
+    """Quota units logged in the day and in the week, in one query."""
+    used = (
+        await db.execute(
+            select(
+                func.count(AudioUsage.id).filter(AudioUsage.created_at >= day.start),
+                func.count(AudioUsage.id).filter(AudioUsage.created_at >= week.start),
+            ).where(
+                AudioUsage.user_id == user_id,
+                AudioUsage.source == AudioSource.quota,
+                AudioUsage.created_at >= min(day.start, week.start),
+            )
         )
-    )
-    return used or 0
+    ).one()
+    return int(used[0] or 0), int(used[1] or 0)
 
 
 async def _spend_promo(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> bool:
@@ -136,8 +149,9 @@ async def _spend_promo(db: AsyncSession, user_id: uuid.UUID, now: datetime) -> b
 
 
 async def take(db: AsyncSession, redis: Redis, user: User, characters: int) -> Ticket:
-    """Takes one dynamic audio unit or raises 429 AUDIO_QUOTA_REACHED. Counts in Redis with a Lua script;
-    if Redis is down, counts the logged units on PostgreSQL under a per-user row lock; if both fail, 503."""
+    """Takes one dynamic audio unit or raises 429 AUDIO_QUOTA_REACHED. Counts in Redis with a Lua script that
+    never goes below the units logged on PostgreSQL; if Redis is down, counts the logged units under a
+    per-user row lock; if both fail, 503."""
     plan, limit, paused = await _plan(db, redis, user)
     if paused:
         raise AppError(ErrorCode.ACCOUNT_PAUSED)  # frozen: not even promo credits (BR-010)
@@ -146,22 +160,32 @@ async def take(db: AsyncSession, redis: Redis, user: User, characters: int) -> T
     mine, other = (day, week) if plan == "vip" else (week, day)
     keys: tuple[str, ...] = ()
     try:
-        result = await redis.eval(
+        in_day, in_week = await _used_in_db(db, user.id, day, week)
+    except SQLAlchemyError as exc:
+        await db.rollback()
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+    logged_mine, logged_other = (in_day, in_week) if plan == "vip" else (in_week, in_day)
+    try:
+        result = await run_script(
+            redis,
             _TAKE,
-            2,
-            mine.key,
-            other.key,
-            limit,
-            int(mine.resets_at.timestamp()),
-            int(other.resets_at.timestamp()),
+            (mine.key, other.key),
+            (
+                limit,
+                int(mine.resets_at.timestamp()),
+                int(other.resets_at.timestamp()),
+                logged_mine,
+                logged_other,
+            ),
         )
         counted = int(result) != -1
         if counted:
             keys = (mine.key, other.key)
-    except RedisError:
+    except RedisDown:
         logger.warning("audio quota counted on PostgreSQL: Redis is unavailable")
         await _lock_account(db, user.id)
-        counted = await _used_in_db(db, user.id, mine.start) < limit
+        in_day, in_week = await _used_in_db(db, user.id, day, week)  # again, now under the lock
+        counted = (in_day if plan == "vip" else in_week) < limit
     try:
         source = AudioSource.quota
         if not counted:
@@ -185,14 +209,18 @@ async def _redis_give_back(redis: Redis, keys: tuple[str, ...]) -> None:
     if not keys:
         return
     try:
-        await redis.eval(_GIVE_BACK, len(keys), *keys)
-    except RedisError:
+        await run_script(redis, _GIVE_BACK, keys, ())
+    except RedisDown:
         logger.warning("audio quota unit not given back: Redis is unavailable")
 
 
 async def give_back(db: AsyncSession, redis: Redis, ticket: Ticket) -> None:
-    """Returns a unit whose audio failed: the log row goes, and the counter or promo credit comes back."""
-    await db.execute(delete(AudioUsage).where(AudioUsage.id == ticket.usage_id))
+    """Returns a unit whose audio failed: the log row goes, and the counter or promo credit comes back.
+    Only the call that removes the row gives anything back, so a repeated call refunds nothing."""
+    removed = await db.execute(delete(AudioUsage).where(AudioUsage.id == ticket.usage_id))
+    if removed.rowcount != 1:  # type: ignore[attr-defined]
+        await db.rollback()
+        return
     if ticket.source == AudioSource.promo:
         await db.execute(
             update(QuotaAccount)
@@ -208,11 +236,12 @@ async def status(db: AsyncSession, redis: Redis, user: User) -> AudioQuotaOut:
     now = utcnow()
     day, week = _periods(user, now)
     mine = day if plan == "vip" else week
+    in_day, in_week = await _used_in_db(db, user.id, day, week)
+    used = in_day if plan == "vip" else in_week
     try:
-        raw = await redis.get(mine.key)
-        used = int(raw or 0)
-    except RedisError:
-        used = await _used_in_db(db, user.id, mine.start)
+        used = max(used, int(await peek(redis, mine.key) or 0))  # the same rule as `take`
+    except RedisDown:
+        pass
     account = await db.get(QuotaAccount, user.id)
     live = account is not None and account.promo_expires_at is not None and account.promo_expires_at > now
     return AudioQuotaOut(

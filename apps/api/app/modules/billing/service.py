@@ -13,7 +13,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session, utcnow
-from app.core.email import Mailer
+from app.core.email import Delivery, Mailer
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
@@ -383,10 +383,10 @@ async def subscriptions(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uui
 
 async def send_pause_notice(
     mailer: Mailer, email: str, time_zone: str, kind: NoticeKind, max_resume_at: datetime
-) -> bool:
+) -> Delivery:
     when = max_resume_at.astimezone(ZoneInfo(time_zone)).strftime("%Y-%m-%d %H:%M")
     left = "7 days" if kind == "7d" else "24 hours"
-    return await mailer.send(
+    return await mailer.deliver(
         email,
         f"Your pause ends in {left}",
         f"Your cardfeed pause ends on {when} ({time_zone}). The account resumes on its own then, and your "
@@ -473,8 +473,17 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
             last_day = row.notice_24h_sent_at is None and row.max_resume_at <= now + NOTICE_24H
             kind: NoticeKind = "24h" if last_day else "7d"
             person = people.get(row.user_id)
-            # Only a notice that went out is marked; a failed one is tried again by the next run.
-            if person is None or not await send_pause_notice(mailer, *person, kind, row.max_resume_at):
+            # Only a notice that went out is marked; a failed one is tried again by the next run. A problem
+            # with one learner (no contact, address refused) is skipped without counting as a provider
+            # failure, so it never holds back the notices of everyone after it.
+            if person is None:
+                logger.warning("pause notice skipped, no contact user_id=%s kind=%s", row.user_id, kind)
+                continue
+            delivery = await send_pause_notice(mailer, *person, kind, row.max_resume_at)
+            if delivery == "refused":
+                logger.warning("pause notice refused user_id=%s kind=%s", row.user_id, kind)
+                continue
+            if delivery == "failed":
                 logger.warning("pause notice not sent user_id=%s kind=%s", row.user_id, kind)
                 failures += 1
                 # Each failed send can take the whole send deadline while this batch stays locked; after a

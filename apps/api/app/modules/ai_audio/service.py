@@ -1,10 +1,11 @@
+import logging
 import uuid
 from datetime import date, datetime, timedelta
 from typing import Annotated, NamedTuple
 
 from fastapi import Depends, Request
 from sqlalchemy import func, select
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -42,6 +43,8 @@ __all__ = [
 ]
 
 AUDIO_TYPES = {"audio/mpeg": "mp3", "audio/ogg": "ogg", "audio/wav": "wav"}
+logger = logging.getLogger("cardfeed.ai")
+
 URL_TTL = timedelta(hours=1)
 MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
@@ -161,7 +164,13 @@ async def chat_for_user(
             cost_micro_usd=done.cost_micro_usd,
         )
     )
-    await db.commit()
+    try:
+        await db.commit()
+    except SQLAlchemyError:
+        # Treated as a failed call, so callers give the unit back (BR-019): no unlogged answer goes out.
+        await db.rollback()
+        logger.exception("AI usage not logged feature=%s", feature.value)
+        return None
     return done.text
 
 

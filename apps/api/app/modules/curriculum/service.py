@@ -4,10 +4,11 @@ import re
 import secrets
 import uuid
 from datetime import timedelta
+from typing import NamedTuple
 
 from pydantic import TypeAdapter, ValidationError
 from redis.asyncio import Redis
-from sqlalchemy import Select, and_, func, select, update
+from sqlalchemy import Select, and_, func, or_, select, update
 from sqlalchemy.engine import CursorResult
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -153,24 +154,45 @@ async def cards_without_audio(
     return [(card_id, front, example) for card_id, front, example in rows], total
 
 
-async def set_card_audio(
-    db: AsyncSession,
-    redis: Redis,
-    language: str,
-    level: Level,
-    audio: dict[uuid.UUID, tuple[uuid.UUID, uuid.UUID | None]],
-) -> None:
-    """Attaches catalog audio ids (word, example) to cards in the caller's transaction, commits, and drops
-    the level's cached reads."""
-    if audio:
+class CardAudio(NamedTuple):
+    """Catalog audio made for a card, with the text it speaks."""
+
+    word: str
+    example: str | None
+    word_audio_id: uuid.UUID
+    example_audio_id: uuid.UUID | None
+
+
+async def attach_card_audio(db: AsyncSession, audio: dict[uuid.UUID, CardAudio]) -> set[uuid.UUID]:
+    """Attaches catalog audio ids in the caller's transaction, only to cards whose word and example are still
+    the text that was spoken (row locks keep an edit from landing in between). A card edited meanwhile keeps
+    no audio and is filled again. Returns the cards attached; the caller commits, then `catalog_changed`."""
+    if not audio:
+        return set()
+    still_same = or_(
+        *(
+            and_(Card.id == card_id, Card.front == made.word, Card.example.is_not_distinct_from(made.example))
+            for card_id, made in audio.items()
+        )
+    )
+    attached = set(await db.scalars(select(Card.id).where(still_same).with_for_update()))
+    if attached:
         await db.execute(
             update(Card),
             [
-                {"id": card_id, "audio_asset_id": word, "example_audio_asset_id": example}
-                for card_id, (word, example) in audio.items()
+                {
+                    "id": card_id,
+                    "audio_asset_id": audio[card_id].word_audio_id,
+                    "example_audio_asset_id": audio[card_id].example_audio_id,
+                }
+                for card_id in attached
             ],
         )
-    await db.commit()
+    return attached
+
+
+async def catalog_changed(db: AsyncSession, redis: Redis, language: str, level: Level) -> None:
+    """Drops the level's cached reads after a committed change made outside this module."""
     await _invalidate(db, redis, language, level)
 
 
