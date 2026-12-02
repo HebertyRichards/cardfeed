@@ -7,10 +7,10 @@ date: 2026-12-01
 
 ## Context
 
-Public decks (ADR 0011), and later posts, comments and profiles, put one learner's text in front of others. The
-app must keep insults, harassment and hate out. It is also a language app: a slang deck legitimately teaches
-profanity, so a block list of words would remove valid study content and still miss insults written without a
-listed word.
+Public decks (ADR 0008, step 4.1 amendment), and later posts, comments and profiles, put one learner's text in
+front of others. The app must keep insults, harassment and hate out. It is also a language app: a slang deck
+legitimately teaches profanity, so a block list of words would remove valid study content and still miss insults
+written without a listed word.
 
 ## Decision
 
@@ -27,13 +27,13 @@ listed word.
 - **Feedback:** a blocked text shows the category, not the score, so the threshold can't be probed. The author
   can appeal once; the appeal goes to the admin queue.
 
-## Alternatives
+## Rejected alternatives
 
-- **Word block list:** free and fast, but blocks slang decks and misses insults without listed words.
-- **The chat model with a moderation prompt:** no extra provider, but not trained for it, and the text being
+- **Word block list.** Free and fast. But it blocks slang decks and misses insults without listed words.
+- **The chat model with a moderation prompt.** No extra provider. But it is not trained for it, and the text being
   judged can talk the model out of a block.
-- **Human review before publishing:** the most accurate, but doesn't scale and delays every public deck.
-- **Publish first, moderate on reports:** no delay, but harmful text is visible until someone reports it.
+- **Human review before publishing.** The most accurate. But it doesn't scale and delays every public deck.
+- **Publish first, moderate on reports.** No delay. But harmful text is visible until someone reports it.
 
 ## Consequences
 

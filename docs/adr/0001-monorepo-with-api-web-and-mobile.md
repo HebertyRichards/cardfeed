@@ -17,17 +17,17 @@ One repository:
 
 - `apps/api`: FastAPI;
 - `apps/web`: Next.js;
-- `apps/mobile`: Expo, added when mobile starts.
+- `apps/mobile` (todo): Expo, added when mobile starts.
 
 Each app has its own dependencies and lockfile and runs its commands from its own folder. Dev infra is the root
 `compose.yaml`.
 
-## Alternatives
+## Rejected alternatives
 
-- **One repo per app:** separate deploys and history, but a contract change becomes two synced PRs and each agent
-  sees half the system.
-- **Turborepo or Nx:** build cache across apps; for two apps in different languages it is one more tool for little
-  gain.
+- **One repo per app.** Separate deploys and separate history. But a contract change becomes two synced PRs, and
+  each agent sees half the system.
+- **Turborepo or Nx.** A build cache across apps. For two apps in different languages it is one more tool for
+  little gain.
 
 ## Consequences
 

@@ -20,15 +20,19 @@ user, atomic under concurrent requests, and impossible to game by changing plan 
 - **Log:** every generation is also written to `audio_usage_logs` in PostgreSQL.
 - **Failure:** if Redis is down, the count runs on PostgreSQL; if both are down, deny (503).
 
-## Alternatives
+## Rejected alternatives
 
-- **Rolling 24h window:** smooth load, but the user can't tell when quota comes back.
-- **One global UTC reset:** simple, but resets mid-day for most users.
+- **Rolling 24h window.** Smooth load. But the user can't tell when quota comes back, and the reset has to be
+  predictable.
+- **One global UTC reset.** Simple. But it resets mid-day for most users.
 
 ## Consequences
 
 - A demand spike around local midnight, spread across time zones.
 - Reset math depends on correct time zone data on the server.
-- As built (step 2.2): each unit increments both the day and the week counter whatever the plan, so a plan
-  change never hands out a fresh quota (BR-012). Sessions also live in Redis (ADR 0005), so a full Redis outage
-  already stops every request; the PostgreSQL count covers a failed script.
+
+## Amendment (as built, step 2.2)
+
+Each unit increments both the day and the week counter whatever the plan, so a plan change never hands out a fresh
+quota (BR-012). Sessions also live in Redis (ADR 0005), so a full Redis outage already stops every request; the
+PostgreSQL count covers a failed script.

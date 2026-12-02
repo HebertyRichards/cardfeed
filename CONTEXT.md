@@ -1,373 +1,380 @@
 # CONTEXT
 
-Business rules and vocabulary for cardfeed: a spaced-repetition (SRS) language app that looks like a social
-network. Each day's cards show up as posts in a feed and reviews run as stories. Everyone on the same language and
-CEFR level studies the same official deck, and moving up a level requires passing an exam. Learners also write
-their own decks, private or public; public ones pass an AI review and moderation before anyone sees them. Current phase: a personal
-MVP with no billing, but with plans (Free, VIP, pause) already modeled so it can become a product without a
-rewrite.
+cardfeed is a spaced-repetition (SRS) language app that looks like a social network. Each day's cards show up as
+posts in a feed and reviews run as stories. Everyone on the same language and CEFR level studies the same
+official deck, and moving up a level requires passing an exam. Learners also write their own decks, private or
+public; public ones pass an AI review and moderation before anyone sees them. Plans (Free, VIP, pause) are
+modeled from the start so the app can become a paid product without a rewrite.
 
-`Enforced in` points to where each rule lives on the server. Paths marked "(todo)" do not exist yet; whoever
-implements the rule checks the path and removes the mark in the same change.
-
-## Business rules
-
-### BR-001: Shared official deck per language and level
-
-- **Rule:** each language has one official deck: an ordered track of cards per CEFR level (A1 → A2 → B1 → B2 →
-  C1 → C2). Every user on a level studies the same cards in the same order. Only an admin creates or edits
-  official deck cards; learners write their own decks instead (BR-016).
-- **Why:** owner's decision. Catalog audio is generated once and served to everyone, keeping AI cost per user near
-  zero, and the level exam is only fair if everyone studied the same content.
-- **Enforced in:** `apps/api/app/modules/curriculum/` (renamed in step 4.1, ADR 0011). Languages are rows (`curriculum_languages`, target or
-  native) and `cefr_level` is a DB enum. Content comes from the ADR 0008 pipeline: an openly licensed frequency
-  list (source and license recorded) becomes `pending` cards placed by rank bands per language; a cheaper AI
-  model drafts part of speech, translation, an example sentence with its translation and, when the word has
-  a trap, a usage note, then reviews its own drafts (ADR 0010). Drafts that fail a server check, are an
-  inflected form, get an objection or fall in a 10% sample are flagged; an admin publishes the rest of a
-  level in bulk and looks at flagged cards one by one. Learners and the exam only get `published` cards;
-  every official deck write requires the `admin` role, except a learner's report, which only flags a published
-  card (20 a day per user). No vocabulary lives in the repo.
-  Learners get cards only through the daily feed (BR-002), never a whole level.
-
-### BR-002: 5 new cards per calendar day
-
-- **Rule:** at most 5 new cards per user calendar day, released in sequence within the current level. Cards from
-  the user's own decks (BR-016) count toward the same 5; there is no separate allowance for them.
-- **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`). The day comes from the profile time zone
-  (BR-009), never from a date or time sent by the client. `released_on` stores that local day; `UNIQUE (user_id,
-  card_id)` keeps two concurrent requests from releasing the same cards twice. A released card nobody answered
-  stays in the next day's "new" list and does not free a slot. User deck cards join through the `source` column
-  of `srs_card_states` (todo, step 4.2).
-
-### BR-003: Reviews don't count against the new-card limit
-
-- **Rule:** studied cards whose `due_at` has passed enter the day's review queue without counting toward the 5,
-  including cards from previous levels.
-- **Why:** this is what makes spaced repetition work; cutting reviews to fit new cards makes people forget.
-- **Enforced in:** `apps/api/app/modules/srs/service.py` (`today`, `review`). A review is due from 00:00 of
-  its local day; the answer is only `again` (back in 10 minutes) or `good` (1 day, 3 days, then the interval
-  times the ease), and a card that is not due yet answers `409 CARD_NOT_DUE`.
-- **Exceptions:** a paused account gets no queue at all (BR-010): the `srs` routes take `ActiveUser` from
-  `apps/api/app/modules/billing/service.py` and answer `403 ACCOUNT_PAUSED`.
-
-### BR-004: Level exam only after finishing the level
-
-- **Rule:** the exam to advance (e.g. A1 → A2) unlocks only when every official deck card of the current level
-  has been released and reviewed at least once. User deck cards don't count toward it.
-- **Why:** owner's decision. The exam measures what was studied; unlocking it earlier invites guessing.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (`status`, `start`), counting through
-  `srs.service.level_progress`. There is no exam after C2.
-
-### BR-005: Pass at 75% or more, graded only on the server
-
-- **Rule:** pass when `score_percent >= 75.0`. The server draws the questions, stores a snapshot of the attempt
-  with an expiry and accepts a single submission per attempt. The answer key never reaches the client. A pass
-  records the attempt and promotes the level in the same transaction.
-- **Why:** owner's decision (cutoff); a key or score computed on the client can be forged.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (`start`, `submit`); `UNIQUE` on
-  `exam_submissions.exam_attempt_id`. Up to 20 multiple-choice questions drawn only from the level's official deck
-  cards, never from user decks (meaning, reverse and fill-the-gap from the example), 30 minutes per attempt;
-  asking to start while an attempt is open returns that same attempt, and only the newest attempt of a level can be submitted. Unanswered
-  questions count as wrong. The promotion runs through `srs.service.promote` in the submission's transaction.
-
-### BR-006: Failing keeps the level and waits 12 hours
-
-- **Rule:** below 75% the level stays, the response lists the cards to review, and a new attempt opens only 12
-  hours later.
-- **Why:** owner's decision. Without a wait, the exam becomes trial and error until the questions are memorized.
-- **Enforced in:** `apps/api/app/modules/exams/service.py` (`_retry_at`). An attempt left to expire counts
-  as a fail: the 12 hours start at its deadline, so opening and abandoning attempts can't reveal the questions.
-
-### BR-007: Catalog audio doesn't use quota
-
-- **Rule:** audio for official deck cards (new cards, reviews, replays and exam listening questions) is generated
-  once per card and served from storage; it never counts against the user's AI quota.
-- **Why:** it is shared content; charging quota for it would punish basic study.
-- **Enforced in:** `apps/api/app/modules/ai_audio/` (`audio_assets` without an owner, played by
-  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards, filled by an admin through
-  `POST /audio/catalog/{language}/{level}/fill` (`ai_audio/voice.py`, ADR 0015). Only dynamic audio calls
-  `quota.service.take`.
-
-### BR-008: Dynamic AI audio quota
-
-- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota, and one audio speaks
-  at most 300 characters (a longer tutor reply is summarized first, ADR 0015):
-  - VIP: 10 per calendar day, resetting at 00:00 in the user's time zone;
-  - Free: 10 per week, resetting at 00:00 on the weekday the account was created (`free_reset_weekday`, 0 to 6,
-    set at sign-up and never changed by the client);
-  - paused account: 0 (the quota module reads it from `billing.service.account_state`).
-  - Promotional credits live in a separate balance (`promo_audio_credits`) with an expiry, without touching the
-    base quota.
-- **Why:** owner's decision to control AI cost. A rolling 24h window is not allowed: a fixed reset time is
-  predictable for the user. The sign-up weekday spreads Free resets across the week and closes the gap of
-  signing up on Sunday at 23:50.
-- **Enforced in:** `apps/api/app/modules/quota/service.py` (`take`, `give_back`, `status`; ADR 0007). A Lua
-  script in Redis checks the plan's counter and increments both the day and the week counter, each with
-  `EXPIREAT` at its local 00:00, so a plan change carries the usage (BR-012). Every unit is a row in
-  `audio_usage_logs`, removed if the audio fails; if the script fails, the count runs on those rows under a
-  per-user lock, and a counter never starts below those rows, so units counted while Redis was down still
-  count once it is back. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
-  account (`403 ACCOUNT_PAUSED`). `GET /quota/audio` shows what is left; admins grant credits (BR-021).
-  `POST /audio/tutor/{message_id}` (`ai_audio/voice.py`) speaks a tutor reply once, with the voice of the
-  learner's native language (the tutor answers in it): asking again returns the same audio without a new
-  unit. The unit is taken before any paid call, the summary included, and any failure after that gives it
-  back.
-
-### BR-009: User time zone
-
-- **Rule:** the time zone is an IANA name checked against a closed list on the server (e.g. `America/Sao_Paulo`).
-  It can only change 30 days after the last change.
-- **Why:** every daily limit depends on the time zone; changing it freely would grant extra quota.
-- **Enforced in:** `apps/api/app/modules/auth/service.py` (`change_time_zone`).
-
-### BR-010: Pause freezes the account
-
-- **Rule:** a VIP can pause the subscription after accepting the pause terms (`pause_terms_accepted_at`). While
-  paused the account is frozen: no feed, cards, exams or AI, only the account panel, invoices and data-protection
-  requests. Resuming is accepted only after 15 days (`min_resume_at`); before that the server answers
-  `409 PAUSE_MIN_DURATION_NOT_REACHED`. At 6 months (`max_resume_at`) the account resumes on its own, with an
-  email 7 days and 24 hours before. On resume, every card's `due_at` is pushed forward by the frozen time.
-- **Why:** owner's decision (retention). Freezing everything stops the pause from being used as a free plan;
-  shifting `due_at` avoids an avalanche of overdue reviews on return.
-- **Decisions:** an open exam attempt, in any language, blocks the pause with `409 EXAM_ATTEMPT_OPEN`. The
-  frozen time is the exact duration from `paused_at` to the resume. `max_resume_at` is 6 calendar months in the
-  user's time zone, with the day clamped to the month's end (Aug 31 → Feb 28). A new pause needs at least 30
-  days since the last resume; before that, on the Free plan and on a canceled VIP, the server answers
-  `403 PAUSE_NOT_ALLOWED`. The pause doesn't use up the paid period: on resume, `current_period_end` moves
-  forward by the frozen time too, and a paused subscription never expires.
-- **Auto-resume:** when `max_resume_at` passes, the account resumes as of `max_resume_at` (not the moment it
-  runs), on the spot at the next study request or `GET /billing/status`, or in the daily job, whichever comes
-  first. Both paths lock the open pause and re-check it in the transaction that shifts `due_at`, so a pause is
-  never resumed twice.
-- **Enforced in:** `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `ActiveUser` on the `srs`,
-  `exams` and card report routes, `account_state`); `apps/api/app/modules/billing/job.py` (daily auto-resume
-  and the 7-day and 24-hour notices by email through `app/core/email.py`; a notice that fails stays unmarked
-  and the next run tries again; each send gives up after 25 seconds, and after 3 failed sends in a row the run
-  stops, so a provider outage never holds the locked rows for long); `due_at` moves through
-  `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
-  pause per user. Pause and resume set the subscription status to `paused` and back to `active` in the same
-  transaction, and delete the Redis key `user:{id}:entitlement`.
-
-### BR-011: 7-day right of withdrawal
-
-- **Rule:** an online purchase can be canceled with a full refund within 7 calendar days. After that the plan
-  runs until the end of the paid period, with the pause (BR-010) as the alternative.
-- **Why:** Brazilian Consumer Protection Code, art. 49. No clause in the terms can override it. The final terms
-  get a legal review before selling.
-- **Enforced in:** `apps/api/app/modules/billing/` (todo, together with the payment gateway).
-
-### BR-012: Changing plans never resets the quota
-
-- **Rule:** Free → VIP unlocks the VIP daily quota immediately. VIP → VIP (renewal) keeps the day's usage.
-  VIP → Free resets nothing: the remaining balance stays and the full Free quota only comes at the next weekly
-  reset. Canceling keeps VIP until `current_period_end`. Refund, chargeback or overdue payment revoke VIP
-  immediately.
-- **Why:** owner's decision. Switching plans can't become a way to get extra quota.
-- **Enforced in:** `apps/api/app/modules/billing/service.py`: `grant_vip` (Free, canceled or expired to
-  VIP, or a renewal), `cancel` (VIP until `current_period_end`; with no period end it ends now), `revoke`
-  (VIP ends at once and an open pause ends with it) and the daily job, which turns a VIP whose period ran
-  out into Free `expired`. Each change deletes the Redis key `user:{id}:entitlement` after its commit. The
-  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. The
-  admin courtesy (BR-021) calls `grant_courtesy` and `revoke`; the payment gateway will call the rest.
-
-### BR-013: AI and plans only with a verified email
-
-- **Rule:** no AI or plan feature works without a verified email. The email is normalized into
-  `canonical_email` (no `+tag`, no dots for Gmail), which is `UNIQUE`.
-  Google sign-in counts as a verified email.
-- **Why:** otherwise one person creates several Free accounts to multiply the AI quota.
-- **Enforced in:** `apps/api/app/modules/auth/service.py` (`canonical_email`, `verified_user`);
-  `UNIQUE(canonical_email)` in the DB. The tutor and personal words take `VerifiedUser`.
-
-### BR-014: IP only for rate limiting
-
-- **Rule:** the IP is used only for short-window rate limits (at most 3 sign-ups per IP per hour and 5 per day)
-  and as a risk signal to ask for a captcha. It never bans an account or an IP permanently.
-- **Why:** carriers use CGNAT and many people share one IP; banning by IP blocks innocent users.
-- **Enforced in:** `apps/api/app/modules/auth/router.py` with `app/core/ratelimit.py` (Redis counters, fail
-  closed). Captcha is not built yet.
-
-### BR-015: MVP without billing, plans already modeled
-
-- **Rule:** there is no payment gateway in this phase. Even so, `plan_tier` (`free`, `vip`) and
-  `subscription_status` (`active`, `paused`, `canceled`, `expired`) exist in the DB and every limit reads them.
-- **Why:** owner's decision. Personal use now, paid product later, without rewriting quota and pause rules.
-- **Enforced in:** `apps/api/app/modules/billing/models.py` (`billing_subscriptions`: `plan_tier`, `status`,
-  `current_period_end`; no row means Free and active) and `billing.service.entitlement`, which every limit,
-  `/auth/me` and the pause read. A VIP period that ended counts as Free at once, even before the daily job
-  writes it. The entitlement is cached in Redis for at most 5 minutes and never past `current_period_end`.
-  Only `billing` writes the table; no route takes a plan or status from the client.
-
-### BR-016: User decks, private or public
-
-- **Rule:** a learner with a verified email (BR-013) creates decks of cards in a target language. A **private**
-  deck is visible only to its owner; anyone else gets 404. A **public** deck is visible to everyone, but each of
-  its texts (title, description, every card) shows up only after moderation (BR-018) and, for cards, the AI
-  review (BR-017). Making a private deck public, or editing a public one, runs both again on what changed. User
-  deck cards count toward the daily 5 (BR-002) and never enter the level exam (BR-004, BR-005).
-- **Why:** owner's decision. Learners study what they meet outside the app; the exam stays fair because it only
-  uses the official deck.
-- **Enforced in:** `apps/api/app/modules/decks/` (todo, ADR 0011).
-
-### BR-017: AI review against the declared register
-
-- **Rule:** the author of a deck card declares its register (`formal`, `neutral`, `informal`, `slang`,
-  `vulgar`) and variety (e.g. `en-US`, `en-GB`). Server checks run first (the example contains the word, no
-  link or markup, length limits). Then the AI judges whether the card is correct **for the declared register**,
-  not against the formal standard, and returns a verdict (`ok`, `likely_error`, `unsure`), the register it
-  detects and, when it disagrees, a suggestion with a reason. On a private deck the result is advice: the card
-  is saved either way and the author decides. On a public deck `likely_error`, `unsure` or a register mismatch
-  flags the card for an admin and it stays hidden; if the AI call fails, the card stays `pending`. Learners see
-  the register as a label on the card.
-- **Why:** owner's decision. Real language includes contractions, slang and regional forms (`gonna`, `ain't`,
-  `there's two cars`); a reviewer that only knows the standard "corrects" valid cards. Public cards reach other
-  learners, so doubt goes to a human; private cards only affect their author.
-- **Enforced in:** `apps/api/app/modules/decks/` (todo). The public review is grounded by retrieval (ADR 0012).
-  Card text goes to the AI only as `role: "user"`, after the prompt guard; the verdict is untrusted text that
-  can flag or hide a card but never publish one.
-
-### BR-018: Moderation before anything goes public
-
-- **Rule:** every text shown to other users (public deck title, description and cards; later posts, comments,
-  usernames and bios) passes an external moderation model before it is visible. Insults, harassment, hate,
-  threats, sexual content, personal data and spam are always blocked. Profanity depends on the case: it is
-  allowed only as the word being studied, in a card whose declared register is `slang` or `vulgar`, and never
-  aimed at a person. A blocked text shows the category, not the score. If the moderation call fails, the text
-  stays `pending` and is not published. The author can appeal a block once; the appeal goes to the admin queue.
-- **Why:** owner's decision. A word list would block valid study content (a slang deck) and miss insults that use
-  no listed word; moderation by categories fits a language app. Failing closed keeps an outage from publishing
-  unchecked text.
-- **Enforced in:** `apps/api/app/modules/moderation/` (todo, ADR 0013). Only the content text is sent to the
-  provider, never account data.
-
-### BR-019: Daily limits on AI text
-
-- **Rule:** asking the tutor and saving a personal word have their own limits per local day, resetting at 00:00
-  in the profile time zone (BR-009):
-  - tutor messages: Free 20, VIP 100;
-  - personal words: Free 3, VIP 20;
-  - an unknown plan gets 0; a paused account can't reach these routes at all (BR-010, `ActiveUser`).
-  A refused text (prompt guard), a duplicate word or a failed AI call never uses the limit.
-- **Why:** owner's decision to cap AI text cost per plan. Studying is never limited: the feed, reviews and the
-  exam don't call the AI, so they keep working when it is down. The numbers are a starting point the owner can
-  change.
-- **Enforced in:** `apps/api/app/modules/feed/service.py` (`CHAT_PER_DAY`, `send`) and
-  `apps/api/app/modules/srs/service.py` (`WORDS_PER_DAY`, `add_word`), through `consume` and `refund` in
-  `app/core/ratelimit.py` (Redis, fail closed). Dynamic audio keeps its own quota (BR-008).
-
-### BR-020: Account recovery and changes
-
-- **Rule:**
-  - "Forgot password" always answers the same, whether or not the account exists. The link is single use and
-    valid for 30 minutes. Using it sets the password, confirms the email and signs out every session.
-  - Changing the password needs the current one; it keeps the current session, signs out the others and
-    emails a notice.
-  - Changing the email needs the current password. A link valid for 1 hour goes to the new address and a
-    notice to the old one. Nothing changes until the link is used; then the new address is verified and every
-    session is signed out.
-  - An account that only signs in with Google has no password: it sets one through "forgot password" first.
-- **Why:** account takeover. Whoever holds a stolen session can't lock the owner out without the password, and
-  the owner hears about every change.
-- **Enforced in:** `apps/api/app/modules/auth/service.py` (`request_password_reset`, `reset_password`,
-  `change_password`, `request_email_change`, `confirm_email_change`, `revoke_all_sessions`); tokens live in
-  Redis by hash (ADR 0005); rate limits in `apps/api/app/modules/auth/router.py`. Email goes out after the
-  response through `app/core/email.py`.
-
-### BR-021: Admin console
-
-- **Rule:** only the `admin` role reaches `/admin`. An admin can:
-  - search users and see their plan, status, period end and level per language;
-  - grant a VIP courtesy of 1 to 365 days with a required reason. It counts from the end of a running VIP
-    period, so it never shortens one, and is refused for a paused account or a VIP with no end date;
-  - end VIP at once, with a reason (an open pause ends with it);
-  - see AI calls, tokens and cost per user, feature and plan, never the conversation text;
-  - grant promotional audio credits (1 to 100, expiring in 1 to 90 days) with a reason (BR-008);
-  - write, edit, publish and delete changelog entries; learners see only published ones.
-
-  Every courtesy, promo grant and changelog change is written to the action log with the admin, the target and the
-  reason, in the same transaction as the change: a refused change leaves no log row.
-- **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI
-  text cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.
-- **Enforced in:** `apps/api/app/modules/admin/` (`AdminUser` on every route, `admin_actions`,
-  `changelog_entries`); `billing.service.grant_courtesy`; `ai_audio.service.chat_for_user` logs every
-  answered AI call in `ai_usage_logs` with its tokens and its cost from the `LLM_*_PRICE` settings (empty: cost
-  unknown), even when the answer is unusable, because the provider bills it.
+This file is the shared vocabulary for docs, code, screens and conversations. Each entry says what a term is,
+picks one canonical word per concept and lists the words to avoid. Rules are requirements in
+[docs/PRD.md](docs/PRD.md) (BR-xxx) and decisions are in [docs/adr/](docs/adr/); entries point to them by ID and
+never define a limit or number here. When the code or the team's usage differs from an entry, correct the entry
+in the same change.
 
 ## Language
 
-**Card**: a study unit in a deck: the word in the target language shown inside an example sentence, with the
-translation of both into the learner's native language, an optional usage note and audio. Official deck cards go
-`pending` → `draft` → `published`, or `dropped` (kept so a later import skips the word). A **flag** marks a card
-an admin must look at. _Avoid_: flashcard, note.
+### Study
 
-**Personal word**: a word a learner saves; the AI drafts it into a private card in that learner's study.
-It never reaches other learners or the exam and doesn't use one of the day's 5 new cards (ADR 0008,
-BR-019).
+**Learner**:
+A person who studies in the app: a user with the `user` role (`Role` in `apps/api/app/modules/auth/models.py`).
+Docs and screens say learner; code says `user`.
+_Avoid_: student (sounds like a school enrollment), member (implies a membership plan).
 
-**Tutor thread**: a learner's private conversation with the AI tutor about one card in their study. A
-"comment" on a card opens it; nobody else sees it. _Avoid_: chat room, comments section.
+**Card**:
+A study unit in a deck: the word in the target language shown inside an example sentence, with the translation
+of both into the learner's native language, an optional usage note and audio. In code the word is `front`, its
+translation `back`, the sentence `example` and its translation `example_back` (`Card` and `CardTranslation` in
+`apps/api/app/modules/curriculum/models.py`; one translation row per native language).
+_Avoid_: flashcard (the product is not a flip-card app), note (taken by the usage note).
 
-**Deck**: a set of cards in one target language. The **official deck** is the admin-written, ordered track for a
-language, split by CEFR level, and the only source of the level exam (BR-001). A **user deck** is written by a
-learner and is **private** (owner only) or **public** (everyone, after review and moderation) (BR-016).
-_Avoid_: curriculum, course.
+**Usage note**:
+A one-line hint on a card when the word has a trap (a false friend, a fixed preposition), stored per native
+language as `usage_note`. It is not a grammar lesson.
+_Avoid_: tip, explanation.
 
-**Register**: the style a card's text is written in: `formal`, `neutral`, `informal`, `slang` or `vulgar`,
-declared by the author of a user deck card and checked by the AI review (BR-017).
+**Card status**:
+Where an official deck card is in the content pipeline (`CardStatus`): `pending` (imported word, no content
+yet), `draft` (content drafted, waiting for an admin), `published` (learners and the exam see it) or `dropped`
+(never shown, kept so a later import skips the word). Learners only ever see `published` cards (BR-001).
+`pending` here means "no content yet"; for user deck text (BR-017, BR-018) the docs also use `pending` for "not
+yet cleared by the AI review or moderation". Say which one you mean.
+_Avoid_: state (taken by the card state), live (say published).
 
-**Moderation**: the external check that blocks insults, harassment and other harmful text before it is public
-(BR-018). _Avoid_: review (review is the SRS step, and the AI review checks language, not safety).
+**Flag**:
+A mark on an official deck card that an admin must look at, with the reason (`CardFlag`): `check` (failed a
+server check), `ai_review` (the reviewing model objected or gave no verdict), `inflected` (an inflected form of
+another headword), `sample` (picked in the random sample of clean drafts) or `reported` (a learner reported the
+published card). A flag is separate from the status: a flagged card keeps its status and bulk publishing skips it
+(ADR 0008).
+_Avoid_: report (a report is one way a card gets flagged), issue.
 
-**Level**: a CEFR level (A1 to C2) of a language. Each user has one current level per language. _Avoid_: stage.
+**Report**:
+A learner's signal that a published official deck card is wrong. It sets the flag `reported`, takes no free text
+and leaves the card published (`report` in `apps/api/app/modules/curriculum/service.py`). It is not an appeal.
+_Avoid_: complaint, appeal (an appeal contests a moderation block on the author's own text).
 
-**Review**: studying again an already-seen card whose `due_at` has passed, answered `again` or `good`. _Avoid_:
-replay (replay only plays the audio again).
+**Deck**:
+A set of cards in one target language: either the official deck or a user deck.
+_Avoid_: curriculum (the old name of the official deck, still in code until step 4.1), course (implies lessons
+and a syllabus).
 
-**Level exam**: the exam that, at 75% or more, promotes the user to the next level. _Avoid_: quiz, test.
+**Official deck**:
+The admin-written, ordered track of cards for one target language, split by CEFR level, shared by every learner
+and the only source of the level exam (BR-001, ADR 0008). Its code still lives in
+`apps/api/app/modules/curriculum/` with `/curriculum` routes and `curriculum_*` tables; the code rename is step
+4.1 and the table names stay (ADR 0008). In `srs` its cards have the source `official`.
+_Avoid_: curriculum, official track, catalog (catalog is the audio of this deck, not the deck).
 
-**Attempt**: one run of the level exam, with drawn questions, a deadline and a single submission.
+**User deck**:
+A deck written by a learner, either **private** (only the owner sees it; anyone else gets 404) or **public**
+(everyone sees it, each text only after the AI review and moderation) (BR-016, ADR 0008). Not built yet (step
+4.2, planned `decks` module).
+_Avoid_: custom deck, personal deck (confused with personal words), community deck.
 
-**Catalog audio**: audio of an official deck card, generated once and served to everyone.
+**Personal word**:
+A word a learner saves; the AI drafts it into a private card in that learner's study, after the prompt guard
+(ADR 0008, BR-019). In code it is a personal card: `PersonalCard` (`srs_personal_cards`) in
+`apps/api/app/modules/srs/models.py`, with the source `personal` on its card state; the route helper is
+`add_word` and the AI usage feature is `word`. It never reaches other learners or the exam and doesn't take a
+slot of the daily new cards. It is not a user deck card: it belongs to no deck.
+_Avoid_: saved word, vocabulary item, user card.
 
-**Dynamic audio**: audio generated by the AI for one user (chat, comment, personalized example); it uses quota.
-_Avoid_: "AI audio" (ambiguous: catalog audio also comes from AI).
+**Target language** and **native language**:
+The language a learner studies and the language translations are written in. Both are rows of `Language`
+(`curriculum_languages`) with a `target` and a `native` flag, not an enum. A code such as `en-US` identifies the
+language row, not a register or variety of a card.
+_Avoid_: source language (taken by several `source` columns), mother tongue.
 
-**Quota**: how many dynamic audios the user can still generate in the current cycle (day on VIP, week on Free).
-_Avoid_: credits (credits are only the promotional ones).
+**Frequency list**:
+The openly licensed word list, with its source and license, that the official deck of a target language is
+imported from (`WordSource`, `curriculum_word_sources`). Each word has a `rank`; a **level band** maps a rank
+range to a level (`LevelBand`, `max_rank`) (ADR 0008).
+_Avoid_: dictionary, word bank.
 
-**Subscription**: a user's plan tier (`free` or `vip`), its status (`active`, `paused`, `canceled`,
-`expired`) and the end of the paid period (BR-015). No subscription means Free. _Avoid_: membership.
+**Draft**:
+The AI-written content of an official deck card (part of speech, translation, example and its translation,
+usage note), produced by `fill_drafts` with the draft model (`llm_draft_model`) and waiting for an admin in the
+`draft` status (ADR 0008).
+_Avoid_: suggestion (the AI review's proposed fix on a user deck card).
 
-**Courtesy**: VIP days an admin grants by hand, with a reason, outside any payment (BR-021). _Avoid_: gift,
-bonus.
+**Level**:
+A CEFR level (A1 to C2) of a language (`Level` enum, DB enum `cefr_level`). Each learner has one current level
+per language (`Progress`, table `srs_progress`), changed only by a passing attempt.
+_Avoid_: stage, grade (taken by the review answer), tier (taken by the plan tier).
 
-**Changelog**: the "what's new" notes an admin publishes to learners (BR-021).
+**Card state**:
+One learner's SRS record for one card in their study: when it was released, its `due_at`, interval, ease,
+repetitions, lapses and last review (`CardState`, `srs_card_states`). Its `source` says whether the card is
+`official` or `personal` (`CardSource`); user deck cards join through the same column (step 4.2).
+_Avoid_: progress (taken by the level record), status (taken by the card status).
 
-**Pause**: the `paused` state of a VIP subscription, with the account frozen (BR-010). _Avoid_: suspension
-(suspension would be a penalty).
+**Local day**:
+A calendar day in the learner's profile time zone, from 00:00 to 00:00 (`day_window` in
+`apps/api/app/modules/srs/service.py`). Every daily limit and every due date counts in local days (BR-009).
+_Avoid_: 24 hours, today's date from the client.
+
+**Released card**:
+A card that entered a learner's study on a local day (`released_on` on the card state). A **new card** is a
+released card that was never reviewed (`last_reviewed_at` is empty); it stays new until answered and does not
+free a slot of the daily limit (BR-002).
+_Avoid_: unlocked card (unlock is used for the exam), seen card.
+
+**Due**:
+A card is due once its `due_at` has passed; `due_at` is always 00:00 of a local day, so a due card shows up all
+day. Due cards that were already reviewed form the day's review queue (BR-003).
+_Avoid_: overdue (a due card is not late), scheduled.
+
+**Review**:
+Studying again an already-seen card that is due, answered `again` or `good` (the `grade` field in
+`apps/api/app/modules/srs/schemas.py`; `review` in the srs service). The server computes the next `due_at`.
+_Avoid_: replay (replay only plays the audio again), AI review (a language check of card content), revision.
+
+**Feed**:
+The screen that shows the day's new cards as **posts**. The `feed` API module, despite its name, holds the tutor
+thread, not the list of new cards (that comes from `srs` `today`).
+_Avoid_: timeline, wall.
+
+**Story**:
+The full-screen, one-card-per-screen format in which reviews run on the web. It is a screen format, not a
+domain object.
+_Avoid_: slide, reel.
+
+### Exam
+
+**Level exam**:
+The exam that, when passed, promotes the learner to the next level of a language (BR-004 to BR-006). It unlocks
+once the learner has finished the level; there is no exam after C2. Lives in `apps/api/app/modules/exams/`.
+_Avoid_: quiz, test (both suggest something optional or ungraded).
+
+**Finishing a level**:
+Every published official deck card of the current level has been released and reviewed at least once
+(`level_progress` in the srs service). User deck cards and personal words never count (BR-004). Until then the
+exam answers `EXAM_LOCKED`.
+_Avoid_: completing the level, level done.
+
+**Attempt**:
+One run of the level exam: questions drawn by the server, stored as a snapshot with a deadline (`expires_at`),
+and at most one submission (`Attempt`, `exam_attempts`). An **open attempt** has no submission and has not
+expired. A **submission** holds the answers, `score_percent` and `passed` (`Submission`, `exam_submissions`).
+_Avoid_: try, session (taken by the login session).
+
+**Pass** and **fail**:
+A submission passes when its score reaches the pass mark set in BR-005; otherwise it fails. An attempt left to
+expire counts as a fail (BR-006). A pass and the promotion (`srs.service.promote`) happen in one transaction.
+_Avoid_: approve, grade (taken by the review answer).
+
+**Exam cooldown**:
+The wait after a failed attempt before a new one can start (`COOLDOWN` and `_retry_at` in
+`apps/api/app/modules/exams/service.py`; error `EXAM_COOLDOWN`) (BR-006). Not the same as the exam lock (level
+not finished) or the pause cooldown (`PAUSE_COOLDOWN` in billing, the wait before a new pause).
+_Avoid_: lockout, ban, retry delay.
+
+### AI
+
+**Tutor thread**:
+A learner's private conversation with the AI tutor about one card in their study. A "comment" on a card opens it
+on the web; nobody else sees it. Each message is a `TutorMessage` (`feed_tutor_messages`) with the author
+`learner` or `tutor` (`apps/api/app/modules/feed/`). The code also calls it chat (`CHAT_PER_DAY`, the `chat:`
+rate-limit key), which collides with `ChatModel`, the client for any text model call.
+_Avoid_: chat room, comments section (both imply other people take part), chat (say tutor thread).
+
+**Prompt guard**:
+The check every learner text passes before it reaches a model: it normalizes the text, caps its length and
+refuses known attempts to rewrite the instructions, answering `PROMPT_REJECTED` (`clean_text` and `clean_word`
+in `apps/api/app/modules/ai_audio/guard.py`, ADR 0003). It is a speed bump, not the security boundary: learner
+text also only ever goes as `role: "user"`.
+_Avoid_: filter, moderation (moderation checks safety of text shown to others).
+
+**AI text limit**:
+How many tutor messages and personal words a learner can send per local day, per plan (BR-019; `CHAT_PER_DAY`
+and `WORDS_PER_DAY`, error `AI_LIMIT_REACHED`). It counts text calls only and is separate from the audio quota.
+_Avoid_: quota (the quota is audio only), credits.
+
+**AI usage**:
+The record of one billed model call for a learner: feature (`tutor`, `word` or `speech`), plan, model, tokens and
+cost, never the text (`AIUsage`, `ai_usage_logs`, `AIFeature` in `apps/api/app/modules/ai_audio/models.py`).
+Admins read it (BR-021).
+_Avoid_: AI log (sounds like it holds the conversation), spend.
+
+**AI review**:
+A model's language check of card content, always untrusted output that can flag or hide a card but never publish
+one. Two different checks share the name: the self-review of official deck drafts, which sets the flag
+`ai_review` (ADR 0008), and the review of user deck cards against their declared register and variety (BR-017,
+ADR 0012, step 4.4, not built). Name which one when it matters.
+_Avoid_: review (that is the SRS step), moderation (moderation checks safety, not language), proofreading.
+
+**Verdict**:
+The outcome of an AI review of a user deck card: `ok`, `likely_error` or `unsure`, with the register the model
+detects and, when it disagrees, a **suggestion** with a reason (BR-017). Advice on a private deck, a reason to
+flag on a public one.
+_Avoid_: score, grade.
+
+**Register**:
+The style a card's text is written in: `formal`, `neutral`, `informal`, `slang` or `vulgar`, declared by the
+author of a user deck card and checked by the AI review (BR-017). Learners see it as a label on the card. Not in
+code yet.
+_Avoid_: tone, level (level is CEFR).
+
+**Variety**:
+The regional form a user deck card is written in, such as `en-US` or `en-GB`, declared with the register
+(BR-017). It qualifies one card; the language code of the target language row identifies the language studied.
+Not in code yet.
+_Avoid_: dialect, locale (locale is the interface language).
+
+**Moderation**:
+The external check that blocks insults, harassment and other harmful text before it is shown to other users
+(BR-018, ADR 0013). Planned as the `moderation` module (step 4.3). A blocked text shows the category, not the
+score.
+_Avoid_: review (review is the SRS step, and the AI review checks language, not safety), filter, censorship.
+
+**Appeal**:
+The author's single request to reconsider a text that moderation blocked; it goes to the admin queue (BR-018).
+_Avoid_: report (a report is a learner flagging someone else's official card), dispute.
+
+**Admin queue**:
+The list of items waiting for an admin: flagged official deck cards today, and later flagged public deck cards
+and appeals (step 4.7).
+_Avoid_: inbox, backlog (taken by `docs/backlog.md`).
+
+### Audio and quota
+
+**Audio asset**:
+One stored audio file in the private bucket, played by `audio_asset_id` through a short-lived URL
+(`AudioAsset`, `audio_assets` in `apps/api/app/modules/ai_audio/models.py`; ADR 0014). An asset with no owner is
+catalog audio; one with an owner is dynamic audio. The client never sends an audio URL.
+_Avoid_: audio URL (the URL expires, the asset id stays), file, clip.
+
+**Catalog audio**:
+Audio of an official deck card (the word and the example), generated once and served to everyone, so it never
+uses quota (BR-007). An admin fills it per language and level (`fill_catalog` in
+`apps/api/app/modules/ai_audio/voice.py`); the card keeps `audio_asset_id` and `example_audio_asset_id`.
+_Avoid_: static audio, AI audio (ambiguous: dynamic audio also comes from AI).
+
+**Dynamic audio**:
+Audio generated for one learner on demand; it uses quota (BR-008). Today it is the spoken version of a tutor
+reply (`tutor_audio`), made once per message; a reply too long to speak is first summarized by the text model
+(AI usage feature `speech`).
+_Avoid_: "AI audio" (ambiguous: catalog audio also comes from AI), TTS (the voice engine, not the product
+concept).
+
+**Quota**:
+How many dynamic audios the learner can still generate in the current cycle: a local day on VIP, a week starting
+on `free_reset_weekday` on Free (BR-008, ADR 0007). Each generation takes one **unit** (a `Ticket`, logged in
+`audio_usage_logs`), given back if the audio fails (`take` and `give_back` in
+`apps/api/app/modules/quota/service.py`).
+_Avoid_: credits (credits are only the promotional ones), AI limit (that is the text limit), allowance.
+
+**Promo credit**:
+A promotional audio unit an admin grants, kept in its own balance with an expiry (`promo_audio_credits` and
+`promo_expires_at` on `QuotaAccount`) and spent only after the quota is used up (`AudioSource.promo`) (BR-008,
+BR-021).
+_Avoid_: bonus quota, extra quota (the base quota never grows).
+
+### Accounts and plans
+
+**Admin**:
+A user with the `admin` role; only admins reach `/admin` and write the official deck (`AdminUser` in
+`apps/api/app/modules/auth/service.py`; BR-021).
+_Avoid_: moderator (moderation is an external model), staff.
+
+**Verified user**:
+A user whose email is confirmed (`email_verified_at`), either by the emailed link or by Google sign-in
+(`VerifiedUser`; BR-013). AI and plan features need it. The **canonical email** (`canonical_email`) is the
+normalized address that keeps one person from opening several accounts.
+_Avoid_: confirmed user, active user (taken by `ActiveUser`).
+
+**Session**:
+An opaque login token kept in Redis by hash with a TTL (ADR 0005; `create_session`, `revoke_all_sessions`).
+_Avoid_: JWT, cookie (the cookie only carries it to the BFF).
+
+**Time zone**:
+The IANA zone on the learner's profile (`time_zone`, e.g. `America/Sao_Paulo`) that defines the local day
+(BR-009; `change_time_zone`).
+_Avoid_: locale, the browser's time zone (the server never reads the time zone or date from a request).
+
+**Subscription**:
+A user's stored plan: plan tier, subscription status and the end of the paid period (`current_period_end`)
+(`Subscription`, `billing_subscriptions` in `apps/api/app/modules/billing/models.py`; BR-015). No row means Free
+and active. Only `billing` writes it.
+_Avoid_: membership.
+
+**Plan tier**:
+`free` or `vip` (`PlanTier`). Code and docs also say "plan" for the tier (`plan` on `Entitlement`, AI usage and
+audio usage rows).
+_Avoid_: premium, pro, level (level is CEFR).
+
+**Subscription status**:
+`active`, `paused`, `canceled` (VIP kept until `current_period_end`, then expired) or `expired` (a VIP period ran
+out; Free from then on) (`SubscriptionStatus`; BR-012, BR-015).
+_Avoid_: state (taken by the card state and account state), cancelled (the code spells it `canceled`).
+
+**Entitlement**:
+The plan tier and status a user effectively has right now, computed from the subscription: a VIP whose period
+ended counts as Free `expired` even before the daily job writes it (`Entitlement` and `entitlement` in
+`apps/api/app/modules/billing/service.py`, cached under `user:{id}:entitlement`). Every limit reads the
+entitlement, never the raw subscription row.
+_Avoid_: plan (say plan tier for the stored value), access.
+
+**Active user**:
+A signed-in user whose account is not paused: the `ActiveUser` and `ActiveVerifiedUser` dependencies that guard
+study, exam and AI routes (BR-010). It is not the `active` subscription status: a canceled VIP is an active user,
+and a paused account fails both. The quota module reads the same fact as `AccountState(plan, paused)`.
+_Avoid_: active subscription (a different thing), enabled.
+
+**Pause**:
+The `paused` state of a VIP subscription, with the account frozen (BR-010). Each pause is a `Pause` row
+(`billing_pauses`) with `paused_at`, `pause_terms_accepted_at`, `min_resume_at`, `max_resume_at` and
+`resumed_at`; at most one is open per user.
+_Avoid_: suspension (suspension would be a penalty), freeze (say paused; frozen describes the account during a
+pause), hold.
+
+**Resume**:
+Ending a pause, by the learner after `min_resume_at` or automatically at `max_resume_at` (**auto-resume**, in
+`resume` and the daily job in `apps/api/app/modules/billing/job.py`). On resume every `due_at` and
+`current_period_end` moves forward by the **frozen time**, the exact span from `paused_at` to the resume
+(`srs.service.shift_due`).
+_Avoid_: unpause, reactivate.
+
+**Plan transition**:
+A change of plan tier or status through `billing`: `grant_vip` (to VIP or a renewal), `cancel` (VIP until the
+period end), `revoke` (VIP ends at once, and an open pause with it) and the daily expiry (BR-012). Cancel and
+revoke are not synonyms.
+_Avoid_: upgrade or downgrade (they hide which transition), plan switch.
+
+**Courtesy**:
+VIP days an admin grants by hand, with a reason, outside any payment (BR-021; `grant_courtesy`). Ending a
+courtesy is logged as `courtesy_ended` but runs `billing.revoke`, which ends VIP whatever its origin.
+_Avoid_: gift, bonus (both suggest a learner-facing promotion), trial.
+
+**Admin action log**:
+The record of every courtesy, promo grant and changelog change, with the admin, the target and the reason,
+written in the same transaction as the change (`AdminAction`, `admin_actions`, `ActionKind` in
+`apps/api/app/modules/admin/models.py`; BR-021).
+_Avoid_: audit log (AI usage is a separate log), history.
+
+**Changelog**:
+The "what's new" notes an admin writes and publishes to learners; learners see only published entries
+(`ChangelogEntry`, `changelog_entries`; BR-021).
+_Avoid_: release notes (implies the repo's releases), news.
 
 ## Relationships
 
-- The **official deck** has many **Cards**, each in one **Level**. A **user deck** has many **Cards** and one owner.
-- A user has one current **Level** per language and one SRS state (`due_at`) per released **Card**.
-- A **Level exam** has many **Attempts**; a passing **Attempt** changes the user's **Level**.
-- The user's plan sets the **Quota** for **Dynamic audio**; **Catalog audio** never goes through the quota.
-
-## Open questions
-
-- Audio for personal words: dynamic audio exists now (ADR 0015); whether a saved word gets audio, and
-  whether it uses the dynamic audio quota (BR-008), is open.
-- Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
-  per language when it is added.
-- Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new
-  content type; not planned yet.
-- User decks (BR-016): how the daily 5 split between official and user deck cards, deck and card limits per
-  plan, and whether user deck card audio uses the dynamic audio quota.
-- Personal words (ADR 0008, step 2.6) overlap with private decks; whether a saved word lands in a private deck.
-- The moderation provider and the embedding provider per deployment (ADR 0012, ADR 0013).
-
-- "Finishing the level" (BR-004) assumes 100% of cards reviewed once; the owner may want another percentage.
-- Open-ended exam questions graded by AI are optional in the original spec. They stay out of the MVP until it is
-  decided how an AI grade enters the 75% calculation.
+- The **official deck** of a target language has many **Cards**, each in one **Level** and with one translation
+  per **native language**. A **user deck** has many **Cards** and one owner.
+- A **frequency list** feeds the official deck; **level bands** place its words in levels; the AI writes
+  **drafts**, which an admin publishes or the server **flags**.
+- A **personal word** is one private **Card** of one learner and belongs to no deck.
+- A learner has one current **Level** per language and one **card state** (`due_at`) per **released card**,
+  whatever its source.
+- A **Level exam** has many **Attempts**; each attempt has at most one **submission**; a passing **Attempt**
+  changes the learner's **Level**.
+- A **Card** of the official deck has up to two **catalog audio** assets (word and example). A **tutor thread**
+  belongs to one learner and one card; each tutor reply can have one **dynamic audio** asset.
+- The **entitlement** (from the **Subscription**) sets the **Quota** for **Dynamic audio** and the **AI text
+  limit**; **Catalog audio** never goes through the quota, and **promo credits** are spent only after it.
+- A **Subscription** has many **Pauses** over time, at most one open; a **pause** blocks the learner from being
+  an **active user** until it **resumes**.
+- Every **courtesy**, promo grant and **changelog** change writes one **admin action log** row.
+- A public **user deck** card passes the **AI review** and **moderation** before it shows; a blocked text can
+  have one **appeal**, and flagged cards and appeals land in the **admin queue**.

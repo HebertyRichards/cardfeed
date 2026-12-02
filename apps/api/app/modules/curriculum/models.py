@@ -34,7 +34,7 @@ class CardStatus(enum.StrEnum):
 
 
 class CardFlag(enum.StrEnum):
-    """Why a card needs a human look; bulk publishing skips flagged cards (ADR 0010)."""
+    """Why a card needs a human look; bulk publishing skips flagged cards (ADR 0008)."""
 
     check = "check"  # failed a server check
     ai_review = "ai_review"  # the reviewing model objected or gave no verdict

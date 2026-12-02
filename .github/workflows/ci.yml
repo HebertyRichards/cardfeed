@@ -1,6 +1,8 @@
 # Checks every commit that reaches main (or master): on the pull request, as a warning before the merge, and
-# again on the push, which is the result that counts. API and web run as two parallel jobs; each step is one
-# check, so the Actions page shows which one failed, and the first failure stops the job.
+# again on the push, which is the result that counts. API, web and docs run as three parallel jobs; each step is
+# one check, so the Actions page shows which one failed, and the first failure stops the job.
+# The docs job runs `pnpm verify:docs` (scripts/verify-docs.ts) from the repo root; it uses only Node built-ins, so
+# nothing is installed.
 #
 # No cancel-in-progress on purpose: a commit whose run was cancelled has no result.
 # No secrets and no .env: the API tests use SQLite and fakeredis, the web build and e2e run without Sentry and
@@ -148,3 +150,21 @@ jobs:
           name: playwright-traces
           path: apps/web/test-results/
           retention-days: 7
+
+  docs:
+    name: docs (verify:docs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1 # same as the web job
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+
+      - name: Docs (verify:docs)
+        run: pnpm verify:docs

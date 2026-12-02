@@ -21,11 +21,16 @@ modules under `apps/api/app/modules/`: `auth`, `curriculum`, `srs`, `exams`, `fe
 
 ## Alternatives
 
-- **Microservices now:** network calls, separate deploys and distributed tracing for a single user.
-- **Plain monolith with free JOINs:** simpler queries, but `ai_audio` could never be split out without a rewrite.
+- **Microservices, starting with `ai_audio` as its own service.** The original spec asks for a backend that could
+  split `ai_audio` out. But today that means network calls, separate deploys and distributed tracing for a single
+  user, with no ops budget for them. Revisit at 100 to 500 users: measure whether `ai_audio` should become its own
+  service.
+
+## Rejected alternatives
+
+- **Plain monolith with free JOINs.** Simpler queries. But `ai_audio` could never be split out without a rewrite.
 
 ## Consequences
 
 - Some queries become two round trips (`WHERE id IN (...)`) instead of one JOIN.
 - `ai_audio` can move to its own service without touching the other modules.
-- Revisit at 100 to 500 users: measure whether `ai_audio` should become its own service.

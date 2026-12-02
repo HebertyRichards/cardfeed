@@ -1,4 +1,4 @@
-"""Audio generation (ADR 0015): the spoken version of a tutor reply (dynamic audio, BR-008) and the catalog
+"""Audio generation (ADR 0003): the spoken version of a tutor reply (dynamic audio, BR-008) and the catalog
 audio of official deck cards (BR-007). Kept apart from `service.py` because it reads other modules' services,
 which themselves import `ai_audio.service`.
 """

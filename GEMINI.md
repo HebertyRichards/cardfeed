@@ -1,15 +1,16 @@
 # GEMINI.md
 
-Instructions for Antigravity in this repo. Business rules: [CONTEXT.md](CONTEXT.md). Decisions:
-[docs/adr/](docs/adr/). Steps: the release plan in [docs/PRD.md](docs/PRD.md); the task for each
-step comes in the prompt. Commands: [README.md](README.md).
+Instructions for Antigravity in this repo. Requirements: [docs/PRD.md](docs/PRD.md) (BR-xxx); vocabulary:
+[CONTEXT.md](CONTEXT.md); decisions: [docs/adr/](docs/adr/); shared rules: [AGENTS.md](AGENTS.md). Steps: the
+release plan in [docs/PRD.md](docs/PRD.md); the task for each step comes in the prompt. Commands: the table in
+[AGENTS.md](AGENTS.md#commands); setup in [README.md](README.md).
 
 ## Your scope
 
-You own the frontend (`apps/web`, later `apps/mobile`) and two backend modules: `curriculum` (with its seed) and
-`feed`. Claude Code owns `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio`, `admin` and infra, and reviews the
-security of your backend work. Don't change those modules; if a task needs a change there, stop and describe it
-in your final message. Start a step only when every step it depends on is `done` in the release plan.
+You own the frontend (`apps/web` now, the mobile app later) and two backend modules: `curriculum` (with its
+seed) and `feed`. Claude Code owns `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio`, `admin` and infra, and
+reviews the security of your backend work. Don't change those modules; if a task needs a change there, stop and
+describe it in your final message. Start a step only when every step it depends on is `done` in the release plan.
 
 ## Web layout
 
@@ -37,7 +38,7 @@ e2e/                      Playwright (apps/web/e2e)
 ```
 
 - **Every route has `page.tsx` plus a client file named after the route:** `app/admin/page.tsx` +
-  `app/admin/AdminPageClient.tsx`, `app/rules/page.tsx` + `app/rules/RulesPageClient.tsx`, and the home route
+  `app/admin/AdminPageClient.tsx`, `app/feed/page.tsx` + `app/feed/FeedPageClient.tsx`, and the home route
   `app/page.tsx` + `app/HomePageClient.tsx`.
 - Data: tRPC on the Next.js server with TanStack Query in the browser. tRPC procedures call FastAPI with
   `src/lib/api.ts` (server-only) and forward the headers it needs (`Authorization: Bearer` from the session
@@ -60,9 +61,9 @@ e2e/                      Playwright (apps/web/e2e)
   interfaces for API data and no schema defined inline in a procedure.
 - Keep types light: infer from Zod schemas and component props; no interfaces or prop types that only forward
   values, and no prop drilling (fetch on the server where the data is used).
-- Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of the `*PageClient.tsx` files;
-  Storybook stories for every `components/ui` and `components/features` component (states: default, loading,
-  error, empty, disabled); Playwright for user flows end to end (360px and desktop).
+- Tests: Vitest for logic (`src/lib`, tRPC procedures, security headers), never markup tests of the
+  `*PageClient.tsx` files; Storybook stories for every `components/ui` and `components/features` component
+  (states: default, loading, error, empty, disabled); Playwright for user flows end to end (360px and desktop).
 
 ## Rules
 
@@ -86,11 +87,42 @@ e2e/                      Playwright (apps/web/e2e)
   `app/core/error_codes.py`, uses Redis only through `app/core/redis/utils.py`, and passes
   `make check` in `apps/api`.
 
+## Before you claim done
+
+Treat this as the pre-merge gate. Run each line your change touches and report its output; name any line you
+skipped. Web commands run from `apps/web`.
+
+- Lint → `pnpm lint` (eslint; the web has no formatter script, so eslint is the only style gate)
+- Types → `pnpm typecheck`
+- Unit tests → `pnpm test`
+- Build → `pnpm build`
+- All four at once → `pnpm check`
+- Stories compile → `pnpm build-storybook`
+- User flows → `pnpm e2e`
+- Docs, when any doc changed → `pnpm verify:docs` from the repo root.
+- API gate, after **any** change to the repo, web-only changes included → `make check` from `apps/api` with the
+  virtualenv active, and report its output.
+- Backend modules you own (`curriculum`, `feed`), after a model change →
+  `alembic revision --autogenerate -m "<module>: <change>"`, read the file, then `alembic check` against the compose
+  PostgreSQL.
+
+## Commands you will use
+
+The full table is "Commands" in AGENTS.md. The ones you need most:
+
+- `pnpm install`, then `pnpm dev` (http://127.0.0.1:3000).
+- `pnpm storybook`: Storybook on port 6006.
+- `pnpm check`, `pnpm build-storybook` and `pnpm e2e`: the web gates.
+- `pnpm verify:docs` (repo root): the docs gate.
+- `docker compose --env-file apps/api/.env up -d --wait` (repo root), then `make migrate` and `make run` in
+  `apps/api`: a real API behind the web.
+
 ## Done when
 
-- `pnpm check` passes in `apps/web` (lint, types, tests); `make check` passes in `apps/api` for backend modules
-  you own.
+- `pnpm check` passes in `apps/web` (lint, types, tests); `make check` passes in `apps/api` after any change to
+  the repo.
 - Every new `components/ui` and `components/features` component has its stories; user flows have a Playwright
   test at 360px and desktop.
-- New or changed rules are in CONTEXT.md; hard-to-undo choices have an ADR in `docs/adr/`.
+- Docs follow "Contributing to the docs" in AGENTS.md: requirements in docs/PRD.md, terms in CONTEXT.md,
+  decisions with a rejected alternative in `docs/adr/`, other rules in AGENTS.md; `pnpm verify:docs` passes.
 - The step status in the docs/PRD.md release plan is updated.
