@@ -49,9 +49,10 @@ Each app runs from its own folder. Local services need Docker.
 | Web: all checks | `pnpm check` (lint, typecheck, test, build) |
 | API: image | from `apps/api`: `docker build -t cardfeed-api .` |
 | Web: image | from `apps/web`: `docker build --build-arg SITE_URL=https://... -t cardfeed-web .`; at runtime set `API_URL` (`docker run -p 3000:3000 -e API_URL=... cardfeed-web`) |
-| CI | `.github/workflows/ci.yml` runs the API and web checks, plus Storybook build, e2e and `pnpm audit --prod`, on every pull request and push to `main` or `master` |
+| CI | `.github/workflows/ci.yml` runs the API and web checks, plus Storybook build, e2e and `pnpm audit --prod`, on every pull request and push to `main` or `master`; it also applies every migration to a throwaway PostgreSQL and runs `alembic check`, but never touches a real database |
+| Migrations on a real database | `make migrate` (`alembic upgrade head`) by hand, or as the pre-deploy command of the API service on Railway |
 
-`compose.yaml` has not run on a machine with Docker yet; check it the first time.
+`compose.yaml` needs Docker Compose v2 (`docker compose`); the old `docker-compose` 1.x cannot read it. It has not run end to end yet; check it the first time.
 
 ## License
 
