@@ -77,7 +77,8 @@ A language app where studying feels like scrolling a social network:
 - Every limit, score and date is decided on the server; the frontend only displays (security rules in
   CLAUDE.md and GEMINI.md).
 - AI provider is Groq, Google Gemini or local Ollama, chosen per deployment; Ollama mode has no voice (ADR 0003).
-- Hosting on Railway with managed PostgreSQL and Redis (ADR 0006).
+- Hosting on Railway with managed PostgreSQL and Redis (ADR 0006). The first phase runs only on the owner's
+  machine with `compose.yaml`; Railway comes before opening to other people.
 - Data protection: account data export and deletion must stay available even when the account is paused
   (BR-010).
 - Moderation runs on an external provider behind an interface; only the content text is sent, never account data
@@ -144,6 +145,11 @@ Steps in order. A step is set to `done` when it is finished.
 
 Before opening to other people: payment gateway and BR-011, legal review of the terms, cost per user vs plan
 price, midnight spike plan, load test (100 to 500 users), mobile app with a public API entry point (ADR 0004, ADR 0005).
+
+Not now (known gaps, decided on 2026-12-02 to wait): the API tests run on SQLite and fakeredis, so row locks,
+PostgreSQL enums and time zones in stored dates are only exercised by the CI migrations; the daily billing job
+has never run against real PostgreSQL, Redis and email; the Docker images are never built in CI (RF-28); e2e
+mocks the API (RF-26); and the review findings below.
 
 ## Review findings
 

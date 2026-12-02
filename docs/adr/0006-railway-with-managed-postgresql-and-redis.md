@@ -14,7 +14,7 @@ breaker, sessions) and S3-compatible storage for audio. The owner doesn't want t
 
 - **Production:** Railway, one service per app (`apps/api`, `apps/web`) built from its `Dockerfile`, plus managed
   PostgreSQL and Redis.
-- **Audio storage:** S3-compatible, chosen for dev and production in step 2.1.
+- **Audio storage:** S3-compatible; a private Railway bucket in production (ADR 0014, step 2.1).
 - **Ollama:** dev only, on the owner's machine.
 - **Dev:** the root `compose.yaml` runs PostgreSQL and Redis and, with the `local-ai` profile, Ollama, all bound
   to `127.0.0.1`. No local Nginx.

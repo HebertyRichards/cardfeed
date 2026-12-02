@@ -35,6 +35,6 @@ return a URL sent by the client.
 - Bucket egress and S3 operations are free on Railway; uploads from the API count as service egress (small:
   audio is generated once).
 - Railway buckets are not on the private network, so the API reaches them over the public endpoint with keys.
-- The web's CSP needs the bucket host in `media-src` before the player uses these URLs.
+- The web's CSP allows `https:` in `media-src`, which covers the bucket host.
 - A presigned URL can be shared for up to an hour; acceptable for catalog audio, and dynamic audio ids are only
   given to their owner.
