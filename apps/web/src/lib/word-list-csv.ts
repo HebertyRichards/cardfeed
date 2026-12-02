@@ -8,7 +8,7 @@ export type ParsedWordListCsv = {
   truncated: boolean;
 };
 
-function splitCsvRow(line: string, delimiter: "," | ";"): string[] {
+function splitCsvRow(line: string, delimiter: "," | ";"): string[] | null {
   const fields: string[] = [];
   let current = "";
   let inQuotes = false;
@@ -34,6 +34,10 @@ function splitCsvRow(line: string, delimiter: "," | ";"): string[] {
     } else {
       current += ch;
     }
+  }
+
+  if (inQuotes) {
+    return null;
   }
 
   fields.push(current.trim());
@@ -66,6 +70,12 @@ export function parseWordListCsv(raw: string): ParsedWordListCsv {
     const delimiter: "," | ";" =
       line.includes(";") && !line.includes(",") ? ";" : ",";
     const cols = splitCsvRow(line, delimiter);
+
+    if (cols === null) {
+      seenFirstDataLine = true;
+      invalidLines.push(index + 1);
+      continue;
+    }
 
     if (!seenFirstDataLine) {
       seenFirstDataLine = true;

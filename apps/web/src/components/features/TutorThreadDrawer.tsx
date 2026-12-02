@@ -20,6 +20,11 @@ import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatApiTime } from "@/i18n/format";
+import {
+  isTutorReplyAudioPlayable,
+  TUTOR_AUDIO_EXPIRY_BUFFER_MS,
+  type TutorReplyAudioState,
+} from "@/lib/tutor-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/schema/curriculum";
@@ -27,15 +32,10 @@ import type { MessageOut } from "@/schema/feed";
 import type { StudyCardOut } from "@/schema/srs";
 import { useAudioPlayerStore } from "@/stores/audio-player";
 
-const MAX_MESSAGE_LENGTH = 500;
+export type { TutorReplyAudioState } from "@/lib/tutor-audio";
 
-export type TutorReplyAudioState = {
-  status: "loading" | "ready" | "error";
-  url?: string;
-  error?: string;
-  canRetry?: boolean;
-  showVerifyEmailLink?: boolean;
-};
+const MAX_MESSAGE_LENGTH = 500;
+const MAX_TIMEOUT_MS = 2_147_483_647;
 
 const DEFAULT_LABELS = {
   title: "Tutor deste card",
@@ -132,9 +132,40 @@ export function TutorThreadDrawer({
   const pauseAudio = useAudioPlayerStore((state) => state.pause);
 
   const [draft, setDraft] = useState(initialDraft);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const prevCardIdRef = useRef<string | null>(card?.card_id ?? null);
   const listEndRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    if (!open || !replyAudioByMessageId) return;
+    const currentNow = Date.now();
+    let nextDelay: number | null = null;
+    for (const state of Object.values(replyAudioByMessageId)) {
+      if (
+        state.status !== "ready" ||
+        !state.url ||
+        state.expiresAtMs === undefined
+      ) {
+        continue;
+      }
+      const cutoff = state.expiresAtMs - TUTOR_AUDIO_EXPIRY_BUFFER_MS;
+      if (cutoff <= nowMs) {
+        continue;
+      }
+      const delay = Math.min(Math.max(0, cutoff - currentNow), MAX_TIMEOUT_MS);
+      if (nextDelay === null || delay < nextDelay) {
+        nextDelay = delay;
+      }
+    }
+    if (nextDelay === null) return;
+    const timer = window.setTimeout(() => {
+      setNowMs(Date.now());
+    }, nextDelay);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [nowMs, open, replyAudioByMessageId]);
 
   useEffect(() => {
     if (!open && activeAudioId?.startsWith("tutor-reply:")) {
@@ -361,7 +392,7 @@ export function TutorThreadDrawer({
                             const isLoadingAudio =
                               audioState?.status === "loading";
 
-                            if (audioState?.status === "ready" && audioState.url) {
+                            if (isTutorReplyAudioPlayable(audioState, nowMs)) {
                               return (
                                 <AudioPlayer
                                   src={audioState.url}

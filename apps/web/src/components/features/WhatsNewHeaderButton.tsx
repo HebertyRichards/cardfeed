@@ -42,27 +42,27 @@ export function WhatsNewHeaderButton({ className }: { className?: string }) {
   const unread =
     lastSeenAt !== undefined && hasUnreadChangelog(entries, lastSeenAt);
 
-  function markNewestSeen() {
-    const newest = getNewestPublishedAt(entries);
-    if (newest) {
-      writeChangelogLastSeen(newest);
-    }
-  }
-
-  function handleOpenChange(nextOpen: boolean) {
-    setOpen(nextOpen);
-    if (nextOpen) {
-      markNewestSeen();
-    }
-  }
-
   useEffect(() => {
-    if (!open || entries.length === 0 || lastSeenAt === undefined) return;
+    if (
+      !open ||
+      !changelogQuery.isSuccess ||
+      changelogQuery.isError ||
+      entries.length === 0 ||
+      lastSeenAt === undefined
+    ) {
+      return;
+    }
     const newest = getNewestPublishedAt(entries);
     if (newest && hasUnreadChangelog(entries, lastSeenAt)) {
       writeChangelogLastSeen(newest);
     }
-  }, [entries, lastSeenAt, open]);
+  }, [
+    changelogQuery.isError,
+    changelogQuery.isSuccess,
+    entries,
+    lastSeenAt,
+    open,
+  ]);
 
   const errorMessage = changelogQuery.isError
     ? tErrors(extractSafeErrorCode(changelogQuery.error))
@@ -75,7 +75,7 @@ export function WhatsNewHeaderButton({ className }: { className?: string }) {
       hasUnread={unread}
       loading={changelogQuery.isPending}
       error={errorMessage}
-      onOpenChange={handleOpenChange}
+      onOpenChange={setOpen}
       onRetry={() => void changelogQuery.refetch()}
       className={className}
     />

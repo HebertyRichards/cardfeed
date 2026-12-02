@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   CheckCircle2,
@@ -28,9 +28,9 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toast } from "@/components/ui/Toast";
 import { extractSafeErrorCode } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 import {
   parseWordListCsv,
   type ParsedWordListCsv,
@@ -40,6 +40,7 @@ import {
   CEFR_LEVELS,
   LanguageInSchema,
   type AdminCardOut,
+  type BandsApiOut,
   type CardStatus,
   type FillOut,
   type ImportOut,
@@ -52,8 +53,43 @@ type ContentTab = "cards" | "pipeline" | "languages";
 type StatusFilter = "all" | CardStatus;
 type FlagFilter = "all" | "flagged" | "unflagged";
 
+const DEFAULT_BAND_INPUTS: Record<Level, string> = {
+  A1: "500",
+  A2: "1500",
+  B1: "3000",
+  B2: "5000",
+  C1: "8000",
+  C2: "12000",
+};
+
+function resolveSelectedLanguage(
+  choice: string,
+  options: readonly LanguageOut[],
+): string | null {
+  if (options.some((lang) => lang.code === choice)) {
+    return choice;
+  }
+  return options[0]?.code ?? null;
+}
+
+function bandsToInputs(bands: BandsApiOut): Record<Level, string> {
+  const hasSavedBands = CEFR_LEVELS.some((level) => bands[level] !== undefined);
+  if (!hasSavedBands) {
+    return { ...DEFAULT_BAND_INPUTS };
+  }
+  return {
+    A1: bands.A1 !== undefined ? String(bands.A1) : "",
+    A2: bands.A2 !== undefined ? String(bands.A2) : "",
+    B1: bands.B1 !== undefined ? String(bands.B1) : "",
+    B2: bands.B2 !== undefined ? String(bands.B2) : "",
+    C1: bands.C1 !== undefined ? String(bands.C1) : "",
+    C2: bands.C2 !== undefined ? String(bands.C2) : "",
+  };
+}
+
 export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const trpc = useTRPC();
+  const queryClient = useQueryClient();
   const t = useTranslations("admin.content");
   const tErrors = useTranslations("errors");
   const tUi = useTranslations("ui");
@@ -97,14 +133,10 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
   // Level bands form state
   const [bandsLanguage, setBandsLanguage] = useState("en-US");
-  const [bandInputs, setBandInputs] = useState<Record<Level, string>>({
-    A1: "500",
-    A2: "1500",
-    B1: "3000",
-    B2: "5000",
-    C1: "8000",
-    C2: "12000",
-  });
+  const [bandDraft, setBandDraft] = useState<{
+    language: string;
+    values: Record<Level, string>;
+  } | null>(null);
   const [bandsError, setBandsError] = useState<string | null>(null);
 
   // Import CSV form state
@@ -112,6 +144,8 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const [sourceName, setSourceName] = useState("");
   const [license, setLicense] = useState("");
   const [parsedCsv, setParsedCsv] = useState<ParsedWordListCsv | null>(null);
+  const [readingCsv, setReadingCsv] = useState(false);
+  const csvReadTokenRef = useRef(0);
   const [importFormError, setImportFormError] = useState<string | null>(null);
   const [importConfirmOpen, setImportConfirmOpen] = useState(false);
   const [importResult, setImportResult] = useState<ImportOut | null>(null);
@@ -163,23 +197,53 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
     retry: false,
   });
 
-  const targetLanguages = useMemo(() => {
-    const list = (languagesQuery.data?.languages ?? []).filter((l) => l.target);
-    return list.length > 0
-      ? list
-      : [{ code: "en-US", name: "en-US", target: true, native: false }];
-  }, [languagesQuery.data?.languages]);
+  const targetLanguages = useMemo(
+    () => (languagesQuery.data?.languages ?? []).filter((l) => l.target),
+    [languagesQuery.data?.languages],
+  );
 
-  const nativeLanguages = useMemo(() => {
-    const list = (languagesQuery.data?.languages ?? []).filter((l) => l.native);
-    return list.length > 0
-      ? list
-      : [{ code: "pt-BR", name: "pt-BR", target: false, native: true }];
-  }, [languagesQuery.data?.languages]);
+  const nativeLanguages = useMemo(
+    () => (languagesQuery.data?.languages ?? []).filter((l) => l.native),
+    [languagesQuery.data?.languages],
+  );
+
+  const effectiveLanguage = resolveSelectedLanguage(
+    selectedLanguage,
+    targetLanguages,
+  );
+  const effectiveNative = resolveSelectedLanguage(
+    selectedNative,
+    nativeLanguages,
+  );
+  const effectiveBandsLanguage = resolveSelectedLanguage(
+    bandsLanguage,
+    targetLanguages,
+  );
+  const effectiveImportLanguage = resolveSelectedLanguage(
+    importLanguage,
+    targetLanguages,
+  );
+  const effectiveFillLanguage = resolveSelectedLanguage(
+    fillLanguage,
+    targetLanguages,
+  );
+  const effectiveFillNative = resolveSelectedLanguage(
+    fillNative,
+    nativeLanguages,
+  );
+  const effectiveAudioLanguage = resolveSelectedLanguage(
+    audioLanguage,
+    targetLanguages,
+  );
+
+  const hasCardsLanguages =
+    effectiveLanguage !== null && effectiveNative !== null;
+  const canFillDrafts =
+    effectiveFillLanguage !== null && effectiveFillNative !== null;
 
   const cardsQuery = useQuery({
     ...trpc.curriculum.listCards.queryOptions({
-      language: selectedLanguage,
+      language: effectiveLanguage ?? "en-US",
       level: selectedLevel,
       status: statusFilter === "all" ? undefined : statusFilter,
       flagged:
@@ -188,10 +252,32 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
           : flagFilter === "flagged"
             ? true
             : false,
-      native: selectedNative,
+      native: effectiveNative ?? "pt-BR",
     }),
+    enabled: hasCardsLanguages,
     retry: false,
   });
+
+  const bandsQuery = useQuery({
+    ...trpc.curriculum.bands.queryOptions({
+      language: effectiveBandsLanguage ?? "en-US",
+    }),
+    enabled: activeTab === "languages" && effectiveBandsLanguage !== null,
+    retry: false,
+  });
+
+  const bandInputs = useMemo(() => {
+    if (
+      effectiveBandsLanguage !== null &&
+      bandDraft?.language === effectiveBandsLanguage
+    ) {
+      return bandDraft.values;
+    }
+    if (bandsQuery.data) {
+      return bandsToInputs(bandsQuery.data.bands);
+    }
+    return DEFAULT_BAND_INPUTS;
+  }, [bandDraft, bandsQuery.data, effectiveBandsLanguage]);
 
   const saveLanguageMutation = useMutation(
     trpc.curriculum.saveLanguage.mutationOptions(),
@@ -265,6 +351,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
   async function handleSaveBands(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!effectiveBandsLanguage || bandsQuery.isPending || bandsQuery.isError) {
+      return;
+    }
     const rawBands: Partial<Record<Level, number>> = {};
     for (const level of CEFR_LEVELS) {
       const raw = bandInputs[level].trim();
@@ -284,13 +373,18 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
     setBandsError(null);
     try {
-      await setBandsMutation.mutateAsync({
-        language: bandsLanguage,
+      const saved = await setBandsMutation.mutateAsync({
+        language: effectiveBandsLanguage,
         bands: parsed.data,
       });
+      queryClient.setQueryData(
+        trpc.curriculum.bands.queryKey({ language: effectiveBandsLanguage }),
+        saved,
+      );
+      setBandDraft(null);
       showToast(
         "success",
-        t("bands.savedToast", { language: bandsLanguage }),
+        t("bands.savedToast", { language: effectiveBandsLanguage }),
       );
     } catch (error: unknown) {
       setBandsError(formatError(error));
@@ -300,19 +394,35 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   async function handleCsvFileChange(
     event: React.ChangeEvent<HTMLInputElement>,
   ) {
+    const requestToken = csvReadTokenRef.current + 1;
+    csvReadTokenRef.current = requestToken;
     setImportFormError(null);
     setImportResult(null);
+    setParsedCsv(null);
     const file = event.target.files?.[0];
     if (!file) {
-      setParsedCsv(null);
+      setReadingCsv(false);
       return;
     }
-    const text = await file.text();
-    setParsedCsv(parseWordListCsv(text));
+    setReadingCsv(true);
+    try {
+      const text = await file.text();
+      if (csvReadTokenRef.current !== requestToken) return;
+      setParsedCsv(parseWordListCsv(text));
+    } catch {
+      if (csvReadTokenRef.current !== requestToken) return;
+      setParsedCsv(null);
+      setImportFormError(t("import.fileReadError"));
+    } finally {
+      if (csvReadTokenRef.current === requestToken) {
+        setReadingCsv(false);
+      }
+    }
   }
 
   function handleRequestImport(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (readingCsv || !effectiveImportLanguage) return;
     if (
       !sourceName.trim() ||
       !license.trim() ||
@@ -327,11 +437,18 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   }
 
   async function handleConfirmImport() {
-    if (!parsedCsv || parsedCsv.words.length === 0) return;
+    if (
+      readingCsv ||
+      !effectiveImportLanguage ||
+      !parsedCsv ||
+      parsedCsv.words.length === 0
+    ) {
+      return;
+    }
     setImportFormError(null);
     try {
       const result = await importWordsMutation.mutateAsync({
-        language: importLanguage,
+        language: effectiveImportLanguage,
         source_name: sourceName.trim(),
         license: license.trim(),
         words: parsedCsv.words,
@@ -345,18 +462,21 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
           skipped: result.skipped,
         }),
       );
-      await cardsQuery.refetch();
+      if (hasCardsLanguages) {
+        await cardsQuery.refetch();
+      }
     } catch (error: unknown) {
       setImportFormError(formatError(error));
     }
   }
 
   async function handleConfirmFillDrafts() {
+    if (!effectiveFillLanguage || !effectiveFillNative) return;
     setFillError(null);
     try {
       const result = await fillDraftsMutation.mutateAsync({
-        language: fillLanguage,
-        native: fillNative,
+        language: effectiveFillLanguage,
+        native: effectiveFillNative,
       });
       setFillResult(result);
       setFillConfirmOpen(false);
@@ -368,27 +488,29 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
           pending: result.pending,
         }),
       );
-      await cardsQuery.refetch();
+      if (hasCardsLanguages) {
+        await cardsQuery.refetch();
+      }
     } catch (error: unknown) {
       setFillError(formatError(error));
     }
   }
 
   async function handleSaveCard(values: AdminCardEditorValues) {
-    if (!editorState.open) return;
+    if (!editorState.open || !effectiveLanguage || !effectiveNative) return;
     setEditorError(null);
     try {
       if (editorState.mode === "create") {
         await createCardMutation.mutateAsync({
-          language: selectedLanguage,
+          language: effectiveLanguage,
           level: selectedLevel,
-          native: selectedNative,
+          native: effectiveNative,
           ...values,
         });
       } else {
         await updateCardMutation.mutateAsync({
           card_id: editorState.card.id,
-          native: selectedNative,
+          native: effectiveNative,
           ...values,
         });
       }
@@ -401,12 +523,12 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   }
 
   async function handlePublishCard(card: AdminCardOut) {
-    if (cardBusy !== null) return;
+    if (cardBusy !== null || !effectiveNative) return;
     setCardBusy({ id: card.id, action: "publish" });
     try {
       await publishCardMutation.mutateAsync({
         card_id: card.id,
-        native: selectedNative,
+        native: effectiveNative,
       });
       showToast("success", t("cards.publishedToast"));
       await cardsQuery.refetch();
@@ -425,7 +547,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
       await dropCardMutation.mutateAsync({ card_id: pendingDropCard.id });
       setPendingDropCard(null);
       showToast("success", t("cards.droppedToast"));
-      await cardsQuery.refetch();
+      if (hasCardsLanguages) {
+        await cardsQuery.refetch();
+      }
     } catch (error: unknown) {
       setDropError(formatError(error));
     } finally {
@@ -434,12 +558,13 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   }
 
   async function handleConfirmBulkPublish() {
+    if (!effectiveLanguage || !effectiveNative) return;
     setBulkPublishError(null);
     try {
       const result = await publishLevelMutation.mutateAsync({
-        language: selectedLanguage,
+        language: effectiveLanguage,
         level: selectedLevel,
-        native: selectedNative,
+        native: effectiveNative,
       });
       setBulkPublishOpen(false);
       showToast(
@@ -456,7 +581,8 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   }
 
   async function handleStartCatalogAudio() {
-    if (audioRunningRef.current) return;
+    if (audioRunningRef.current || !effectiveAudioLanguage) return;
+    const languageToFill = effectiveAudioLanguage;
     audioRunningRef.current = true;
     setAudioRunning(true);
     setAudioStopping(false);
@@ -470,7 +596,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
     try {
       while (audioRunningRef.current) {
         const result = await fillCatalogAudioMutation.mutateAsync({
-          language: audioLanguage,
+          language: languageToFill,
           level: audioLevel,
         });
         accumulated += result.filled;
@@ -514,55 +640,50 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
           <p className="text-sm text-muted-foreground">{t("subheading")}</p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label={t("heading")}
-          className="flex flex-wrap gap-2 border-b border-border pb-3"
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as ContentTab)}
         >
-          {(
-            [
-              { id: "cards", label: t("tabs.cards"), Icon: Layers },
-              { id: "pipeline", label: t("tabs.pipeline"), Icon: Upload },
-              { id: "languages", label: t("tabs.languages"), Icon: Globe },
-            ] as const
-          ).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              data-testid={`admin-content-tab-${id}`}
-              onClick={() => setActiveTab(id)}
-              className={cn(
-                "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === id
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "border border-border bg-card text-foreground hover:bg-secondary",
-              )}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+          <TabsList aria-label={t("heading")}>
+            {(
+              [
+                { id: "cards", label: t("tabs.cards"), Icon: Layers },
+                { id: "pipeline", label: t("tabs.pipeline"), Icon: Upload },
+                { id: "languages", label: t("tabs.languages"), Icon: Globe },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                data-testid={`admin-content-tab-${id}`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{label}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-        {activeTab === "cards" ? (
-          <section className="space-y-4" aria-label={t("cards.title")}>
+          <TabsContent value="cards" className="space-y-4">
             <div className="rounded-xl border border-border bg-card p-4 shadow-xs sm:p-5">
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <div className="space-y-1.5">
                   <Label htmlFor={cardsLangId}>{t("cards.languageLabel")}</Label>
                   <select
                     id={cardsLangId}
-                    value={selectedLanguage}
+                    value={effectiveLanguage ?? ""}
+                    disabled={targetLanguages.length === 0}
                     onChange={(event) => setSelectedLanguage(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {targetLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {targetLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      targetLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -570,15 +691,20 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   <Label htmlFor={cardsNativeId}>{t("cards.nativeLabel")}</Label>
                   <select
                     id={cardsNativeId}
-                    value={selectedNative}
+                    value={effectiveNative ?? ""}
+                    disabled={nativeLanguages.length === 0}
                     onChange={(event) => setSelectedNative(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {nativeLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {nativeLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      nativeLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -653,6 +779,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   <Button
                     type="button"
                     variant="outline"
+                    disabled={!hasCardsLanguages}
                     data-testid="add-card-button"
                     onClick={() => {
                       setEditorError(null);
@@ -666,6 +793,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
                   <Button
                     type="button"
+                    disabled={!hasCardsLanguages}
                     data-testid="bulk-publish-button"
                     onClick={() => {
                       setBulkPublishError(null);
@@ -680,7 +808,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
               </div>
             </div>
 
-            {cardsQuery.isPending ? (
+            {languagesQuery.isPending || (hasCardsLanguages && cardsQuery.isPending) ? (
               <div
                 aria-label={t("cards.loading")}
                 aria-busy="true"
@@ -688,6 +816,15 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
               >
                 <Skeleton className="h-36 w-full rounded-xl" />
                 <Skeleton className="h-36 w-full rounded-xl" />
+              </div>
+            ) : !hasCardsLanguages ? (
+              <div className="rounded-xl border border-border bg-card p-6 text-center shadow-xs">
+                <h2 className="text-base font-semibold text-foreground">
+                  {t("languages.noEligibleOption")}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {t("languages.description")}
+                </p>
               </div>
             ) : cardsQuery.isError ? (
               <div
@@ -753,11 +890,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 ))}
               </div>
             )}
-          </section>
-        ) : null}
+          </TabsContent>
 
-        {activeTab === "pipeline" ? (
-          <div className="grid gap-5 lg:grid-cols-2">
+          <TabsContent value="pipeline" className="grid gap-5 lg:grid-cols-2">
             <section className="rounded-xl border border-border bg-card p-5 shadow-xs">
               <h2 className="text-lg font-semibold text-foreground">
                 {t("import.title")}
@@ -773,15 +908,20 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   </Label>
                   <select
                     id={importLangId}
-                    value={importLanguage}
+                    value={effectiveImportLanguage ?? ""}
+                    disabled={targetLanguages.length === 0}
                     onChange={(event) => setImportLanguage(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {targetLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {targetLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      targetLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -824,7 +964,14 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   />
                 </div>
 
-                {parsedCsv ? (
+                {readingCsv ? (
+                  <p
+                    role="status"
+                    className="rounded-lg border border-border bg-secondary/40 px-3 py-2.5 text-xs text-muted-foreground"
+                  >
+                    {t("import.readingFile")}
+                  </p>
+                ) : parsedCsv ? (
                   <div className="space-y-1.5 rounded-lg border border-border bg-secondary/40 p-3 text-xs">
                     <p className="font-medium text-foreground">
                       {t("import.previewSummary", {
@@ -879,6 +1026,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
                 <Button
                   type="submit"
+                  disabled={effectiveImportLanguage === null || readingCsv}
                   loading={importWordsMutation.isPending}
                   className="min-h-12 w-full sm:w-auto"
                 >
@@ -905,15 +1053,20 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   <Label htmlFor={fillLangId}>{t("fill.languageLabel")}</Label>
                   <select
                     id={fillLangId}
-                    value={fillLanguage}
+                    value={effectiveFillLanguage ?? ""}
+                    disabled={targetLanguages.length === 0}
                     onChange={(event) => setFillLanguage(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {targetLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {targetLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      targetLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -921,15 +1074,20 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   <Label htmlFor={fillNativeId}>{t("fill.nativeLabel")}</Label>
                   <select
                     id={fillNativeId}
-                    value={fillNative}
+                    value={effectiveFillNative ?? ""}
+                    disabled={nativeLanguages.length === 0}
                     onChange={(event) => setFillNative(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {nativeLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {nativeLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      nativeLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
@@ -945,6 +1103,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
                 <Button
                   type="button"
+                  disabled={!canFillDrafts}
                   loading={fillDraftsMutation.isPending}
                   onClick={() => {
                     setFillError(null);
@@ -965,8 +1124,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
             <div className="lg:col-span-2">
               <AdminCatalogAudioPanel
                 languages={targetLanguages}
-                language={audioLanguage}
+                language={effectiveAudioLanguage ?? ""}
                 level={audioLevel}
+                disabled={effectiveAudioLanguage === null}
                 running={audioRunning}
                 stopping={audioStopping}
                 totalFilled={audioTotalFilled}
@@ -994,11 +1154,9 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 onStop={handleStopCatalogAudio}
               />
             </div>
-          </div>
-        ) : null}
+          </TabsContent>
 
-        {activeTab === "languages" ? (
-          <div className="grid gap-5 lg:grid-cols-2">
+          <TabsContent value="languages" className="grid gap-5 lg:grid-cols-2">
             <section className="space-y-4 rounded-xl border border-border bg-card p-5 shadow-xs">
               <div>
                 <h2 className="text-lg font-semibold text-foreground">
@@ -1190,39 +1348,83 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                   </Label>
                   <select
                     id={bandsLangId}
-                    value={bandsLanguage}
-                    onChange={(event) => setBandsLanguage(event.target.value)}
-                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50"
+                    value={effectiveBandsLanguage ?? ""}
+                    disabled={targetLanguages.length === 0}
+                    onChange={(event) => {
+                      setBandsLanguage(event.target.value);
+                      setBandDraft(null);
+                      setBandsError(null);
+                    }}
+                    className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
                   >
-                    {targetLanguages.map((lang) => (
-                      <option key={lang.code} value={lang.code}>
-                        {lang.code} — {lang.name}
-                      </option>
-                    ))}
+                    {targetLanguages.length === 0 ? (
+                      <option value="">{t("languages.noEligibleOption")}</option>
+                    ) : (
+                      targetLanguages.map((lang) => (
+                        <option key={lang.code} value={lang.code}>
+                          {lang.code} — {lang.name}
+                        </option>
+                      ))
+                    )}
                   </select>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {CEFR_LEVELS.map((level) => (
-                    <div key={level} className="space-y-1.5">
-                      <Label htmlFor={`band-${level}`}>
-                        {t("bands.levelRankLabel", { level })}
-                      </Label>
-                      <Input
-                        id={`band-${level}`}
-                        inputMode="numeric"
-                        value={bandInputs[level]}
-                        onChange={(event) =>
-                          setBandInputs((prev) => ({
-                            ...prev,
-                            [level]: event.target.value,
-                          }))
-                        }
-                        className="h-12 font-mono text-base tabular-nums md:text-base"
-                      />
-                    </div>
-                  ))}
-                </div>
+                {effectiveBandsLanguage !== null && bandsQuery.isPending ? (
+                  <div
+                    aria-label={t("bands.loading")}
+                    aria-busy="true"
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3"
+                  >
+                    {CEFR_LEVELS.map((level) => (
+                      <Skeleton key={level} className="h-16 w-full rounded-md" />
+                    ))}
+                  </div>
+                ) : effectiveBandsLanguage !== null && bandsQuery.isError ? (
+                  <div
+                    role="alert"
+                    className="rounded-lg border border-destructive/40 bg-danger-soft p-4 text-sm text-danger-text"
+                  >
+                    <p className="font-medium">{t("bands.errorTitle")}</p>
+                    <p className="mt-1">{formatError(bandsQuery.error)}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => void bandsQuery.refetch()}
+                      className="mt-3 min-h-12"
+                    >
+                      <RefreshCw className="size-4" aria-hidden="true" />
+                      <span>{t("bands.retry")}</span>
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {CEFR_LEVELS.map((level) => (
+                      <div key={level} className="space-y-1.5">
+                        <Label htmlFor={`band-${level}`}>
+                          {t("bands.levelRankLabel", { level })}
+                        </Label>
+                        <Input
+                          id={`band-${level}`}
+                          inputMode="numeric"
+                          disabled={effectiveBandsLanguage === null}
+                          value={bandInputs[level]}
+                          onChange={(event) => {
+                            if (!effectiveBandsLanguage) return;
+                            const nextValue = event.target.value;
+                            setBandDraft({
+                              language: effectiveBandsLanguage,
+                              values: {
+                                ...bandInputs,
+                                [level]: nextValue,
+                              },
+                            });
+                          }}
+                          className="h-12 font-mono text-base tabular-nums md:text-base"
+                        />
+                      </div>
+                    ))}
+                  </div>
+                )}
 
                 {bandsError ? (
                   <div
@@ -1239,6 +1441,11 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
                 <Button
                   type="submit"
+                  disabled={
+                    effectiveBandsLanguage === null ||
+                    bandsQuery.isPending ||
+                    bandsQuery.isError
+                  }
                   loading={setBandsMutation.isPending}
                   className="min-h-12 w-full sm:w-auto"
                 >
@@ -1248,8 +1455,8 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 </Button>
               </form>
             </section>
-          </div>
-        ) : null}
+          </TabsContent>
+        </Tabs>
       </main>
 
       <AdminCardEditorDialog
@@ -1273,7 +1480,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
       <AdminConfirmDialog
         open={bulkPublishOpen}
         title={t("cards.bulkConfirmTitle", {
-          language: selectedLanguage,
+          language: effectiveLanguage ?? "",
           level: selectedLevel,
         })}
         description={t("cards.bulkConfirmDescription")}
@@ -1310,7 +1517,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
         open={importConfirmOpen}
         title={t("import.confirmTitle", {
           count: parsedCsv?.words.length ?? 0,
-          language: importLanguage,
+          language: effectiveImportLanguage ?? "",
         })}
         description={t("import.confirmDescription")}
         confirmLabel={t("import.confirmAction")}
@@ -1325,8 +1532,12 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
 
       <AdminConfirmDialog
         open={fillConfirmOpen}
-        title={t("fill.confirmTitle", { language: fillLanguage })}
-        description={t("fill.confirmDescription", { native: fillNative })}
+        title={t("fill.confirmTitle", {
+          language: effectiveFillLanguage ?? "",
+        })}
+        description={t("fill.confirmDescription", {
+          native: effectiveFillNative ?? "",
+        })}
         confirmLabel={t("fill.confirmAction")}
         cancelLabel={t("fill.cancel")}
         submittingLabel={t("fill.submitting")}

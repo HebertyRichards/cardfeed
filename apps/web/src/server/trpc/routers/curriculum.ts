@@ -10,6 +10,7 @@ import {
   DropCardInSchema,
   FillDraftsInSchema,
   FillOutSchema,
+  GetBandsInSchema,
   ImportOutSchema,
   ImportWordsRequestSchema,
   LanguageInSchema,
@@ -30,7 +31,8 @@ import { mapApiErrorToTRPCError } from "../errors";
 import { createTRPCRouter, protectedProcedure } from "../init";
 
 const IMPORT_TIMEOUT_MS = 30_000;
-const FILL_DRAFTS_TIMEOUT_MS = 60_000;
+// Two sequential AI calls (draft + review), up to 3 attempts x 12 s plus backoff each (~76 s worst case).
+const FILL_DRAFTS_TIMEOUT_MS = 90_000;
 
 function withNativeQuery(path: string, native?: string): string {
   if (!native) {
@@ -93,6 +95,26 @@ export const curriculumRouter = createTRPCRouter({
           },
         );
         return data;
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
+  bands: protectedProcedure
+    .input(GetBandsInSchema)
+    .output(SetBandsOutSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        const { data } = await apiRequest(
+          `/curriculum/${encodeURIComponent(input.language)}/bands`,
+          BandsApiOutSchema,
+          {
+            method: "GET",
+            headers: ctx.apiHeaders,
+            acceptStatuses: [200],
+          },
+        );
+        return { bands: data };
       } catch (error: unknown) {
         throw mapApiErrorToTRPCError(error);
       }

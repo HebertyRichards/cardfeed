@@ -31,12 +31,13 @@ export const CardFlagSchema = z.enum([
 ]);
 export type CardFlag = z.infer<typeof CardFlagSchema>;
 
+// Matches Rust regex `\w` used by Pydantic v2's `^[\w' -]+$` (includes Unicode combining marks).
 export const WordTextSchema = z
   .string()
   .trim()
   .min(1)
   .max(60)
-  .regex(/^[\p{L}\p{N}_' -]+$/u);
+  .regex(/^[\p{Alphabetic}\p{M}\p{Nd}\p{Pc}\p{Join_Control}' -]+$/u);
 export type WordText = z.infer<typeof WordTextSchema>;
 
 export const LanguageInSchema = z.strictObject({
@@ -100,6 +101,11 @@ export const BandsInSchema = z.strictObject({
   bands: BandsMapSchema,
 });
 export type BandsIn = z.infer<typeof BandsInSchema>;
+
+export const GetBandsInSchema = z.strictObject({
+  language: LanguageCodeSchema,
+});
+export type GetBandsIn = z.infer<typeof GetBandsInSchema>;
 
 export const SetBandsInSchema = z.strictObject({
   language: LanguageCodeSchema,
@@ -183,10 +189,10 @@ export const CreateAdminCardInSchema = CardInSchema.extend({
 export type CreateAdminCardIn = z.infer<typeof CreateAdminCardInSchema>;
 
 export const CardPatchInSchema = z.strictObject({
-  front: z.string().trim().min(1).max(200).nullable().optional(),
-  back: z.string().trim().min(1).max(200).nullable().optional(),
-  example: z.string().trim().min(1).max(500).nullable().optional(),
-  example_back: z.string().trim().min(1).max(500).nullable().optional(),
+  front: z.string().trim().min(1).max(200).optional(),
+  back: z.string().trim().min(1).max(200).optional(),
+  example: z.string().trim().min(1).max(500).optional(),
+  example_back: z.string().trim().min(1).max(500).optional(),
   usage_note: z.string().trim().min(1).max(300).nullable().optional(),
   part_of_speech: z.string().trim().min(1).max(32).nullable().optional(),
 });

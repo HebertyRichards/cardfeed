@@ -85,16 +85,20 @@ export function AdminCatalogAudioPanel({
             <select
               id={languageId}
               value={language}
-              disabled={disabled || running}
+              disabled={disabled || running || languages.length === 0}
               data-testid="catalog-audio-language-select"
               onChange={(event) => onLanguageChange(event.target.value)}
               className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {languages.map((lang) => (
-                <option key={lang.code} value={lang.code}>
-                  {lang.code} — {lang.name}
-                </option>
-              ))}
+              {languages.length === 0 ? (
+                <option value="">—</option>
+              ) : (
+                languages.map((lang) => (
+                  <option key={lang.code} value={lang.code}>
+                    {lang.code} — {lang.name}
+                  </option>
+                ))
+              )}
             </select>
           </div>
 

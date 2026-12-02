@@ -85,15 +85,19 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   // AI usage overview state
   const [overviewDays, setOverviewDays] = useState<7 | 30 | 90>(30);
 
-  // Action log paging state
-  const [extraActions, setExtraActions] = useState<AdminAction[]>([]);
+  // Action log paging state (keyed by first page's dataUpdatedAt so refetches reset extra pages)
+  const [pagedActions, setPagedActions] = useState<{
+    version: number;
+    extra: AdminAction[];
+    hasMoreOverride: boolean | null;
+    loadMoreError: string | null;
+  }>({
+    version: 0,
+    extra: [],
+    hasMoreOverride: null,
+    loadMoreError: null,
+  });
   const [loadingMoreActions, setLoadingMoreActions] = useState(false);
-  const [actionsLoadMoreError, setActionsLoadMoreError] = useState<
-    string | null
-  >(null);
-  const [hasMoreActionsOverride, setHasMoreActionsOverride] = useState<
-    boolean | null
-  >(null);
 
   // Changelog editor state
   const [changelogEditor, setChangelogEditor] = useState<
@@ -271,6 +275,18 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
     }
   }
 
+  const actionsPageVersion = actionsQuery.dataUpdatedAt;
+  const extraActions =
+    pagedActions.version === actionsPageVersion ? pagedActions.extra : [];
+  const hasMoreActionsOverride =
+    pagedActions.version === actionsPageVersion
+      ? pagedActions.hasMoreOverride
+      : null;
+  const actionsLoadMoreError =
+    pagedActions.version === actionsPageVersion
+      ? pagedActions.loadMoreError
+      : null;
+
   const baseActions = actionsQuery.data?.actions ?? [];
   const allActions = (() => {
     const seen = new Set<string>();
@@ -292,8 +308,18 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   async function handleLoadMoreActions() {
     if (loadingMoreActions || allActions.length === 0) return;
     const oldest = allActions[allActions.length - 1]!;
+    const requestVersion = actionsPageVersion;
     setLoadingMoreActions(true);
-    setActionsLoadMoreError(null);
+    setPagedActions((prev) =>
+      prev.version === requestVersion
+        ? { ...prev, loadMoreError: null }
+        : {
+            version: requestVersion,
+            extra: [],
+            hasMoreOverride: null,
+            loadMoreError: null,
+          },
+    );
     try {
       const nextPage = await queryClient.fetchQuery(
         trpc.admin.actions.queryOptions({
@@ -301,12 +327,26 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
           before: oldest.created_at,
         }),
       );
-      setExtraActions((prev) => [...prev, ...nextPage.actions]);
-      if (nextPage.actions.length < ACTIONS_PAGE_SIZE) {
-        setHasMoreActionsOverride(false);
-      }
+      setPagedActions((prev) => {
+        const baseExtra = prev.version === requestVersion ? prev.extra : [];
+        const baseHasMore =
+          prev.version === requestVersion ? prev.hasMoreOverride : null;
+        return {
+          version: requestVersion,
+          extra: [...baseExtra, ...nextPage.actions],
+          hasMoreOverride:
+            nextPage.actions.length < ACTIONS_PAGE_SIZE ? false : baseHasMore,
+          loadMoreError: null,
+        };
+      });
     } catch (error: unknown) {
-      setActionsLoadMoreError(formatError(error));
+      setPagedActions((prev) => ({
+        version: requestVersion,
+        extra: prev.version === requestVersion ? prev.extra : [],
+        hasMoreOverride:
+          prev.version === requestVersion ? prev.hasMoreOverride : null,
+        loadMoreError: formatError(error),
+      }));
     } finally {
       setLoadingMoreActions(false);
     }

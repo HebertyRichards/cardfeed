@@ -57,6 +57,19 @@ describe("parseWordListCsv", () => {
     });
   });
 
+  it("rejects unclosed quoted fields while accepting closed quoted fields and combining marks", () => {
+    const csv = ['1,"hello', '2,"hello"', "3,नमस्ते"].join("\n");
+
+    expect(parseWordListCsv(csv)).toEqual({
+      words: [
+        { rank: 2, word: "hello" },
+        { rank: 3, word: "नमस्ते" },
+      ],
+      invalidLines: [1],
+      truncated: false,
+    });
+  });
+
   it("truncates to MAX_IMPORT_WORDS when CSV has more rows than allowed", () => {
     const rows = Array.from(
       { length: MAX_IMPORT_WORDS + 5 },

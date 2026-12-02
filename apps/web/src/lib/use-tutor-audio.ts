@@ -1,22 +1,19 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useFormatter, useTranslations } from "next-intl";
-import type { TutorReplyAudioState } from "@/components/features/TutorThreadDrawer";
 import { formatApiDateTime, formatApiTime } from "@/i18n/format";
 import { extractSafeFeedErrorCode } from "@/lib/feed-errors";
+import {
+  isTutorReplyAudioPlayable,
+  type TutorReplyAudioState,
+} from "@/lib/tutor-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import type { AudioQuotaOut } from "@/schema/quota";
 import { useTRPC } from "@/server/trpc/client";
 import { useAudioPlayerStore } from "@/stores/audio-player";
-
-type CachedReplyAudio = TutorReplyAudioState & {
-  expiresAtMs?: number;
-};
-
-const EXPIRY_BUFFER_MS = 30_000;
 
 export function useTutorAudio({
   redirectNext,
@@ -39,8 +36,15 @@ export function useTutorAudio({
 
   const [audioDisabled, setAudioDisabled] = useState(false);
   const [audioByMessage, setAudioByMessage] = useState<
-    Record<string, CachedReplyAudio>
+    Record<string, TutorReplyAudioState>
   >({});
+  const selectionTokenRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      selectionTokenRef.current += 1;
+    };
+  }, []);
 
   const { mutateAsync: requestTutorAudio } = useMutation(
     trpc.audio.tutorReply.mutationOptions(),
@@ -73,15 +77,14 @@ export function useTutorAudio({
       const existing = audioByMessage[messageId];
       if (existing?.status === "loading") return;
 
-      if (
-        existing?.status === "ready" &&
-        existing.url &&
-        (existing.expiresAtMs === undefined ||
-          Date.now() < existing.expiresAtMs - EXPIRY_BUFFER_MS)
-      ) {
+      if (isTutorReplyAudioPlayable(existing, Date.now())) {
+        selectionTokenRef.current += 1;
         playAudio(`tutor-reply:${messageId}`);
         return;
       }
+
+      const requestToken = selectionTokenRef.current + 1;
+      selectionTokenRef.current = requestToken;
 
       setAudioByMessage((prev) => ({
         ...prev,
@@ -101,7 +104,9 @@ export function useTutorAudio({
             expiresAtMs: Number.isNaN(parsedExpiry) ? undefined : parsedExpiry,
           },
         }));
-        playAudio(`tutor-reply:${messageId}`);
+        if (selectionTokenRef.current === requestToken) {
+          playAudio(`tutor-reply:${messageId}`);
+        }
         void queryClient.invalidateQueries({
           queryKey: trpc.quota.audio.queryKey(),
         });

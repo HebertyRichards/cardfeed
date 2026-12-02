@@ -640,19 +640,38 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
 
       let audioUsed = 2;
       let listenAttempts = 0;
+      let audioFetches = 0;
       const requestedMessageIds: string[] = [];
       const mockAudioUrl = "https://audio.cardfeed.example/tutor/reply-1.wav";
 
-      // Tiny silent PCM WAV header+data so browser <audio> can load and play cleanly in tests.
-      const silentWav = Buffer.from(
-        "UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=",
-        "base64",
-      );
+      // Small valid 16-bit mono PCM WAV (~0.15 s of silence) so Chromium decodes and loads it.
+      const sampleRate = 8000;
+      const numSamples = 1200;
+      const dataSize = numSamples * 2;
+      const silentWav = Buffer.alloc(44 + dataSize);
+      silentWav.write("RIFF", 0);
+      silentWav.writeUInt32LE(36 + dataSize, 4);
+      silentWav.write("WAVE", 8);
+      silentWav.write("fmt ", 12);
+      silentWav.writeUInt32LE(16, 16);
+      silentWav.writeUInt16LE(1, 20);
+      silentWav.writeUInt16LE(1, 22);
+      silentWav.writeUInt32LE(sampleRate, 24);
+      silentWav.writeUInt32LE(sampleRate * 2, 28);
+      silentWav.writeUInt16LE(2, 32);
+      silentWav.writeUInt16LE(16, 34);
+      silentWav.write("data", 36);
+      silentWav.writeUInt32LE(dataSize, 40);
 
       await page.route(mockAudioUrl, async (route) => {
+        audioFetches += 1;
         await route.fulfill({
           status: 200,
           contentType: "audio/wav",
+          headers: {
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(silentWav.length),
+          },
           body: silentWav,
         });
       });
@@ -773,7 +792,7 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
             body: trpcBatchSuccess({
               audio_asset_id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
               url: mockAudioUrl,
-              expires_at: "2026-12-01T17:00:00Z",
+              expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
             }),
           });
           return;
@@ -813,10 +832,22 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       const retryBtn = drawer.getByTestId("tutor-audio-retry");
       await expect(retryBtn).toBeVisible();
 
-      // Retry succeeds -> renders <audio> with resolved URL and updates quota badge.
+      // Retry succeeds -> renders <audio>, loads the playable fixture, and updates quota badge.
       await retryBtn.click();
       const audioEl = drawer.locator("audio");
       await expect(audioEl).toHaveAttribute("src", mockAudioUrl);
+      await expect
+        .poll(() => audioFetches)
+        .toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(async () =>
+          audioEl.evaluate((el: HTMLAudioElement) => ({
+            loaded: el.readyState >= 1,
+            hasDuration: Number.isFinite(el.duration) && el.duration > 0,
+            hasError: el.error !== null,
+          })),
+        )
+        .toEqual({ loaded: true, hasDuration: true, hasError: false });
       await expect(page.getByTestId("audio-quota-remaining")).toContainText(
         "7 de 10",
       );

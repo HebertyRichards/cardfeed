@@ -101,7 +101,10 @@ describe("curriculum schemas", () => {
       ImportInSchema.safeParse({
         source_name: "OpenSubtitles 2018",
         license: "CC-BY-SA-4.0",
-        words: [{ rank: 1, word: "hello" }],
+        words: [
+          { rank: 1, word: "hello" },
+          { rank: 2, word: "नमस्ते" },
+        ],
       }).success,
     ).toBe(true);
     expect(
@@ -176,15 +179,23 @@ describe("curriculum schemas", () => {
     expect(
       CardPatchInSchema.safeParse({
         front: "  Hello  ",
-        back: null,
+        usage_note: null,
+        part_of_speech: null,
       }),
     ).toEqual({
       success: true,
       data: {
         front: "Hello",
-        back: null,
+        usage_note: null,
+        part_of_speech: null,
       },
     });
+
+    for (const field of ["front", "back", "example", "example_back"] as const) {
+      expect(
+        CardPatchInSchema.safeParse({ [field]: null }).success,
+      ).toBe(false);
+    }
 
     expect(
       UpdateAdminCardInSchema.safeParse({

@@ -205,7 +205,7 @@ describe("tRPC curriculum router", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
-  it("lists and saves languages, sets level bands, imports words, and fills drafts", async () => {
+  it("lists and saves languages, reads and sets level bands, imports words, and fills drafts", async () => {
     const fetchSpy = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -228,13 +228,19 @@ describe("tRPC curriculum router", () => {
         ),
       )
       .mockResolvedValueOnce(
+        new Response(JSON.stringify({ A1: 700, A2: 1800 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
         new Response(JSON.stringify({ A1: 500, A2: 1500 }), {
           status: 200,
           headers: { "Content-Type": "application/json" },
         }),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ added: 2, skipped: 1 }), {
+        new Response(JSON.stringify({ added: 1, skipped: 1 }), {
           status: 201,
           headers: { "Content-Type": "application/json" },
         }),
@@ -268,6 +274,11 @@ describe("tRPC curriculum router", () => {
       native: true,
     });
     expect(
+      await caller.curriculum.bands({
+        language: "en-US",
+      }),
+    ).toEqual({ bands: { A1: 700, A2: 1800 } });
+    expect(
       await caller.curriculum.setBands({
         language: "en-US",
         bands: { A1: 500, A2: 1500 },
@@ -283,7 +294,7 @@ describe("tRPC curriculum router", () => {
           { rank: 2, word: "world" },
         ],
       }),
-    ).toEqual({ added: 2, skipped: 1 });
+    ).toEqual({ added: 1, skipped: 1 });
     expect(
       await caller.curriculum.fillDrafts({
         language: "en-US",
@@ -298,10 +309,15 @@ describe("tRPC curriculum router", () => {
     expect(fetchSpy.mock.calls[2]?.[0]).toBe(
       "http://127.0.0.1:8000/curriculum/en-US/bands",
     );
+    expect(fetchSpy.mock.calls[2]?.[1]?.method).toBe("GET");
     expect(fetchSpy.mock.calls[3]?.[0]).toBe(
+      "http://127.0.0.1:8000/curriculum/en-US/bands",
+    );
+    expect(fetchSpy.mock.calls[3]?.[1]?.method).toBe("PUT");
+    expect(fetchSpy.mock.calls[4]?.[0]).toBe(
       "http://127.0.0.1:8000/curriculum/en-US/imports",
     );
-    expect(fetchSpy.mock.calls[4]?.[0]).toBe(
+    expect(fetchSpy.mock.calls[5]?.[0]).toBe(
       "http://127.0.0.1:8000/curriculum/en-US/drafts/fill?native=pt-BR",
     );
   });
@@ -404,7 +420,7 @@ describe("tRPC curriculum router", () => {
     );
   });
 
-  it("maps CARD_INCOMPLETE, LEVEL_BANDS_MISSING, FORBIDDEN, and AI_UNAVAILABLE on admin mutations", async () => {
+  it("maps CARD_INCOMPLETE, LEVEL_BANDS_MISSING, FORBIDDEN, and TEMPORARILY_UNAVAILABLE on admin mutations", async () => {
     vi.spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
         makeErrorResponse(409, "CARD_INCOMPLETE", "conflict"),
@@ -414,7 +430,7 @@ describe("tRPC curriculum router", () => {
       )
       .mockResolvedValueOnce(makeErrorResponse(403, "FORBIDDEN", "permission"))
       .mockResolvedValueOnce(
-        makeErrorResponse(503, "AI_UNAVAILABLE", "unavailable"),
+        makeErrorResponse(503, "TEMPORARILY_UNAVAILABLE", "unavailable"),
       );
 
     const ctx = await createTRPCContext({ headers: makeAuthedHeaders() });
@@ -448,7 +464,7 @@ describe("tRPC curriculum router", () => {
       caller.curriculum.fillDrafts({ language: "en-US" }),
     ).rejects.toMatchObject({
       code: "SERVICE_UNAVAILABLE",
-      message: "AI_UNAVAILABLE",
+      message: "TEMPORARILY_UNAVAILABLE",
     });
   });
 });
