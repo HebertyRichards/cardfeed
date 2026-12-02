@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-01
 ---
 
@@ -30,16 +30,16 @@ third-party ingest hosts or leaking user data.
 - **Scope:** this ADR covers `apps/web` only. The FastAPI backend (`apps/api`) can join the same Sentry organization
   later as a separate project.
 
-## Alternatives
+## Rejected alternatives
 
-- **Railway logs only:** zero extra dependency or vendor, but no client-side error capture, no source-mapped browser
-  stack traces, and no issue grouping or regression alerts.
-- **Self-hosted GlitchTip:** open source and Sentry-SDK compatible with full data control, but adds another service,
-  PostgreSQL/worker footprint, upgrades, and maintenance on Railway, contradicting ADR 0006's goal of minimal ops.
-- **Better Stack:** strong log and uptime tooling with error tracking, but less mature Next.js App Router and source
-  map integration than Sentry and another vendor to wire for client traces.
-- **PostHog:** combines product analytics with error tracking, but heavier client SDK, broader data-collection
-  surface than needed for MVP, and weaker error-triage workflow than Sentry.
+- **Railway logs only.** Zero extra dependency or vendor. But no client-side error capture, no source-mapped
+  browser stack traces, and no issue grouping or regression alerts.
+- **Self-hosted GlitchTip.** Open source, Sentry-SDK compatible, full data control. But it adds another service, a
+  PostgreSQL and worker footprint, upgrades and maintenance on Railway, against ADR 0006's goal of minimal ops.
+- **Better Stack.** Strong log and uptime tooling with error tracking. But less mature Next.js App Router and source
+  map integration than Sentry, and another vendor to wire for client traces.
+- **PostHog.** Product analytics and error tracking in one. But a heavier client SDK, a broader data-collection
+  surface than the MVP needs, and a weaker error-triage workflow than Sentry.
 
 ## Consequences
 
@@ -49,3 +49,29 @@ third-party ingest hosts or leaking user data.
 - Free Developer plan quotas are capped; when the app outgrows them, upgrade or revisit the provider.
 - Scrubbing removes query strings, request bodies, headers, cookies, and console breadcrumbs, trading some debugging
   context for strict privacy by default.
+
+## Amendment (as built)
+
+Shipped as decided. What the code does, and where it differs (paths under `apps/web/`):
+
+- **Options** live once in `src/lib/sentry.ts` (`sentryOptions`): DSN from `NEXT_PUBLIC_SENTRY_DSN`
+  (empty disables Sentry), `enabled` only when `NODE_ENV === "production"`, `tracesSampleRate: 0.1`, and
+  `dataCollection` with `userInfo`, `cookies`, `httpHeaders` and `urlQueryParams` off and `httpBodies` empty. No
+  replay integration is registered.
+- **Tunnel:** `src/instrumentation.ts` adds `serveTunnelIntegration()` on the server;
+  `src/instrumentation-client.ts` sets `tunnel: true`. The CSP is built in `src/lib/csp.ts` (called from
+  `src/proxy.ts`) and keeps `connect-src 'self'`.
+- **Scrubbing** is wider than the Decision lists: `beforeSend` and `beforeSendTransaction` run `scrubEvent`,
+  `beforeSendSpan` runs `scrubSpan`, `beforeBreadcrumb` runs `scrubBreadcrumb`. Besides `user`, bodies, query
+  strings and hashes, they drop data keys that look like passwords, tokens, secrets, headers, cookies and tRPC
+  input (`trpc.input`), keep only method and query-less URL of a request, and strip the query from URL-like
+  attributes. Covered by `src/lib/sentry.test.ts`.
+- **Server errors:** `onRequestError` is `Sentry.captureRequestError`, and `src/app/global-error.tsx` reports
+  render errors. The server SDK starts only when `NEXT_RUNTIME === "nodejs"`; there is no Edge runtime setup, so
+  code moved to the Edge runtime would report nothing (no route uses it today).
+- **Source maps:** `next.config.ts` wraps the config in `withSentryConfig` with telemetry off; upload and debug id
+  injection run only when `SENTRY_AUTH_TOKEN` is set. The `Dockerfile` takes `NEXT_PUBLIC_SENTRY_DSN`,
+  `SENTRY_AUTH_TOKEN` and `SENTRY_PROJECT` as build arguments, and the token stays in the build stage, which the
+  final image doesn't copy from.
+- **Not in code:** the EU region and pay-as-you-go off are account settings; only the `.env.example` comment
+  ("EU ingest") records the region.

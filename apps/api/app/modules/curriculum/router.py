@@ -88,7 +88,7 @@ async def import_words(language: LanguageCode, body: ImportIn, _: AdminUser, db:
     description="Admin only. The cheaper AI model drafts the next 50 pending cards (translation, example "
     "sentence and its translation, usage note when there is a trap), then checks them. Cards that fail a "
     "server check, an inflected form, the model's objections and a random sample are flagged for an admin "
-    "(ADR 0010). 503, with nothing saved, when the AI is unavailable.",
+    "(ADR 0008). 503, with nothing saved, when the AI is unavailable.",
 )
 async def fill_drafts(
     language: LanguageCode, _: AdminUser, db: Db, chat: ChatDep, native: Native = service.DEFAULT_NATIVE
@@ -188,7 +188,7 @@ async def report_card(card_id: uuid.UUID, user: ActiveUser, db: Db, redis: Redis
     "/{language}/{level}/publish",
     summary="Publish a level's checked drafts",
     description="Admin only. Publishes every complete draft of the level that has no flag; flagged drafts "
-    "wait for an admin to edit, publish or drop them one by one (ADR 0010).",
+    "wait for an admin to edit, publish or drop them one by one (ADR 0008).",
 )
 async def publish_level(
     language: LanguageCode,

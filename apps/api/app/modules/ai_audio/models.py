@@ -31,7 +31,7 @@ class AudioAsset(Base):
 class AIFeature(enum.StrEnum):
     tutor = "tutor"
     word = "word"
-    speech = "speech"  # the short spoken version of a tutor answer (ADR 0015)
+    speech = "speech"  # the short spoken version of a tutor answer (ADR 0003)
 
 
 class AIUsage(Base):

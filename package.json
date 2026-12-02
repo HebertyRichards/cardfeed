@@ -1,0 +1,8 @@
+{
+  "name": "cardfeed",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify:docs": "node scripts/verify-docs.ts"
+  }
+}

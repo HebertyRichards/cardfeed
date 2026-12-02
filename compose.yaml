@@ -36,7 +36,7 @@ services:
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD}
 
-  # Local S3 for audio (ADR 0014, ADR 0015). It runs without auth, so it binds only to 127.0.0.1; the API
+  # Local S3 for audio (ADR 0014). It runs without auth, so it binds only to 127.0.0.1; the API
   # creates the bucket at startup in dev. Set S3_ENDPOINT_URL=http://127.0.0.1:8333 and S3_ADDRESSING_STYLE=path.
   storage:
     image: chrislusf/seaweedfs:4.56
