@@ -31,7 +31,6 @@ from app.modules.curriculum.schemas import (
     AdminCardOut,
     BandsIn,
     CardIn,
-    CardOut,
     CardPatchIn,
     DraftBatch,
     DraftItem,
@@ -45,6 +44,8 @@ from app.modules.curriculum.schemas import (
     VerdictItem,
     bands_increasing,
 )
+from app.modules.curriculum.schemas import CardOut as CardOut  # re-exported for srs and exams
+from app.modules.curriculum.schemas import LanguageCode as LanguageCode  # re-exported for route params
 
 logger = logging.getLogger("cardfeed.curriculum")
 

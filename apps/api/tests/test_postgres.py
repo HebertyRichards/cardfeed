@@ -6,13 +6,19 @@ They run when `TEST_DATABASE_URL` points at a throwaway database already migrate
 
 import asyncio
 import os
+import uuid
+from typing import Any
 
+import fakeredis
 import pytest
-from sqlalchemy import Enum, text
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy import Enum, delete, func, select, text
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
 import app.main  # noqa: F401  (loads every module's models into the metadata)
 from app.core.db import Base
+from app.modules.curriculum.models import Card, CardStatus, CardTranslation, Language, Level
+from app.modules.srs import service as srs
+from app.modules.srs.models import CardState, Progress
 
 PG_URL = os.environ.get("TEST_DATABASE_URL", "")
 pytestmark = pytest.mark.skipif(not PG_URL, reason="needs TEST_DATABASE_URL, a migrated throwaway PostgreSQL")
@@ -51,3 +57,75 @@ def test_every_model_enum_matches_the_migrated_database() -> None:
     database = asyncio.run(_database_enums())
     for name, values in _model_enums().items():
         assert database.get(name) == values, name
+
+
+async def _seed_two_languages(maker: async_sessionmaker[AsyncSession], codes: list[str]) -> None:
+    async with maker() as db:
+        await db.merge(Language(code="pt-BR", name="Português", target=False, native=True))
+        for code in codes:
+            db.add(Language(code=code, name=code, target=True, native=False))
+            await db.flush()
+            for i in range(1, 7):
+                card = Card(
+                    language=code,
+                    level=Level.A1,
+                    position=i,
+                    front=f"{code}-{i}",
+                    status=CardStatus.published,
+                )
+                db.add(card)
+                await db.flush()
+                db.add(CardTranslation(card_id=card.id, native_language="pt-BR", back=f"b{i}"))
+        await db.commit()
+
+
+async def _drop_seed(maker: async_sessionmaker[AsyncSession], codes: list[str], user_id: uuid.UUID) -> None:
+    async with maker() as db:
+        await db.execute(delete(CardState).where(CardState.user_id == user_id))
+        await db.execute(delete(Progress).where(Progress.user_id == user_id))
+        cards = select(Card.id).where(Card.language.in_(codes))
+        await db.execute(delete(CardTranslation).where(CardTranslation.card_id.in_(cards)))
+        await db.execute(delete(Card).where(Card.language.in_(codes)))
+        await db.execute(delete(Language).where(Language.code.in_(codes)))
+        await db.commit()
+
+
+async def _today_in_two_languages_at_once(monkeypatch: pytest.MonkeyPatch) -> int:
+    # Both requests read the day's count before either one writes, the interleaving that used to release 10.
+    barrier = asyncio.Barrier(2)
+    level_cards = srs.curriculum.level_cards
+
+    async def level_cards_after_both(*args: Any, **kwargs: Any) -> Any:
+        cards = await level_cards(*args, **kwargs)
+        await barrier.wait()
+        return cards
+
+    monkeypatch.setattr(srs.curriculum, "level_cards", level_cards_after_both)
+    engine = create_async_engine(PG_URL)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    redis = fakeredis.FakeAsyncRedis()
+    suffix = uuid.uuid4().hex[:6]
+    codes = [f"xa-{suffix}", f"xb-{suffix}"]
+    user_id = uuid.uuid4()
+    try:
+        await _seed_two_languages(maker, codes)
+
+        async def today(code: str) -> None:
+            async with maker() as db:
+                await srs.today(db, redis, user_id, "America/Sao_Paulo", code)
+
+        await asyncio.gather(*(today(code) for code in codes))
+        async with maker() as db:
+            released = await db.scalar(
+                select(func.count()).select_from(CardState).where(CardState.user_id == user_id)
+            )
+        return released or 0
+    finally:
+        await _drop_seed(maker, codes, user_id)
+        await engine.dispose()
+
+
+def test_two_languages_at_once_still_release_five_new_cards_a_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    """BR-002 is per user and day, not per language: two requests racing on different languages used to read
+    0 each and release 10."""
+    assert asyncio.run(_today_in_two_languages_at_once(monkeypatch)) == 5

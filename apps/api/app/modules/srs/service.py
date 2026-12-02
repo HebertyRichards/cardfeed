@@ -1,6 +1,8 @@
 import json
+import logging
 import re
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -10,15 +12,17 @@ from sqlalchemy import Select, delete, func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.db import utcnow
+from app.core.db import begin_snapshot, utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.ratelimit import consume, refund, used
 from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_word
 from app.modules.curriculum import service as curriculum
-from app.modules.srs.models import CardSource, CardState, PersonalCard, Progress
+from app.modules.srs.models import CardSource, CardState, DailyRelease, PersonalCard, Progress
 from app.modules.srs.schemas import ReviewOut, TodayOut, WordDraft
 from app.modules.srs.schemas import StudyCardOut as StudyCardOut  # re-exported for feed
+
+logger = logging.getLogger("cardfeed.srs")
 
 NEW_PER_DAY = 5
 FIRST_LEVEL = curriculum.Level.A1
@@ -76,6 +80,33 @@ async def current_level(db: AsyncSession, user_id: uuid.UUID, language: str) -> 
     return FIRST_LEVEL.value
 
 
+async def _released_on(db: AsyncSession, user_id: uuid.UUID, day: date) -> int:
+    """The day's counter, created at 0 on first use; a concurrent insert of the same row is fine."""
+    where = (DailyRelease.user_id == user_id, DailyRelease.day == day)
+    released = await db.scalar(select(DailyRelease.released).where(*where))
+    if released is not None:
+        return released
+    db.add(DailyRelease(user_id=user_id, day=day, released=0))
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+    return await db.scalar(select(DailyRelease.released).where(*where)) or 0
+
+
+async def _take_slots(db: AsyncSession, user_id: uuid.UUID, day: date, seen: int, wanted: int) -> bool:
+    """Moves the counter from `seen` to `seen + wanted` only if nobody moved it first. On PostgreSQL the
+    UPDATE waits for a concurrent one to commit and then finds `seen` stale, so the limit holds without a lock
+    held while the cards are chosen. Not committed: the cards are inserted in the same transaction."""
+    result = await db.execute(
+        update(DailyRelease)
+        .where(DailyRelease.user_id == user_id, DailyRelease.day == day, DailyRelease.released == seen)
+        .values(released=seen + wanted)
+        .execution_options(synchronize_session=False)
+    )
+    return result.rowcount == 1  # type: ignore[attr-defined, no-any-return]
+
+
 async def _release_new_cards(
     db: AsyncSession,
     redis: Redis,
@@ -85,16 +116,7 @@ async def _release_new_cards(
     today: date,
     now: datetime,
 ) -> int:
-    released_today = (
-        await db.scalar(
-            select(func.count()).where(
-                CardState.user_id == user_id,
-                CardState.released_on == today,
-                CardState.source == CardSource.official,
-            )
-        )
-        or 0
-    )
+    released_today = await _released_on(db, user_id, today)
     missing = NEW_PER_DAY - released_today
     if missing <= 0:
         return released_today
@@ -109,6 +131,10 @@ async def _release_new_cards(
     fresh = [card for card in cards if card.id not in seen][:missing]
     if not fresh:
         return released_today
+    if not await _take_slots(db, user_id, today, released_today, len(fresh)):
+        # Another request released cards first; this one shows what is there and the next call tops up.
+        await db.rollback()
+        return await _released_on(db, user_id, today)
     db.add_all(
         CardState(
             user_id=user_id, card_id=card.id, language=language, level=level, released_on=today, due_at=now
@@ -118,9 +144,9 @@ async def _release_new_cards(
     try:
         await db.commit()
     except IntegrityError:
-        # A concurrent request released the same cards first; the UNIQUE (user_id, card_id) keeps the limit.
+        # A card already released to this user; the rollback also gives the slots back.
         await db.rollback()
-        return released_today
+        return await _released_on(db, user_id, today)
     return released_today + len(fresh)
 
 
@@ -133,37 +159,34 @@ async def today(
     level = await current_level(db, user_id, language)
     released_today = await _release_new_cards(db, redis, user_id, language, level, day, now)
 
+    await begin_snapshot(db)
     due = (CardState.user_id == user_id, CardState.language == language, CardState.due_at <= now)
-    new_ids = list(
-        await db.scalars(
-            select(CardState.card_id)
-            .where(*due, CardState.last_reviewed_at.is_(None))
-            .order_by(CardState.due_at, CardState.created_at)
-        )
+    ref = select(CardState.card_id, CardState.source)
+    new_query = ref.where(*due, CardState.last_reviewed_at.is_(None)).order_by(
+        CardState.due_at, CardState.created_at
     )
-    review_ids = list(
-        await db.scalars(
-            select(CardState.card_id)
-            .where(*due, CardState.last_reviewed_at.is_not(None))
-            .order_by(CardState.due_at)
-            .limit(REVIEWS_PAGE)
-        )
+    review_query = (
+        ref.where(*due, CardState.last_reviewed_at.is_not(None))
+        .order_by(CardState.due_at)
+        .limit(REVIEWS_PAGE)
     )
+    new_refs = [(card_id, source) for card_id, source in await db.execute(new_query)]
+    review_refs = [(card_id, source) for card_id, source in await db.execute(review_query)]
     reviews_total = (
         await db.scalar(select(func.count()).where(*due, CardState.last_reviewed_at.is_not(None))) or 0
     )
-    cards = await _study_cards(db, user_id, new_ids + review_ids)
+    cards = await _study_cards(db, user_id, new_refs + review_refs)
 
-    def study(ids: list[uuid.UUID]) -> list[StudyCardOut]:
-        return [c for i in ids if (c := cards.get(i)) is not None]
+    def study(refs: list[tuple[uuid.UUID, CardSource]]) -> list[StudyCardOut]:
+        return [cards[card_id] for card_id, _ in refs]
 
     return TodayOut(
         date=day,
         level=level,
         new_limit=NEW_PER_DAY,
         released_today=released_today,
-        new=study(new_ids),
-        reviews=study(review_ids),
+        new=study(new_refs),
+        reviews=study(review_refs),
         reviews_total=reviews_total,
     )
 
@@ -190,44 +213,57 @@ def _personal_with_level(user_id: uuid.UUID) -> Select[PersonalCard, str]:
 
 
 async def _study_cards(
-    db: AsyncSession, user_id: uuid.UUID, card_ids: list[uuid.UUID]
+    db: AsyncSession, user_id: uuid.UUID, refs: Sequence[tuple[uuid.UUID, CardSource]]
 ) -> dict[uuid.UUID, StudyCardOut]:
-    """Official and personal cards by id, two queries in total."""
-    if not card_ids:
-        return {}
-    cards = {
-        c.id: StudyCardOut(
-            card_id=c.id,
-            source="official",
-            level=c.level,
-            front=c.front,
-            back=c.back,
-            example=c.example,
-            example_back=c.example_back,
-            usage_note=c.usage_note,
-            audio_asset_id=c.audio_asset_id,
-            example_audio_asset_id=c.example_audio_asset_id,
-        )
-        for c in await curriculum.cards_by_ids(db, card_ids)
-    }
-    rest = [i for i in card_ids if i not in cards]
-    if rest:
-        rows = await db.execute(_personal_with_level(user_id).where(PersonalCard.id.in_(rest)))
+    """The content of each card in the learner's study, looked up only where its `source` says, one query per
+    source. Call it inside `begin_snapshot`: content is removed in the same transaction as its study state, so
+    a card without content is a broken invariant and fails the request instead of vanishing from the list."""
+    official = [card_id for card_id, source in refs if source == CardSource.official]
+    personal = [card_id for card_id, source in refs if source == CardSource.personal]
+    cards: dict[uuid.UUID, StudyCardOut] = {}
+    if official:
+        cards.update(_official_out(c) for c in await curriculum.cards_by_ids(db, official))
+    if personal:
+        rows = await db.execute(_personal_with_level(user_id).where(PersonalCard.id.in_(personal)))
         cards.update((card.id, _personal_out(card, level)) for card, level in rows)
+    missing = [card_id for card_id, _ in refs if card_id not in cards]
+    if missing:
+        logger.error("study cards without content: %s", [str(card_id) for card_id in missing])
+        raise AppError(ErrorCode.INTERNAL_ERROR)
     return cards
+
+
+def _official_out(c: curriculum.CardOut) -> tuple[uuid.UUID, StudyCardOut]:
+    return c.id, StudyCardOut(
+        card_id=c.id,
+        source="official",
+        level=c.level,
+        front=c.front,
+        back=c.back,
+        example=c.example,
+        example_back=c.example_back,
+        usage_note=c.usage_note,
+        audio_asset_id=c.audio_asset_id,
+        example_audio_asset_id=c.example_audio_asset_id,
+    )
 
 
 async def study_card(
     db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID
 ) -> tuple[str, StudyCardOut] | None:
     """A card in this learner's study (a released official card or an own personal card) and its language."""
-    language = await db.scalar(
-        select(CardState.language).where(CardState.user_id == user_id, CardState.card_id == card_id)
-    )
-    if language is None:
+    await begin_snapshot(db)
+    found = (
+        await db.execute(
+            select(CardState.language, CardState.source).where(
+                CardState.user_id == user_id, CardState.card_id == card_id
+            )
+        )
+    ).first()
+    if found is None:
         return None
-    card = (await _study_cards(db, user_id, [card_id])).get(card_id)
-    return (language, card) if card else None
+    language, source = found
+    return language, (await _study_cards(db, user_id, [(card_id, source)]))[card_id]
 
 
 def _words_key(user_id: uuid.UUID, day: date) -> str:

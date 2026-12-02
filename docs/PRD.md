@@ -152,8 +152,8 @@ A requirement says what the product does and how to check it, never how it is bu
 - **Acceptance criteria:**
   - `GET /srs/{language}/today` returns `new_limit: 5`; once `released_today` is 5, a 6th new card is not released
     on the same local day, however many times the route is called;
-  - two concurrent `GET /srs/{language}/today` calls never release the same card twice and never release more
-    than 5 cards in total for the day;
+  - two concurrent `GET /srs/{language}/today` calls, for the same language or two different ones, never release
+    the same card twice and never release more than 5 cards in total for the day;
   - the day boundary is 00:00 in the profile time zone: a card released at 23:59 local counts for that day, and
     the next release happens from 00:00 local; no request field or header changes the day;
   - a card released on day D and not answered appears in `new` on day D+1 and still counts toward day D; day D+1
