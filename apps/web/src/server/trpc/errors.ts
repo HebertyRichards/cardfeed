@@ -1,21 +1,10 @@
 import "server-only";
 import { TRPCError, type TRPC_ERROR_CODE_KEY } from "@trpc/server";
 import { ApiError } from "@/lib/api";
-import type { AuthErrorCode } from "@/lib/auth-errors";
-import type { BillingErrorCode } from "@/lib/billing-errors";
-import type { ExamErrorCode } from "@/lib/exam-errors";
-import type { FeedErrorCode } from "@/lib/feed-errors";
-import type { SrsErrorCode } from "@/lib/srs-errors";
+import type { AppErrorCode } from "@/lib/errors";
 import type { ErrorCode } from "@/schema/errors";
 
-type AppErrorCode =
-  | AuthErrorCode
-  | SrsErrorCode
-  | ExamErrorCode
-  | FeedErrorCode
-  | BillingErrorCode;
-
-const FASTAPI_TO_TRPC: Record<
+export const FASTAPI_TO_TRPC: Record<
   ErrorCode,
   { trpcCode: TRPC_ERROR_CODE_KEY; appCode: AppErrorCode }
 > = {
@@ -29,9 +18,9 @@ const FASTAPI_TO_TRPC: Record<
   NOT_FOUND: { trpcCode: "NOT_FOUND", appCode: "NOT_FOUND" },
   METHOD_NOT_ALLOWED: {
     trpcCode: "METHOD_NOT_SUPPORTED",
-    appCode: "UNKNOWN_ERROR",
+    appCode: "METHOD_NOT_ALLOWED",
   },
-  CONFLICT: { trpcCode: "CONFLICT", appCode: "UNKNOWN_ERROR" },
+  CONFLICT: { trpcCode: "CONFLICT", appCode: "CONFLICT" },
   TOO_MANY_REQUESTS: {
     trpcCode: "TOO_MANY_REQUESTS",
     appCode: "TOO_MANY_REQUESTS",
@@ -56,7 +45,10 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "UNPROCESSABLE_CONTENT",
     appCode: "INVALID_TIME_ZONE",
   },
-  TIME_ZONE_CHANGE_LOCKED: { trpcCode: "CONFLICT", appCode: "UNKNOWN_ERROR" },
+  TIME_ZONE_CHANGE_LOCKED: {
+    trpcCode: "CONFLICT",
+    appCode: "TIME_ZONE_CHANGE_LOCKED",
+  },
   INVALID_TOKEN: { trpcCode: "BAD_REQUEST", appCode: "INVALID_TOKEN" },
   INVALID_STATE: { trpcCode: "BAD_REQUEST", appCode: "INVALID_STATE" },
   ACCOUNT_EXISTS: { trpcCode: "CONFLICT", appCode: "ACCOUNT_EXISTS" },
@@ -76,6 +68,11 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "CONFLICT",
     appCode: "EXAM_ALREADY_SUBMITTED",
   },
+  CARD_INCOMPLETE: { trpcCode: "CONFLICT", appCode: "CARD_INCOMPLETE" },
+  LEVEL_BANDS_MISSING: {
+    trpcCode: "CONFLICT",
+    appCode: "LEVEL_BANDS_MISSING",
+  },
   PROMPT_REJECTED: {
     trpcCode: "UNPROCESSABLE_CONTENT",
     appCode: "PROMPT_REJECTED",
@@ -92,6 +89,10 @@ const FASTAPI_TO_TRPC: Record<
     trpcCode: "CONFLICT",
     appCode: "WORD_EXISTS",
   },
+  STORAGE_UNAVAILABLE: {
+    trpcCode: "SERVICE_UNAVAILABLE",
+    appCode: "STORAGE_UNAVAILABLE",
+  },
   ACCOUNT_PAUSED: { trpcCode: "FORBIDDEN", appCode: "ACCOUNT_PAUSED" },
   PAUSE_NOT_ALLOWED: { trpcCode: "FORBIDDEN", appCode: "PAUSE_NOT_ALLOWED" },
   ALREADY_PAUSED: { trpcCode: "CONFLICT", appCode: "ALREADY_PAUSED" },
@@ -101,6 +102,10 @@ const FASTAPI_TO_TRPC: Record<
     appCode: "PAUSE_MIN_DURATION_NOT_REACHED",
   },
   EXAM_ATTEMPT_OPEN: { trpcCode: "CONFLICT", appCode: "EXAM_ATTEMPT_OPEN" },
+  PLAN_CHANGE_NOT_ALLOWED: {
+    trpcCode: "CONFLICT",
+    appCode: "PLAN_CHANGE_NOT_ALLOWED",
+  },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.
