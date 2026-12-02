@@ -120,7 +120,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.8 | `curriculum` pipeline: languages as data, translation per native language, AI draft + admin publish, drop the hand-written seed | BR-001, ADR 0008 | done |
 | 1.9 | `curriculum` quality: sentence translation, usage note, cheaper draft model, AI review pass, flags, bulk publish, drop, learner report | BR-001, ADR 0010 | done |
 | 1.10 | Screens: word inside its sentence with tap-to-translate, usage note, report button | BR-001 | done |
-| 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | todo |
+| 1.11 | Admin content screen: languages, bands, import, fill, flagged queue (edit, publish, drop), bulk publish | ADR 0010 | done |
 | 1.12 | `auth`: email through Resend, password reset, password and email change, sign out other sessions | BR-020 | done |
 | 1.13 | Screens: forgot and reset password, account page (change password and email), confirm new email | BR-020 | done |
 | 2.1 | Railway bucket, `audio_assets`, `audio_asset_id` on cards, presigned playback route | BR-007, ADR 0014 | done |
@@ -134,7 +134,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | done |
 | 3.3 | Pause modal and paused-account banner | BR-010 | done |
 | 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-012, BR-021 | done |
-| 3.5 | Admin console screens and the in-app "what's new" from the changelog | — | todo |
+| 3.5 | Admin console screens and the in-app "what's new" from the changelog | BR-021 | done |
 | 4.1 | Rename Curriculum to official deck in code: module, schemas, routes, web and i18n; table names stay | ADR 0011 | todo |
 | 4.2 | `decks`: private and public user decks, deck cards in the daily 5 through the `srs` `source` column, never in the exam | BR-002, BR-016, ADR 0011 | todo |
 | 4.3 | `moderation`: external provider behind an interface, categories, fail closed, appeal to the admin queue | BR-018, ADR 0013 | todo |
