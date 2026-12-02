@@ -37,6 +37,14 @@ class CourtesyIn(BaseModel):
     reason: Reason
 
 
+class PromoIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    credits: int = Field(ge=1, le=100)
+    days: int = Field(ge=1, le=90)
+    reason: Reason
+
+
 class CourtesyEndIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -89,6 +97,7 @@ class ActionOut(BaseModel):
     action: Literal[
         "courtesy_granted",
         "courtesy_ended",
+        "promo_granted",
         "changelog_created",
         "changelog_edited",
         "changelog_published",

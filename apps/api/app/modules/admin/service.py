@@ -37,6 +37,7 @@ from app.modules.admin.schemas import (
 from app.modules.ai_audio import service as ai
 from app.modules.auth import service as auth
 from app.modules.billing import service as billing
+from app.modules.quota import service as quota
 from app.modules.srs import service as srs
 
 TOP_USERS = 20
@@ -113,6 +114,17 @@ async def end_courtesy(
     _log(db, admin_id, ActionKind.courtesy_ended, target_user_id=user_id, reason=reason)
     await billing.revoke(db, redis, user_id)
     return await user(db, user_id)
+
+
+async def grant_promo(
+    db: AsyncSession, admin_id: uuid.UUID, user_id: uuid.UUID, credits: int, days: int, reason: str
+) -> None:
+    await auth.get_user(db, user_id)
+    until = utcnow() + timedelta(days=days)
+    action = _log(db, admin_id, ActionKind.promo_granted, target_user_id=user_id, reason=reason)
+    action.until = until
+    await quota.grant_promo(db, user_id, credits, until)
+    await db.commit()
 
 
 def _usd(micro: int | None) -> float | None:

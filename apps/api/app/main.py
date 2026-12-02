@@ -23,6 +23,7 @@ from app.modules.billing.router import router as billing_router
 from app.modules.curriculum.router import router as curriculum_router
 from app.modules.exams.router import router as exams_router
 from app.modules.feed.router import router as feed_router
+from app.modules.quota.router import router as quota_router
 from app.modules.srs.router import router as srs_router
 
 
@@ -79,5 +80,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(audio_router)
     app.include_router(billing_router)
     app.include_router(admin_router)
+    app.include_router(quota_router)
     app.include_router(changelog_router)
     return app

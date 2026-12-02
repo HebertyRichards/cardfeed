@@ -86,8 +86,8 @@ implements the rule checks the path and removes the mark in the same change.
   once per card and served from storage; it never counts against the user's AI quota.
 - **Why:** it is shared content; charging quota for it would punish basic study.
 - **Enforced in:** `apps/api/app/modules/ai_audio/` (`audio_assets` without an owner, played by
-  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards and `apps/api/app/modules/quota/`
-  (todo).
+  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards. Only dynamic audio calls
+  `quota.service.take`.
 
 ### BR-008: Dynamic AI audio quota
 
@@ -101,8 +101,12 @@ implements the rule checks the path and removes the mark in the same change.
 - **Why:** owner's decision to control AI cost. A rolling 24h window is not allowed: a fixed reset time is
   predictable for the user. The sign-up weekday spreads Free resets across the week and closes the gap of
   signing up on Sunday at 23:50.
-- **Enforced in:** `apps/api/app/modules/quota/` (todo): atomic Lua script in Redis with `EXPIREAT` at the next
-  local 00:00, plus a row in `audio_usage_logs`. See ADR 0007.
+- **Enforced in:** `apps/api/app/modules/quota/service.py` (`take`, `give_back`, `status`; ADR 0007). A Lua
+  script in Redis checks the plan's counter and increments both the day and the week counter, each with
+  `EXPIREAT` at its local 00:00, so a plan change carries the usage (BR-012). Every unit is a row in
+  `audio_usage_logs`, removed if the audio fails; if the script fails, the count runs on those rows under a
+  per-user lock. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
+  account (`403 ACCOUNT_PAUSED`). `GET /quota/audio` shows what is left; admins grant credits (BR-021).
 
 ### BR-009: User time zone
 
@@ -272,9 +276,10 @@ implements the rule checks the path and removes the mark in the same change.
     period, so it never shortens one, and is refused for a paused account or a VIP with no end date;
   - end VIP at once, with a reason (an open pause ends with it);
   - see AI calls, tokens and cost per user, feature and plan, never the conversation text;
+  - grant promotional audio credits (1 to 100, expiring in 1 to 90 days) with a reason (BR-008);
   - write, edit, publish and delete changelog entries; learners see only published ones.
 
-  Every courtesy and changelog change is written to the action log with the admin, the target and the
+  Every courtesy, promo grant and changelog change is written to the action log with the admin, the target and the
   reason, in the same transaction as the change: a refused change leaves no log row.
 - **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI
   text cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.

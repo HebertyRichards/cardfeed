@@ -18,6 +18,7 @@ from app.modules.admin.schemas import (
     ChangelogIn,
     CourtesyEndIn,
     CourtesyIn,
+    PromoIn,
     PublishedEntriesOut,
     UsageOverviewOut,
     UserUsageOut,
@@ -77,6 +78,18 @@ async def end_courtesy(
     user_id: uuid.UUID, body: CourtesyEndIn, admin: AdminUser, db: Db, redis: RedisDep
 ) -> AdminUserOut:
     return await service.end_courtesy(db, redis, admin.id, user_id, body.reason)
+
+
+@router.post(
+    "/users/{user_id}/promo-credits",
+    status_code=204,
+    summary="Grant promotional audio credits",
+    description="Admin only. Adds dynamic audio credits that are spent only after the quota (BR-008) and "
+    "expire after `days`; credits already expired are dropped first. The reason goes to the action log.",
+)
+async def grant_promo(user_id: uuid.UUID, body: PromoIn, admin: AdminUser, db: Db) -> Response:
+    await service.grant_promo(db, admin.id, user_id, body.credits, body.days, body.reason)
+    return Response(status_code=204)
 
 
 @router.get(

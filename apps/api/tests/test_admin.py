@@ -261,3 +261,18 @@ def test_changelog_input_is_checked(api: TestClient, boss: dict[str, str], body:
 
 def test_changelog_needs_a_session(api: TestClient) -> None:
     assert api.get("/changelog").status_code == 401
+
+
+def test_promo_credits_are_granted_and_logged(api: TestClient, join: Join, boss: dict[str, str]) -> None:
+    headers = join(plan=PlanTier.free)
+    user_id = learner_id(api, boss)
+    path = f"/admin/users/{user_id}/promo-credits"
+    assert api.post(path, json={"credits": 5, "days": 10} | REASON, headers=boss).status_code == 204
+    assert api.post(path, json={"credits": 101, "days": 10} | REASON, headers=boss).status_code == 422
+    assert api.get("/quota/audio", headers=headers).json()["promo_credits"] == 5
+    (logged,) = actions(api, boss)
+    assert (logged["action"], logged["target_email"], logged["reason"]) == (
+        "promo_granted",
+        LEARNER,
+        REASON["reason"],
+    )

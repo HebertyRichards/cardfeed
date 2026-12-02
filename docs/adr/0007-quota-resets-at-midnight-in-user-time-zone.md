@@ -29,3 +29,6 @@ user, atomic under concurrent requests, and impossible to game by changing plan 
 
 - A demand spike around local midnight, spread across time zones.
 - Reset math depends on correct time zone data on the server.
+- As built (step 2.2): each unit increments both the day and the week counter whatever the plan, so a plan
+  change never hands out a fresh quota (BR-012). Sessions also live in Redis (ADR 0005), so a full Redis outage
+  already stops every request; the PostgreSQL count covers a failed script.

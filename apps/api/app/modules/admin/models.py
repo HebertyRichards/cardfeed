@@ -11,6 +11,7 @@ from app.core.db import Base, UTCDateTime, utcnow
 class ActionKind(enum.StrEnum):
     courtesy_granted = "courtesy_granted"
     courtesy_ended = "courtesy_ended"
+    promo_granted = "promo_granted"
     changelog_created = "changelog_created"
     changelog_edited = "changelog_edited"
     changelog_published = "changelog_published"
