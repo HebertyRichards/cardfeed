@@ -7,11 +7,11 @@ date: 2026-12-01
 
 ## Context
 
-User deck cards (ADR 0011) need a language check. Real language has registers: contractions and spoken forms
-(`gonna`, `wanna`, `ain't`), non-standard grammar that natives use (`there's two cars`, `me and him went`),
-internet slang (`idk`, `ngl`), regional varieties (`color` and `colour`) and idioms. Grammar checkers and
-language models tend to pull these toward the formal standard and flag correct cards; they can also accept real
-mistakes. A wrong verdict on a public card either hides good content or teaches an error to other learners.
+User deck cards (ADR 0008, step 4.1 amendment) need a language check. Real language has registers: contractions
+and spoken forms (`gonna`, `wanna`, `ain't`), non-standard grammar that natives use (`there's two cars`, `me and
+him went`), internet slang (`idk`, `ngl`), regional varieties (`color` and `colour`) and idioms. Grammar checkers
+and language models tend to pull these toward the formal standard and flag correct cards; they can also accept
+real mistakes. A wrong verdict on a public card either hides good content or teaches an error to other learners.
 
 ## Decision
 
@@ -21,7 +21,7 @@ mistakes. A wrong verdict on a public card either hides good content or teaches 
 - **Output:** verdict (`ok`, `likely_error`, `unsure`), detected register and, on disagreement, a suggestion
   with a reason. It is untrusted text: it can flag or hide a card, never publish one.
 - **Order:** server checks first (the example contains the word, no link or markup, length limits), then the AI
-  review, using `LLM_DRAFT_MODEL` like ADR 0010.
+  review, using `LLM_DRAFT_MODEL` like the official deck (ADR 0008, step 1.9 amendment).
 - **Private decks:** advice only; the card is saved whatever the verdict.
 - **Public decks:** `likely_error`, `unsure` or a register mismatch flag the card for an admin; a failed AI call
   leaves it `pending`.
@@ -30,19 +30,19 @@ mistakes. A wrong verdict on a public card either hides good content or teaches 
   informal examples. Embeddings live in `pgvector` in the same PostgreSQL; the embedding model comes from the
   deployment's provider behind the ADR 0003 interface. The same index gives a duplicate hint and deck search.
 - **Measuring:** the reference set doubles as an evaluation set for false positives (valid informal card
-  flagged) and false negatives; a 10% sample of clean public cards goes to the admin like ADR 0010, and the author
-  can mark "I disagree" on a verdict.
+  flagged) and false negatives; a 10% sample of clean public cards goes to the admin like the official deck
+  (ADR 0008), and the author can mark "I disagree" on a verdict.
 - **Cost:** results are cached by a hash of word, sentence, register and variety, so identical cards are reviewed
   once.
 
-## Alternatives
+## Rejected alternatives
 
-- **Rule-based grammar checker:** cheap and predictable, but built for the formal standard; it flags most
+- **Rule-based grammar checker.** Cheap and predictable. But it is built for the formal standard and flags most
   informal cards.
-- **No review on public decks, reports only:** no AI cost, but errors reach learners first.
-- **MCP tools for the reviewer (dictionary, corpus lookups):** more flexible, but each tool call adds model
-  turns and cost, and an extra process and attack surface; plain retrieval before one call covers the need.
-- **Main chat model for review:** maybe fewer mistakes, at several times the cost per card.
+- **No review on public decks, reports only.** No AI cost. But errors reach learners first.
+- **MCP tools for the reviewer (dictionary, corpus lookups).** More flexible. But each tool call adds model turns
+  and cost, plus an extra process and attack surface; plain retrieval before one call covers the need.
+- **Main chat model for review.** Maybe fewer mistakes. But several times the cost per card.
 
 ## Consequences
 

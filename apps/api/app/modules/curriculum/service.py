@@ -398,7 +398,7 @@ async def publish(db: AsyncSession, redis: Redis, card_id: uuid.UUID, native: st
 async def publish_level(
     db: AsyncSession, redis: Redis, language: str, level: Level, native: str
 ) -> PublishOut:
-    """Publishes every complete, unflagged draft of a level; flagged ones wait for an admin (ADR 0010)."""
+    """Publishes every complete, unflagged draft of a level; flagged ones wait for an admin (ADR 0008)."""
     await require_target(db, language)
     await _require_native(db, native)
     drafts = (Card.language == language, Card.level == level, Card.status == CardStatus.draft)

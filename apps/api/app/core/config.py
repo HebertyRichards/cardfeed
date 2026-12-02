@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     s3_access_key_id: str | None = None
     s3_secret_access_key: SecretStr | None = None
 
-    # Voice (ADR 0015): "polly" needs an IAM key allowed only `polly:SynthesizeSpeech`; "none": voice off.
+    # Voice (ADR 0003): "polly" needs an IAM key allowed only `polly:SynthesizeSpeech`; "none": voice off.
     tts_provider: Literal["polly", "none"] = "none"
     polly_region: str = "us-east-1"
     polly_access_key_id: str | None = None
@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     ai_provider: Literal["groq", "google", "ollama"]
     llm_api_url: str
     llm_model: str
-    # Cheaper model for curriculum drafting and checking (ADR 0010); empty means llm_model.
+    # Cheaper model for curriculum drafting and checking (ADR 0008); empty means llm_model.
     llm_draft_model: str | None = None
     llm_api_key: SecretStr | None = None
     # USD per million tokens, for the AI cost per user in the admin console (step 3.4). Empty: cost unknown.

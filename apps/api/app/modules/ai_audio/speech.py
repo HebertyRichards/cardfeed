@@ -1,4 +1,4 @@
-"""Text to speech, apart from the text model (ADR 0015). `TTS_PROVIDER=polly` uses Amazon Polly neural
+"""Text to speech, apart from the text model (ADR 0003). `TTS_PROVIDER=polly` uses Amazon Polly neural
 voices; `none` turns voice off and the app runs without new audio.
 
 Callers get None when the provider fails, so they can give the quota unit back and answer 503.

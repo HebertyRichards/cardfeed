@@ -24,10 +24,14 @@ return a URL sent by the client.
 
 ## Alternatives
 
-- **Cloudflare R2:** same price per GB, free egress, 10 GB free and a CDN in front; one more vendor and
-  account. Same S3 API, so switching is a settings change plus copying the files.
-- **Amazon S3:** the reference API, but internet egress is paid per GB.
-- **Proxying the bytes through the API:** hides the bucket host, but every play becomes paid service egress and
+- **Cloudflare R2.** Same price per GB, free egress, 10 GB free and a CDN in front. But it is one more vendor and
+  account. Switch if egress or CDN needs grow: it has the same S3 API, so switching is a settings change plus
+  copying the files.
+
+## Rejected alternatives
+
+- **Amazon S3.** The reference API. But internet egress is paid per GB.
+- **Proxying the bytes through the API.** Hides the bucket host. But every play becomes paid service egress and
   ties up the API.
 
 ## Consequences
@@ -38,3 +42,18 @@ return a URL sent by the client.
 - The web's CSP allows `https:` in `media-src`, which covers the bucket host.
 - A presigned URL can be shared for up to an hour; acceptable for catalog audio, and dynamic audio ids are only
   given to their owner.
+
+## Amendment (SeaweedFS for audio storage in dev)
+
+Accepted 2026-12-02, with the voice amendment of ADR 0003. In dev, audio goes to SeaweedFS in `compose.yaml`, an
+S3-compatible server; production keeps the private bucket above. The code is the same, only the `S3_*` settings
+change.
+
+Rejected alternative:
+
+- **MinIO for local storage.** The usual choice. But its community images stopped being published.
+
+Consequences:
+
+- The local SeaweedFS runs without auth, so it binds to `127.0.0.1` only.
+- The web's CSP must allow its origin in `media-src` in dev.

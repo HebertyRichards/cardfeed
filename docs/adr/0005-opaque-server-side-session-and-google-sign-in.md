@@ -22,12 +22,13 @@ chargeback), and the same session model must work on mobile later.
 - **Revocation:** logout deletes the key. Password change and chargeback will add a per-user index of keys
   when those features are built.
 
-## Alternatives
+## Rejected alternatives
 
-- **JWT:** no lookup per request, but no real revocation without a denylist.
-- **Sessions table in PostgreSQL:** survives a Redis loss, but adds a table, a cleanup job for expired rows
-  and a DB query per request.
-- **Hosted auth provider:** less code, but cost per user and user data outside our DB.
+- **JWT.** No lookup per request. But no real revocation without a denylist, and sessions must be revocable at
+  once.
+- **Sessions table in PostgreSQL.** Survives a Redis loss. But it adds a table, a cleanup job for expired rows and
+  a DB query per request.
+- **Hosted auth provider.** Less code. But a cost per user, and user data outside our DB.
 
 ## Consequences
 

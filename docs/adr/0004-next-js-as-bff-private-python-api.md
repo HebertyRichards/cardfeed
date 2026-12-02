@@ -22,12 +22,11 @@ The web app needs a session the browser can't read, and the API holds every busi
 - When mobile arrives, the API gets a public entry point with an opaque token kept in `expo-secure-store`
   (ADR 0005).
 
-## Alternatives
+## Rejected alternatives
 
-- **Browser calls the API directly with a token:** one hop less, but the token lives in JavaScript, CORS is needed
+- **Browser calls the API directly with a token.** One hop less. But the token lives in JavaScript, CORS is needed
   and the API is public from day one.
-
-- **Route handlers per endpoint instead of tRPC:** no extra library, but every call needs a hand-written handler
+- **Route handlers per endpoint instead of tRPC.** No extra library. But every call needs a hand-written handler
   and client types drift from the server.
 
 ## Consequences
