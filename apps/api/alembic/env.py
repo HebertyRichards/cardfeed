@@ -1,6 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
+import alembic_postgresql_enum  # noqa: F401  (teaches autogenerate to create and change ENUM types)
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 

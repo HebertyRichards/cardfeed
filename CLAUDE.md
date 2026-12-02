@@ -21,7 +21,8 @@ skipped. API commands run from `apps/api` with the virtualenv active.
 - The API contract the web consumes, when a route, DTO or error id changed → also `pnpm check` in `apps/web`.
 
 A green `make check` does not cover: PostgreSQL row locks, enums and time zones in stored dates (the tests run on
-SQLite and fakeredis), the migrations themselves (only CI's `alembic check` proves them), the Docker images,
+SQLite and fakeredis; `tests/test_postgres.py` covers enums only with
+`TEST_DATABASE_URL` set), the migrations themselves (only CI's `alembic check` proves them), the Docker images,
 `compose.yaml` end to end, and the daily billing job against real services. Say which of these your change touches
 instead of reporting it as verified.
 
