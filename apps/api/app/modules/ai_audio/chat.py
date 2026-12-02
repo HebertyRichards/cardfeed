@@ -7,7 +7,7 @@ fall back (catalog content, "AI is unavailable") without ever granting access.
 import asyncio
 import logging
 import random
-from typing import Literal, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 import httpx
 
@@ -29,10 +29,21 @@ class ChatMessage(TypedDict):
     content: str
 
 
+class Completion(NamedTuple):
+    text: str | None
+    model: str
+    input_tokens: int
+    output_tokens: int
+    cost_micro_usd: int | None  # None when the deployment has no price for the model
+
+
 class ChatModel:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._url = settings.llm_api_url.rstrip("/") + "/chat/completions"
         self._models = {"main": settings.llm_model, "draft": settings.llm_draft_model or settings.llm_model}
+        main = (settings.llm_input_price, settings.llm_output_price)
+        draft = (settings.llm_draft_input_price, settings.llm_draft_output_price)
+        self._prices = {"main": main, "draft": draft if settings.llm_draft_model else main}
         headers = {}
         if settings.llm_api_key is not None:
             headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
@@ -42,6 +53,14 @@ class ChatModel:
     async def complete(
         self, messages: list[ChatMessage], max_tokens: int = 512, tier: Tier = "main"
     ) -> str | None:
+        done = await self.reply(messages, max_tokens, tier)
+        return done.text if done is not None else None
+
+    async def reply(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: Tier = "main"
+    ) -> Completion | None:
+        """None when the provider never answered; a Completion (maybe without text) when it did, since
+        an answer is billed even when its body is unusable."""
         payload = {"model": self._models[tier], "messages": messages, "max_tokens": max_tokens}
         for attempt in range(MAX_RETRIES + 1):
             try:
@@ -50,7 +69,7 @@ class ChatModel:
                 logger.warning("ai chat transport error attempt=%d type=%s", attempt, type(exc).__name__)
             else:
                 if resp.status_code == 200:
-                    return _extract_text(resp)
+                    return self._completion(resp, tier)
                 if resp.status_code not in RETRY_STATUS:
                     logger.warning("ai chat failed status=%d", resp.status_code)
                     return None
@@ -58,6 +77,16 @@ class ChatModel:
             if attempt < MAX_RETRIES:
                 await asyncio.sleep(0.5 * 2**attempt + random.uniform(0, 0.25))  # noqa: S311 (jitter, not crypto)
         return None
+
+    def _completion(self, resp: httpx.Response, tier: Tier) -> Completion:
+        input_tokens, output_tokens = _tokens(resp)
+        input_price, output_price = self._prices[tier]
+        cost = None
+        if input_price is not None and output_price is not None:
+            cost = int(
+                input_tokens * input_price + output_tokens * output_price
+            )  # USD per million = micro-USD each
+        return Completion(_extract_text(resp), self._models[tier], input_tokens, output_tokens, cost)
 
     async def aclose(self) -> None:
         await self._client.aclose()
@@ -70,3 +99,14 @@ def _extract_text(resp: httpx.Response) -> str | None:
         logger.warning("ai chat returned an unexpected body")
         return None
     return content if isinstance(content, str) else None
+
+
+def _tokens(resp: httpx.Response) -> tuple[int, int]:
+    try:
+        usage = resp.json()["usage"]
+        prompt, completion = usage["prompt_tokens"], usage["completion_tokens"]
+    except ValueError, KeyError, TypeError:
+        return 0, 0
+    if not isinstance(prompt, int) or not isinstance(completion, int):
+        return 0, 0
+    return max(prompt, 0), max(completion, 0)

@@ -1,6 +1,7 @@
 import calendar
 import logging
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, NamedTuple
 from zoneinfo import ZoneInfo
@@ -286,8 +287,9 @@ async def _refuse(db: AsyncSession) -> AppError:
     return AppError(ErrorCode.PLAN_CHANGE_NOT_ALLOWED)
 
 
-# Plan transitions (BR-012). No route calls them yet: the admin courtesy (step 3.4) and, later, the payment
-# gateway will. Usage counters are keyed by day and never touched, so a change never resets a limit.
+# Plan transitions (BR-012). The admin courtesy (step 3.4) uses `grant_courtesy` and `revoke`; the payment
+# gateway will use the rest. Usage counters are keyed by day and never touched, so a change never resets a
+# limit.
 async def grant_vip(
     db: AsyncSession, redis: Redis, user_id: uuid.UUID, until: datetime | None
 ) -> Entitlement:
@@ -332,6 +334,51 @@ async def revoke(db: AsyncSession, redis: Redis, user_id: uuid.UUID) -> Entitlem
     sub.plan_tier, sub.status = PlanTier.free, SubscriptionStatus.expired
     sub.current_period_end, sub.updated_at = now, now
     return await _changed(db, redis, user_id)
+
+
+async def grant_courtesy(
+    db: AsyncSession, redis: Redis, user_id: uuid.UUID, days: int, before_commit: Callable[[datetime], None]
+) -> datetime:
+    """Admin courtesy: VIP for `days` more, counted from the end of a running VIP period so it never
+    shortens one. A paused account or a VIP with no end date is refused. `before_commit` gets the new end
+    so the caller's log row lands in the same transaction."""
+    now = utcnow()
+    sub = await _locked_subscription(db, user_id)
+    effective = _effective(sub, now)
+    running_end = sub.current_period_end if sub is not None and effective.plan == PlanTier.vip else now
+    if effective.status == SubscriptionStatus.paused or running_end is None:
+        raise await _refuse(db)
+    until = running_end + timedelta(days=days)
+    if sub is None:
+        sub = Subscription(user_id=user_id, created_at=now)
+        db.add(sub)
+    sub.plan_tier, sub.status = PlanTier.vip, SubscriptionStatus.active
+    sub.current_period_end, sub.updated_at = until, now
+    before_commit(until)
+    await _changed(db, redis, user_id)
+    return until
+
+
+class SubscriptionView(NamedTuple):
+    plan: PlanTier
+    status: SubscriptionStatus
+    current_period_end: datetime | None
+
+
+async def subscriptions(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, SubscriptionView]:
+    """Effective plan, status and period end per user in one query, for the admin user list."""
+    now = utcnow()
+    rows = {}
+    if user_ids:
+        found = await db.scalars(select(Subscription).where(Subscription.user_id.in_(user_ids)))
+        rows = {sub.user_id: sub for sub in found}
+    views = {}
+    for user_id in user_ids:
+        sub = rows.get(user_id)
+        plan, status = _effective(sub, now)
+        end = sub.current_period_end if sub is not None and plan == PlanTier.vip else None
+        views[user_id] = SubscriptionView(plan, status, end)
+    return views
 
 
 async def send_pause_notice(

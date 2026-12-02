@@ -14,6 +14,8 @@ from app.core.email import Mailer
 from app.core.errors import RequestIdMiddleware, register_error_handlers
 from app.core.redis.session import make_redis
 from app.core.storage import Storage
+from app.modules.admin.router import public_router as changelog_router
+from app.modules.admin.router import router as admin_router
 from app.modules.ai_audio.chat import ChatModel
 from app.modules.ai_audio.router import router as audio_router
 from app.modules.auth.router import router as auth_router
@@ -76,4 +78,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(feed_router)
     app.include_router(audio_router)
     app.include_router(billing_router)
+    app.include_router(admin_router)
+    app.include_router(changelog_router)
     return app

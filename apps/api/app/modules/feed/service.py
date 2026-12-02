@@ -10,7 +10,7 @@ from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.ratelimit import consume, refund, used
-from app.modules.ai_audio.service import ChatMessage, ChatModel, clean_text
+from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_text
 from app.modules.curriculum import service as curriculum
 from app.modules.feed.models import Author, TutorMessage
 from app.modules.feed.schemas import ExchangeOut, MessageOut, UsageOut, UsagesOut
@@ -102,7 +102,7 @@ async def send(
         )
     messages.append({"role": "user", "content": text})
 
-    reply = await chat.complete(messages, max_tokens=REPLY_MAX_TOKENS)
+    reply = await chat_for_user(db, chat, user_id, plan, AIFeature.tutor, messages, REPLY_MAX_TOKENS)
     reply = reply.strip()[:REPLY_MAX_LENGTH] if reply else None
     if not reply:
         await refund(redis, key)

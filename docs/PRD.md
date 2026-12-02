@@ -133,7 +133,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 3.1 | `billing`: plan tier, subscription status, transitions, entitlements | BR-012, BR-015 | done |
 | 3.2 | Pause: 15-day lock (409), 6-month auto-resume, `due_at` shift, emails | BR-010 | done |
 | 3.3 | Pause modal and paused-account banner | BR-010 | done |
-| 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-008, BR-012 | todo |
+| 3.4 | Admin API: user search with plan, status and level per language; plan courtesy with reason and expiry; AI chat usage and cost per user and plan (never the conversation text); admin action log; changelog entries | BR-012, BR-021 | done |
 | 3.5 | Admin console screens and the in-app "what's new" from the changelog | — | todo |
 | 4.1 | Rename Curriculum to official deck in code: module, schemas, routes, web and i18n; table names stay | ADR 0011 | todo |
 | 4.2 | `decks`: private and public user decks, deck cards in the daily 5 through the `srs` `source` column, never in the exam | BR-002, BR-016, ADR 0011 | todo |

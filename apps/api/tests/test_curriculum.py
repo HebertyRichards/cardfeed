@@ -8,7 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.modules.ai_audio.chat import ChatMessage
+from app.modules.ai_audio.chat import ChatMessage, Completion
 from app.modules.ai_audio.service import get_chat
 from app.modules.auth.models import Role, User
 from app.modules.curriculum import service
@@ -88,6 +88,12 @@ class FakeChat:
         self.calls.append(messages)
         self.tiers.append(tier)
         return self.replies.pop(0) if self.replies else None
+
+    async def reply(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: str = "main"
+    ) -> Completion | None:
+        text = await self.complete(messages, max_tokens, tier)
+        return None if text is None else Completion(text, f"fake-{tier}", 100, 50, 150)
 
 
 def use_chat(api: TestClient, *replies: str | None) -> FakeChat:

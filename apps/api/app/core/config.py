@@ -1,3 +1,4 @@
+from decimal import Decimal
 from functools import lru_cache
 from typing import Annotated, Literal
 
@@ -40,6 +41,22 @@ class Settings(BaseSettings):
     # Cheaper model for curriculum drafting and checking (ADR 0010); empty means llm_model.
     llm_draft_model: str | None = None
     llm_api_key: SecretStr | None = None
+    # USD per million tokens, for the AI cost per user in the admin console (step 3.4). Empty: cost unknown.
+    llm_input_price: Decimal | None = None
+    llm_output_price: Decimal | None = None
+    llm_draft_input_price: Decimal | None = None
+    llm_draft_output_price: Decimal | None = None
+
+    @field_validator(
+        "llm_input_price",
+        "llm_output_price",
+        "llm_draft_input_price",
+        "llm_draft_output_price",
+        mode="before",
+    )
+    @classmethod
+    def _empty_price(cls, value: object) -> object:
+        return None if value == "" else value
 
     @field_validator("cors_origins", mode="before")
     @classmethod

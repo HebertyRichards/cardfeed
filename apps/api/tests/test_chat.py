@@ -86,3 +86,51 @@ def test_client_errors_are_not_retried(status: int) -> None:
 def test_unexpected_body_returns_none(body: dict[str, object]) -> None:
     result, _ = run([httpx.Response(200, json=body)])
     assert result is None
+
+
+def usage_body(prompt: int, completion: int) -> dict[str, object]:
+    return ok_body() | {"usage": {"prompt_tokens": prompt, "completion_tokens": completion}}
+
+
+def reply(
+    responses: list[httpx.Response], tier: chat.Tier = "main", **settings: object
+) -> chat.Completion | None:
+    client = httpx.AsyncClient(transport=httpx.MockTransport(lambda _: responses.pop(0)))
+    return asyncio.run(ChatModel(make_settings(**settings), client=client).reply(MESSAGES, tier=tier))
+
+
+PRICES = {"llm_input_price": "0.05", "llm_output_price": "0.08"}
+
+
+def test_reply_counts_tokens_and_cost_in_micro_usd() -> None:
+    done = reply([httpx.Response(200, json=usage_body(1000, 500))], **PRICES)
+    assert done == chat.Completion("hello", "test-model", 1000, 500, 90)  # 1000 * 0.05 + 500 * 0.08
+
+
+def test_draft_tier_uses_the_draft_price() -> None:
+    prices = PRICES | {
+        "llm_draft_model": "small",
+        "llm_draft_input_price": "0.01",
+        "llm_draft_output_price": "0.02",
+    }
+    done = reply([httpx.Response(200, json=usage_body(1000, 500))], "draft", **prices)
+    assert done is not None
+    assert (done.model, done.cost_micro_usd) == ("small", 20)
+
+
+def test_cost_is_unknown_without_a_price_and_tokens_default_to_zero() -> None:
+    done = reply([httpx.Response(200, json=ok_body())])
+    assert done == chat.Completion("hello", "test-model", 0, 0, None)
+
+
+def test_an_unusable_answer_is_still_billed() -> None:
+    done = reply(
+        [httpx.Response(200, json={"usage": {"prompt_tokens": 7, "completion_tokens": 3}})], **PRICES
+    )
+    assert done is not None
+    assert (done.text, done.input_tokens, done.output_tokens) == (None, 7, 3)
+
+
+def test_empty_price_settings_mean_unknown() -> None:
+    settings = make_settings(llm_input_price="", llm_output_price="")
+    assert settings.llm_input_price is None

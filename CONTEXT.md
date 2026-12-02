@@ -158,8 +158,8 @@ implements the rule checks the path and removes the mark in the same change.
   VIP, or a renewal), `cancel` (VIP until `current_period_end`; with no period end it ends now), `revoke`
   (VIP ends at once and an open pause ends with it) and the daily job, which turns a VIP whose period ran
   out into Free `expired`. Each change deletes the Redis key `user:{id}:entitlement` after its commit. The
-  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. No
-  route calls these yet: the admin courtesy (step 3.4) and the payment gateway will.
+  daily usage counters are never touched, so the day's usage carries over to the new plan's limit. The
+  admin courtesy (BR-021) calls `grant_courtesy` and `revoke`; the payment gateway will call the rest.
 
 ### BR-013: AI and plans only with a verified email
 
@@ -264,6 +264,25 @@ implements the rule checks the path and removes the mark in the same change.
   Redis by hash (ADR 0005); rate limits in `apps/api/app/modules/auth/router.py`. Email goes out after the
   response through `app/core/email.py`.
 
+### BR-021: Admin console
+
+- **Rule:** only the `admin` role reaches `/admin`. An admin can:
+  - search users and see their plan, status, period end and level per language;
+  - grant a VIP courtesy of 1 to 365 days with a required reason. It counts from the end of a running VIP
+    period, so it never shortens one, and is refused for a paused account or a VIP with no end date;
+  - end VIP at once, with a reason (an open pause ends with it);
+  - see AI calls, tokens and cost per user, feature and plan, never the conversation text;
+  - write, edit, publish and delete changelog entries; learners see only published ones.
+
+  Every courtesy and changelog change is written to the action log with the admin, the target and the
+  reason, in the same transaction as the change: a refused change leaves no log row.
+- **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI
+  text cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.
+- **Enforced in:** `apps/api/app/modules/admin/` (`AdminUser` on every route, `admin_actions`,
+  `changelog_entries`); `billing.service.grant_courtesy`; `ai_audio.service.chat_for_user` logs every
+  answered AI call in `ai_usage_logs` with its tokens and its cost from the `LLM_*_PRICE` settings (empty: cost
+  unknown), even when the answer is unusable, because the provider bills it.
+
 ## Language
 
 **Card**: a study unit in a deck: the word in the target language shown inside an example sentence, with the
@@ -308,6 +327,11 @@ _Avoid_: credits (credits are only the promotional ones).
 
 **Subscription**: a user's plan tier (`free` or `vip`), its status (`active`, `paused`, `canceled`,
 `expired`) and the end of the paid period (BR-015). No subscription means Free. _Avoid_: membership.
+
+**Courtesy**: VIP days an admin grants by hand, with a reason, outside any payment (BR-021). _Avoid_: gift,
+bonus.
+
+**Changelog**: the "what's new" notes an admin publishes to learners (BR-021).
 
 **Pause**: the `paused` state of a VIP subscription, with the account frozen (BR-010). _Avoid_: suspension
 (suspension would be a penalty).

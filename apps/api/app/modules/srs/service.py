@@ -14,7 +14,7 @@ from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.ratelimit import consume, refund, used
-from app.modules.ai_audio.service import ChatMessage, ChatModel, clean_word
+from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_word
 from app.modules.curriculum import service as curriculum
 from app.modules.srs.models import CardSource, CardState, PersonalCard, Progress
 from app.modules.srs.schemas import ReviewOut, TodayOut, WordDraft
@@ -45,6 +45,21 @@ def day_window(time_zone: str) -> tuple[date, datetime]:
     """The learner's local day and when the next one starts, for limits that reset at local midnight."""
     day = _local_day(utcnow(), time_zone)
     return day, _local_midnight(day + timedelta(days=1), time_zone)
+
+
+async def levels_of(db: AsyncSession, user_ids: list[uuid.UUID]) -> dict[uuid.UUID, list[tuple[str, str]]]:
+    """Current (language, level) pairs per user in one query, for the admin user list."""
+    found: dict[uuid.UUID, list[tuple[str, str]]] = {user_id: [] for user_id in user_ids}
+    if not user_ids:
+        return found
+    rows = await db.execute(
+        select(Progress.user_id, Progress.language, Progress.level)
+        .where(Progress.user_id.in_(user_ids))
+        .order_by(Progress.language)
+    )
+    for user_id, language, level in rows:
+        found[user_id].append((language, level))
+    return found
 
 
 async def current_level(db: AsyncSession, user_id: uuid.UUID, language: str) -> str:
@@ -286,7 +301,8 @@ async def add_word(
         _word_prompt(language, curriculum.DEFAULT_NATIVE),
         {"role": "user", "content": json.dumps({"word": word}, ensure_ascii=False)},
     ]
-    draft = _parse_word(word, await chat.complete(messages, max_tokens=400, tier="draft"))
+    text = await chat_for_user(db, chat, user_id, plan, AIFeature.word, messages, 400, "draft")
+    draft = _parse_word(word, text)
     if draft is None:
         await refund(redis, usage_key)
         raise AppError(ErrorCode.AI_UNAVAILABLE)

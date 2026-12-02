@@ -7,8 +7,8 @@ steps for the modules below. Commands: [README.md](README.md).
 ## Your scope
 
 You own the security and domain core of the backend: `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio`,
-plus infra (`compose.yaml`, Dockerfiles, CI) and the security review of anything Antigravity ships in the backend
-(`curriculum`, `feed`). The frontend (`apps/web`) belongs to Antigravity; write the task for it in
+`admin`, plus infra (`compose.yaml`, Dockerfiles, CI) and the security review of anything Antigravity ships in the
+backend (`curriculum`, `feed`). The frontend (`apps/web`) belongs to Antigravity; write the task for it in
 [GEMINI.md](GEMINI.md) instead of building screens yourself. If a task forces a change in a module you don't own,
 make the smallest change and say why.
 

@@ -7,7 +7,7 @@ step comes in the prompt. Commands: [README.md](README.md).
 ## Your scope
 
 You own the frontend (`apps/web`, later `apps/mobile`) and two backend modules: `curriculum` (with its seed) and
-`feed`. Claude Code owns `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio` and infra, and reviews the
+`feed`. Claude Code owns `auth`, `srs`, `exams`, `quota`, `billing`, `ai_audio`, `admin` and infra, and reviews the
 security of your backend work. Don't change those modules; if a task needs a change there, stop and describe it
 in your final message. Start a step only when every step it depends on is `done` in the release plan.
 
