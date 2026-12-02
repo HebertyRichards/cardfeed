@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import BigInteger, Enum, Index, Integer, String, Uuid
+from sqlalchemy import BigInteger, Enum, Index, Integer, String, UniqueConstraint, Uuid
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -13,13 +13,16 @@ class AudioAsset(Base):
     belongs to one user. Clients only ever send this id, never a URL."""
 
     __tablename__ = "audio_assets"
-    __table_args__ = (Index("ix_audio_assets_owner", "owner_id"),)
+    __table_args__ = (
+        Index("ix_audio_assets_owner", "owner_id"),
+        UniqueConstraint("source", name="uq_audio_assets_source"),  # named: it is added to an existing table
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     storage_key: Mapped[str] = mapped_column(String(200), unique=True)
     # What the audio speaks ("card:{id}:word", "tutor:{message id}"), so it is generated and charged once.
-    source: Mapped[str | None] = mapped_column(String(80), unique=True)
+    source: Mapped[str | None] = mapped_column(String(80))
     content_type: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
