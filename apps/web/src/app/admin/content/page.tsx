@@ -11,16 +11,21 @@ import AdminContentLoading from "./loading";
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
+  await requireAdminOnServer();
   const t = await getTranslations("admin.content");
   return {
     title: t("pageTitle"),
     description: t("subheading"),
+    robots: { index: false, follow: false },
   };
 }
 
-async function AdminContentSection() {
-  const [admin, locale, allMessages] = await Promise.all([
-    requireAdminOnServer(),
+async function AdminContentSection({
+  admin,
+}: {
+  admin: { email: string; timeZone: string };
+}) {
+  const [locale, allMessages] = await Promise.all([
     getLocale(),
     getAllServerMessages(),
   ]);
@@ -50,10 +55,12 @@ async function AdminContentSection() {
   );
 }
 
-export default function AdminContentPage() {
+export default async function AdminContentPage() {
+  // Check admin role before Suspense so Next.js responds with HTTP 404 rather than streaming 200.
+  const admin = await requireAdminOnServer();
   return (
     <Suspense fallback={<AdminContentLoading />}>
-      <AdminContentSection />
+      <AdminContentSection admin={admin} />
     </Suspense>
   );
 }

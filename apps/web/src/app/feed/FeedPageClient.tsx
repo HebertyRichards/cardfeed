@@ -13,6 +13,7 @@ import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
+import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiTime } from "@/i18n/format";
@@ -385,6 +386,7 @@ export function FeedPageClient({ language }: { language: Language }) {
               <UserRound className="size-4 sm:hidden" aria-hidden="true" />
               <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
             </Link>
+            <WhatsNewHeaderButton />
           </nav>
         </div>
       </header>

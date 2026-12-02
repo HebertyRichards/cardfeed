@@ -38,6 +38,8 @@ async function WordsSection() {
       words: allMessages.study.words,
       errors: allMessages.study.errors,
     },
+    whatsNew: allMessages.whatsNew,
+    errors: allMessages.errors,
     ui: {
       close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,

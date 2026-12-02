@@ -1,6 +1,6 @@
 import { AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
-import type { Language, Level } from "@/schema/curriculum";
+import type { LanguageCode, Level } from "@/schema/curriculum";
 import { Skeleton } from "./skeleton";
 
 const LEVEL_STYLES: Record<Level, string> = {
@@ -29,7 +29,7 @@ export function LevelBadge({
   className,
 }: {
   level: Level;
-  language?: Language;
+  language?: LanguageCode;
   size?: keyof typeof SIZE_STYLES;
   loading?: boolean;
   error?: string | null;

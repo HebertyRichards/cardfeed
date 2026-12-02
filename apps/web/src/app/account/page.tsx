@@ -31,6 +31,8 @@ async function AccountSection() {
       nav: allMessages.study.nav,
     },
     account: allMessages.account,
+    whatsNew: allMessages.whatsNew,
+    errors: allMessages.errors,
     ui: {
       close: allMessages.ui.close,
     },

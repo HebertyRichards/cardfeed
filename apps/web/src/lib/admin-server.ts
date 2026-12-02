@@ -1,3 +1,4 @@
+import { cache } from "react";
 import "server-only";
 import { notFound } from "next/navigation";
 import { resolveSafeTimeZone } from "@/i18n/format";
@@ -7,7 +8,7 @@ import { UserOutSchema, type UserOut } from "@/schema/auth";
 import { createTRPCContext } from "@/server/trpc/context";
 
 // The API enforces admin authorization (401/403); the web hides the console behind 404 for non-admins.
-export async function requireAdminOnServer(): Promise<{
+async function loadAdminSession(): Promise<{
   email: string;
   timeZone: string;
 }> {
@@ -37,3 +38,5 @@ export async function requireAdminOnServer(): Promise<{
     timeZone: resolveSafeTimeZone(user.time_zone),
   };
 }
+
+export const requireAdminOnServer = cache(loadAdminSession);

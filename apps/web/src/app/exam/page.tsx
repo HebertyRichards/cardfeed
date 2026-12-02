@@ -35,6 +35,8 @@ async function ExamSection() {
     account: {
       pausedNotice: allMessages.account.pausedNotice,
     },
+    whatsNew: allMessages.whatsNew,
+    errors: allMessages.errors,
     ui: {
       close: allMessages.ui.close,
       levelPrefix: allMessages.ui.levelPrefix,

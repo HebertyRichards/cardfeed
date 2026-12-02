@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
-import { createTRPCClient, httpBatchLink } from "@trpc/client";
+import {
+  createTRPCClient,
+  httpBatchLink,
+  httpLink,
+  splitLink,
+} from "@trpc/client";
 import { createTRPCContext } from "@trpc/tanstack-react-query";
 import type { AppRouter } from "./root";
 import { makeQueryClient } from "./query-client";
@@ -30,8 +35,15 @@ export function TRPCReactProvider({
   const [trpcClient] = useState(() =>
     createTRPCClient<AppRouter>({
       links: [
-        httpBatchLink({
-          url: "/api/trpc",
+        // Keep header changelog checks out of primary page batches so they never delay or couple to study queries.
+        splitLink({
+          condition: (op) => op.path === "changelog.list",
+          true: httpLink({
+            url: "/api/trpc",
+          }),
+          false: httpBatchLink({
+            url: "/api/trpc",
+          }),
         }),
       ],
     }),

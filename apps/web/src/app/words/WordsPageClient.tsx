@@ -11,6 +11,7 @@ import { AiUsageBadge } from "@/components/features/AiUsageBadge";
 import { DeleteWordDialog } from "@/components/features/DeleteWordDialog";
 import { PersonalWordCard } from "@/components/features/PersonalWordCard";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
+import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiTime } from "@/i18n/format";
@@ -300,6 +301,7 @@ export function WordsPageClient({ language }: { language: Language }) {
             >
               {tNav("account")}
             </Link>
+            <WhatsNewHeaderButton />
           </nav>
         </div>
       </header>
