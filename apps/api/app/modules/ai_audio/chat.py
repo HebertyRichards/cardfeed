@@ -11,6 +11,7 @@ from typing import Literal, NamedTuple, TypedDict
 
 import httpx
 
+from app.core.breaker import CircuitBreaker
 from app.core.config import Settings
 
 logger = logging.getLogger("cardfeed.ai")
@@ -44,6 +45,7 @@ class ChatModel:
         main = (settings.llm_input_price, settings.llm_output_price)
         draft = (settings.llm_draft_input_price, settings.llm_draft_output_price)
         self._prices = {"main": main, "draft": draft if settings.llm_draft_model else main}
+        self._breaker = CircuitBreaker()
         headers = {}
         if settings.llm_api_key is not None:
             headers["Authorization"] = f"Bearer {settings.llm_api_key.get_secret_value()}"
@@ -60,7 +62,15 @@ class ChatModel:
         self, messages: list[ChatMessage], max_tokens: int = 512, tier: Tier = "main"
     ) -> Completion | None:
         """None when the provider never answered; a Completion (maybe without text) when it did, since
-        an answer is billed even when its body is unusable."""
+        an answer is billed even when its body is unusable. While the breaker is open it fails at once."""
+        if not self._breaker.allow():
+            logger.warning("ai chat skipped: circuit open")
+            return None
+        done = await self._call(messages, max_tokens, tier)
+        self._breaker.record(done is not None)
+        return done
+
+    async def _call(self, messages: list[ChatMessage], max_tokens: int, tier: Tier) -> Completion | None:
         payload = {"model": self._models[tier], "messages": messages, "max_tokens": max_tokens}
         for attempt in range(MAX_RETRIES + 1):
             try:

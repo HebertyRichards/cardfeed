@@ -125,6 +125,22 @@ async def send(
     return ExchangeOut(question=_out(question), reply=_out(answer))
 
 
+async def reply_to_speak(db: AsyncSession, user_id: uuid.UUID, message_id: uuid.UUID) -> tuple[str, str]:
+    """The text and card language of one of the learner's tutor replies, for dynamic audio; 404 for a
+    learner message or anyone else's."""
+    message = await db.scalar(
+        select(TutorMessage).where(
+            TutorMessage.id == message_id,
+            TutorMessage.user_id == user_id,
+            TutorMessage.author == Author.tutor,
+        )
+    )
+    if message is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    language, _ = await _require_card(db, user_id, message.card_id)
+    return message.text, language
+
+
 async def usage(redis: Redis, user_id: uuid.UUID, plan: str, time_zone: str) -> UsagesOut:
     day, resets_at = srs.day_window(time_zone)
     chat_used = await used(redis, _chat_key(user_id, day))

@@ -121,6 +121,45 @@ async def _invalidate(db: AsyncSession, redis: Redis, language: str, level: Leve
         logger.warning("curriculum cache invalidation failed; stale for up to %s", CACHE_TTL)
 
 
+async def cards_without_audio(
+    db: AsyncSession, language: str, level: Level, limit: int
+) -> tuple[list[tuple[uuid.UUID, str, str | None]], int]:
+    """Published cards of a level that still have no catalog audio (BR-007), in track order, as
+    (id, word, example), and how many there are in total."""
+    missing = and_(
+        Card.language == language,
+        Card.level == level,
+        Card.status == CardStatus.published,
+        Card.audio_asset_id.is_(None),
+    )
+    rows = await db.execute(
+        select(Card.id, Card.front, Card.example).where(missing).order_by(Card.position).limit(limit)
+    )
+    total = await db.scalar(select(func.count(Card.id)).where(missing)) or 0
+    return [(card_id, front, example) for card_id, front, example in rows], total
+
+
+async def set_card_audio(
+    db: AsyncSession,
+    redis: Redis,
+    language: str,
+    level: Level,
+    audio: dict[uuid.UUID, tuple[uuid.UUID, uuid.UUID | None]],
+) -> None:
+    """Attaches catalog audio ids (word, example) to cards in the caller's transaction, commits, and drops
+    the level's cached reads."""
+    if audio:
+        await db.execute(
+            update(Card),
+            [
+                {"id": card_id, "audio_asset_id": word, "example_audio_asset_id": example}
+                for card_id, (word, example) in audio.items()
+            ],
+        )
+    await db.commit()
+    await _invalidate(db, redis, language, level)
+
+
 def _card_out(card: Card, tr: CardTranslation) -> CardOut:
     return CardOut(
         id=card.id,

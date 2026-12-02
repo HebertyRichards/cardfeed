@@ -86,12 +86,14 @@ implements the rule checks the path and removes the mark in the same change.
   once per card and served from storage; it never counts against the user's AI quota.
 - **Why:** it is shared content; charging quota for it would punish basic study.
 - **Enforced in:** `apps/api/app/modules/ai_audio/` (`audio_assets` without an owner, played by
-  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards. Only dynamic audio calls
+  `GET /audio/{audio_asset_id}`, ADR 0014), the ids on `curriculum` cards, filled by an admin through
+  `POST /audio/catalog/{language}/{level}/fill` (`ai_audio/voice.py`, ADR 0015). Only dynamic audio calls
   `quota.service.take`.
 
 ### BR-008: Dynamic AI audio quota
 
-- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota:
+- **Rule:** on-demand audio (chat, comments, personalized examples) has a per-plan quota, and one audio speaks
+  at most 300 characters (a longer tutor reply is summarized first, ADR 0015):
   - VIP: 10 per calendar day, resetting at 00:00 in the user's time zone;
   - Free: 10 per week, resetting at 00:00 on the weekday the account was created (`free_reset_weekday`, 0 to 6,
     set at sign-up and never changed by the client);
@@ -107,6 +109,8 @@ implements the rule checks the path and removes the mark in the same change.
   `audio_usage_logs`, removed if the audio fails; if the script fails, the count runs on those rows under a
   per-user lock. Promo credits (`quota_accounts`) are spent only after the quota and never by a paused
   account (`403 ACCOUNT_PAUSED`). `GET /quota/audio` shows what is left; admins grant credits (BR-021).
+  `POST /audio/tutor/{message_id}` (`ai_audio/voice.py`) speaks a tutor reply once: asking again returns the
+  same audio without a new unit, and a failed voice gives the unit back.
 
 ### BR-009: User time zone
 
@@ -350,8 +354,8 @@ bonus.
 
 ## Open questions
 
-- Audio for personal words: none until dynamic audio exists (steps 2.2 and 2.3); then it would use the
-  dynamic audio quota (BR-008).
+- Audio for personal words: dynamic audio exists now (ADR 0015); whether a saved word gets audio, and
+  whether it uses the dynamic audio quota (BR-008), is open.
 - Native languages beyond `pt-BR` and the frequency list per target language (source and license) are picked
   per language when it is added.
 - Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) would be a new

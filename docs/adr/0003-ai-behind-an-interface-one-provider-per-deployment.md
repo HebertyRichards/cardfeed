@@ -16,8 +16,7 @@ through Ollama. Ollama only does text, not speech.
 
 - **Text:** one OpenAI-compatible client (`ChatModel` in `modules/ai_audio/`). URL, model and key come from env,
   with no defaults in code. Timeout, at most 2 retries with backoff, and a circuit breaker.
-- **Speech:** `TTSProvider` and `STTProvider` interfaces, one implementation per provider.
-- **`ollama` mode:** no TTS, so dynamic audio is off and the app runs on catalog audio only.
+- **Speech:** superseded by ADR 0015: voice has its own `TTS_PROVIDER`, apart from the text provider.
 - Keys stay on the server. The client never sends a provider URL or model.
 
 ## Alternatives

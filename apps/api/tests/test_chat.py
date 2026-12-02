@@ -134,3 +134,19 @@ def test_an_unusable_answer_is_still_billed() -> None:
 def test_empty_price_settings_mean_unknown() -> None:
     settings = make_settings(llm_input_price="", llm_output_price="")
     assert settings.llm_input_price is None
+
+
+def test_breaker_stops_calling_a_failing_provider() -> None:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(401)
+
+    model = ChatModel(make_settings(), client=httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+
+    async def go() -> list[str | None]:
+        return [await model.complete(MESSAGES) for _ in range(6)]
+
+    assert asyncio.run(go()) == [None] * 6
+    assert len(seen) == 5

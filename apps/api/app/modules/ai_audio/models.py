@@ -18,6 +18,8 @@ class AudioAsset(Base):
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     owner_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     storage_key: Mapped[str] = mapped_column(String(200), unique=True)
+    # What the audio speaks ("card:{id}:word", "tutor:{message id}"), so it is generated and charged once.
+    source: Mapped[str | None] = mapped_column(String(80), unique=True)
     content_type: Mapped[str] = mapped_column(String(64))
     size_bytes: Mapped[int] = mapped_column(Integer)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
@@ -26,6 +28,7 @@ class AudioAsset(Base):
 class AIFeature(enum.StrEnum):
     tutor = "tutor"
     word = "word"
+    speech = "speech"  # the short spoken version of a tutor answer (ADR 0015)
 
 
 class AIUsage(Base):

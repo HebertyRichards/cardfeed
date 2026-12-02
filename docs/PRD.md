@@ -125,7 +125,7 @@ Steps in order. A step is set to `done` when it is finished.
 | 1.13 | Screens: forgot and reset password, account page (change password and email), confirm new email | BR-020 | done |
 | 2.1 | Railway bucket, `audio_assets`, `audio_asset_id` on cards, presigned playback route | BR-007, ADR 0014 | done |
 | 2.2 | `quota`: Lua script, local-midnight reset, weekly Free, promo credits | BR-008, ADR 0007 | done |
-| 2.3 | `ai_audio`: TTS/STT per provider, catalog audio generation, circuit breaker (prompt guard done in 2.4) | ADR 0003, BR-007 | todo |
+| 2.3 | `ai_audio`: TTS through Amazon Polly (STT later), catalog audio generation, circuit breaker (prompt guard done in 2.4) | ADR 0015, BR-007 | done |
 | 2.4 | `feed`: private tutor thread per card (text), prompt guard, daily limit per plan, usage route | BR-013, BR-019 | done |
 | 2.5 | Quota badge, comment drawer, AI-down states | — | done |
 | 2.6 | Personal words: save a word, AI translation after the prompt guard, private SRS card, per-plan limit | ADR 0008, BR-019 | done |

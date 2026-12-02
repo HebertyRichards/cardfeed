@@ -61,6 +61,21 @@ class Storage:
             logger.warning("storage put failed type=%s", type(exc).__name__)
             raise AppError(ErrorCode.STORAGE_UNAVAILABLE) from exc
 
+    async def ensure_bucket(self) -> None:
+        """Dev only: the local SeaweedFS from compose.yaml starts without the bucket."""
+        if self._client is None:
+            return
+        try:
+            await asyncio.to_thread(self._client.create_bucket, Bucket=self._bucket)
+        except ClientError as exc:
+            if exc.response.get("Error", {}).get("Code") not in (
+                "BucketAlreadyOwnedByYou",
+                "BucketAlreadyExists",
+            ):
+                logger.warning("storage bucket not created type=%s", type(exc).__name__)
+        except BotoCoreError as exc:
+            logger.warning("storage bucket not created type=%s", type(exc).__name__)
+
     def url(self, key: str, ttl: timedelta) -> str:
         """Signed locally, without a network call."""
         if self._client is None:

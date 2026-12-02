@@ -26,7 +26,7 @@ Product details: [docs/PRD.md](docs/PRD.md). Business rules: [CONTEXT.md](CONTEX
 - `apps/web`: Next.js (App Router) as BFF, strict TypeScript, tRPC + TanStack Query, Zod, Tailwind + shadcn/ui,
   Storybook, Vitest, Playwright.
 - `apps/mobile`: Expo, later.
-- AI: Groq, Google Gemini or local Ollama, one per deployment. Hosting: Railway.
+- AI: Groq, Google Gemini or local Ollama for text, one per deployment; Amazon Polly for voice. Hosting: Railway.
 
 ## Running locally
 
@@ -34,7 +34,7 @@ Each app runs from its own folder. Local services need Docker.
 
 | Task | Command |
 |---|---|
-| Start PostgreSQL and Redis | set up `apps/api/.env` (below), fill in the passwords, then `docker compose --env-file apps/api/.env up -d --wait` from the repo root |
+| Start PostgreSQL, Redis and the local audio storage (SeaweedFS) | set up `apps/api/.env` (below), fill in the passwords, then `docker compose --env-file apps/api/.env up -d --wait` from the repo root |
 | Same, with Ollama | `docker compose --env-file apps/api/.env --profile local-ai up -d --wait` |
 | API: set up | `cd apps/api`, `python -m venv .venv`, activate it, `make install`, copy `.env.example` to `.env` |
 | API: run | `make migrate` then `make run` (http://127.0.0.1:8000/docs) |
@@ -42,7 +42,8 @@ Each app runs from its own folder. Local services need Docker.
 | API: daily job | `python -m app.modules.billing.job` once a day (pause auto-resume and notices, BR-010); on Railway it runs as a cron service with the API image and the same `DATABASE_URL`, `REDIS_URL`, `RESEND_API_KEY` and `EMAIL_FROM` |
 | Curriculum content | as admin: `PUT /curriculum/languages`, `PUT /curriculum/{language}/bands`, `POST /curriculum/{language}/imports` (frequency list), `POST /curriculum/{language}/drafts/fill` (AI drafts and checks 50 cards, repeat), `GET .../cards?flagged=true` to review flagged ones, then `POST /curriculum/{language}/{level}/publish` (ADR 0008, ADR 0010) |
 | Email | set `RESEND_API_KEY` and `EMAIL_FROM` (a sender on a domain verified in Resend); without a key, dev logs the message and other environments send nothing |
-| Audio bucket | create a Railway bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0014); without them audio is off |
+| Audio bucket | locally, the `storage` service of `compose.yaml` (see the `S3_*` notes in `.env.example`); on Railway, create a bucket and reference its `BUCKET`, `ENDPOINT`, `REGION`, `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the API's `S3_*` variables (ADR 0014); without them audio is off |
+| Voice | `TTS_PROVIDER=polly` with `POLLY_REGION`, `POLLY_ACCESS_KEY_ID` and `POLLY_SECRET_ACCESS_KEY` of an IAM user allowed only `polly:SynthesizeSpeech` (ADR 0015); `none` turns voice off. Catalog audio: as admin, `POST /audio/catalog/{language}/{level}/fill` until `remaining` is 0 |
 | API: update locked deps | edit `requirements*.in`, then `make lock` |
 | Web: set up | `cd apps/web`, `pnpm install`, copy `.env.example` to `.env.local` and set `API_URL` |
 | Web: run | `pnpm dev` (http://127.0.0.1:3000) |

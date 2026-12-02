@@ -18,6 +18,7 @@ from app.modules.admin.router import public_router as changelog_router
 from app.modules.admin.router import router as admin_router
 from app.modules.ai_audio.chat import ChatModel
 from app.modules.ai_audio.router import router as audio_router
+from app.modules.ai_audio.speech import make_speech
 from app.modules.auth.router import router as auth_router
 from app.modules.billing.router import router as billing_router
 from app.modules.curriculum.router import router as curriculum_router
@@ -41,6 +42,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.mailer = Mailer(settings, app.state.http)
         app.state.storage = Storage(settings)
         app.state.chat = ChatModel(settings)
+        app.state.speech = make_speech(settings)
+        if settings.environment == "dev":
+            await app.state.storage.ensure_bucket()
         try:
             yield
         finally:

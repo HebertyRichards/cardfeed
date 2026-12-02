@@ -31,6 +31,12 @@ class Settings(BaseSettings):
     s3_access_key_id: str | None = None
     s3_secret_access_key: SecretStr | None = None
 
+    # Voice (ADR 0015): "polly" needs an IAM key allowed only `polly:SynthesizeSpeech`; "none": voice off.
+    tts_provider: Literal["polly", "none"] = "none"
+    polly_region: str = "us-east-1"
+    polly_access_key_id: str | None = None
+    polly_secret_access_key: SecretStr | None = None
+
     google_client_id: str | None = None
     google_client_secret: SecretStr | None = None
     google_redirect_uri: str | None = None

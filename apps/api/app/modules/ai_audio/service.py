@@ -15,22 +15,27 @@ from app.modules.ai_audio.chat import ChatMessage, ChatModel, Tier
 from app.modules.ai_audio.guard import clean_text, clean_word
 from app.modules.ai_audio.models import AIFeature, AIUsage, AudioAsset
 from app.modules.ai_audio.schemas import AudioUrlOut
+from app.modules.ai_audio.speech import Speech
 
 __all__ = [
     "AIFeature",
     "ChatDep",
     "ChatMessage",
     "ChatModel",
+    "SpeechDep",
     "StorageDep",
     "Usage",
+    "asset_by_source",
     "audio_url",
     "chat_for_user",
     "clean_text",
     "clean_word",
     "get_chat",
+    "get_speech",
     "get_storage",
     "store_audio",
     "top_users",
+    "upload_audio",
     "usage_by_day",
     "usage_by_feature",
     "usage_by_plan",
@@ -46,6 +51,11 @@ def get_chat(request: Request) -> ChatModel:
     return chat
 
 
+def get_speech(request: Request) -> Speech:
+    speech: Speech = request.app.state.speech
+    return speech
+
+
 def get_storage(request: Request) -> Storage:
     storage: Storage = request.app.state.storage
     return storage
@@ -53,13 +63,18 @@ def get_storage(request: Request) -> Storage:
 
 ChatDep = Annotated[ChatModel, Depends(get_chat)]
 StorageDep = Annotated[Storage, Depends(get_storage)]
+SpeechDep = Annotated[Speech, Depends(get_speech)]
 
 
-async def store_audio(
-    db: AsyncSession, storage: Storage, data: bytes, content_type: str, owner_id: uuid.UUID | None
-) -> uuid.UUID:
-    """Uploads generated audio and records it. The key is built here, never taken from input: catalog
-    audio under `catalog/`, a user's dynamic audio under `users/{id}/`."""
+async def upload_audio(
+    storage: Storage,
+    data: bytes,
+    content_type: str,
+    owner_id: uuid.UUID | None,
+    source: str | None = None,
+) -> AudioAsset:
+    """Uploads generated audio and returns its row, not yet added to a session. The key is built here,
+    never taken from input: catalog audio under `catalog/`, a user's dynamic audio under `users/{id}/`."""
     extension = AUDIO_TYPES.get(content_type)
     if extension is None or not data or len(data) > MAX_AUDIO_BYTES:
         raise AppError(ErrorCode.BAD_REQUEST)
@@ -67,16 +82,39 @@ async def store_audio(
     prefix = f"users/{owner_id}" if owner_id else "catalog"
     key = f"{prefix}/{asset_id}.{extension}"
     await storage.put(key, data, content_type)
-    db.add(
-        AudioAsset(
-            id=asset_id, owner_id=owner_id, storage_key=key, content_type=content_type, size_bytes=len(data)
-        )
+    return AudioAsset(
+        id=asset_id,
+        owner_id=owner_id,
+        storage_key=key,
+        content_type=content_type,
+        size_bytes=len(data),
+        source=source,
     )
+
+
+async def store_audio(
+    db: AsyncSession,
+    storage: Storage,
+    data: bytes,
+    content_type: str,
+    owner_id: uuid.UUID | None,
+    source: str | None = None,
+) -> uuid.UUID:
+    """Uploads generated audio and records it; 409 CONFLICT when its source already has audio."""
+    asset = await upload_audio(storage, data, content_type, owner_id, source)
+    db.add(asset)
     try:
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
         raise AppError(ErrorCode.CONFLICT) from exc
+    return asset.id
+
+
+async def asset_by_source(db: AsyncSession, owner_id: uuid.UUID, source: str) -> uuid.UUID | None:
+    asset_id: uuid.UUID | None = await db.scalar(
+        select(AudioAsset.id).where(AudioAsset.owner_id == owner_id, AudioAsset.source == source)
+    )
     return asset_id
 
 
