@@ -454,3 +454,19 @@ def test_revoke_ends_vip_and_an_open_pause_at_once(
     assert due_dates(db_url) == {c: d + timedelta(days=3) for c, d in before.items()}
     assert plan_of(api, headers) == "free"
     assert api.get("/srs/en-US/today", headers=headers).status_code == 200
+
+
+def test_notice_run_stops_after_three_failed_sends(
+    api: TestClient, db_url: str, redis_server: fakeredis.FakeServer, clock: Clock
+) -> None:
+    for n in range(5):
+        headers = member(api, db_url, email=f"vip{n}@example.com")
+        assert api.post("/billing/pause", json=TERMS, headers=headers).status_code == 200
+    end = datetime(2027, 6, 1, 15, 0, tzinfo=UTC)
+    down = FakeMailer(ok=False)
+    run_daily(db_url, redis_server, down, end - timedelta(days=6))
+    assert len(down.sent) == 3
+    assert all(p.notice_7d_sent_at is None for p in pauses(db_url))
+    up = FakeMailer()
+    run_daily(db_url, redis_server, up, end - timedelta(days=5))
+    assert len(up.sent) == 5

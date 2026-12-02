@@ -32,6 +32,7 @@ NOTICE_7D = timedelta(days=7)
 NOTICE_24H = timedelta(hours=24)
 # Each auto-resumed user loads all of their card states, so batches stay small.
 JOB_BATCH = 100
+MAX_FAILED_NOTICES = 3
 ENTITLEMENT_TTL = timedelta(minutes=5)
 
 Db = Annotated[AsyncSession, Depends(get_session)]
@@ -388,7 +389,7 @@ async def _expire(db: AsyncSession, redis: Redis, now: datetime) -> int:
 
 
 async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
-    sent = 0
+    sent = failures = 0
     after: uuid.UUID | None = None
     while True:
         query = (
@@ -420,6 +421,7 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
         after = rows[-1].id
         people = await contacts(db, [row.user_id for row in rows])
         marks: list[dict[str, object]] = []
+        provider_down = False
         for row in rows:
             last_day = row.notice_24h_sent_at is None and row.max_resume_at <= now + NOTICE_24H
             kind: NoticeKind = "24h" if last_day else "7d"
@@ -427,7 +429,14 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
             # Only a notice that went out is marked; a failed one is tried again by the next run.
             if person is None or not await send_pause_notice(mailer, *person, kind, row.max_resume_at):
                 logger.warning("pause notice not sent user_id=%s kind=%s", row.user_id, kind)
+                failures += 1
+                # Each failed send can take the whole send deadline while this batch stays locked; after a
+                # few in a row the provider is down, so the rest wait for the next run instead.
+                if failures >= MAX_FAILED_NOTICES:
+                    provider_down = True
+                    break
                 continue
+            failures = 0
             if last_day:
                 seven = row.notice_7d_sent_at or now
                 marks.append({"id": row.id, "notice_7d_sent_at": seven, "notice_24h_sent_at": now})
@@ -437,6 +446,9 @@ async def _send_notices(db: AsyncSession, mailer: Mailer, now: datetime) -> int:
             await db.execute(update(Pause), marks)
         await db.commit()
         sent += len(marks)
+        if provider_down:
+            logger.error("email provider failing; the remaining pause notices wait for the next run")
+            return sent
 
 
 async def run_daily(db: AsyncSession, redis: Redis, mailer: Mailer, now: datetime) -> None:

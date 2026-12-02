@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import random
+from collections.abc import Mapping
 from typing import Annotated
 
 import httpx
@@ -12,6 +13,9 @@ logger = logging.getLogger("cardfeed.email")
 
 RESEND_URL = "https://api.resend.com/emails"
 TIMEOUT_SECONDS = 10.0
+# httpx times each read and write on its own, so a provider that trickles bytes could hold a send (and the
+# rows a job locked for it) far longer; this caps a whole send, retries included.
+SEND_DEADLINE_SECONDS = 25.0
 MAX_RETRIES = 2
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
@@ -35,6 +39,14 @@ class Mailer:
             return False
         payload = {"from": sender, "to": [to], "subject": subject, "text": text}
         headers = {"Authorization": f"Bearer {key.get_secret_value()}"}
+        try:
+            async with asyncio.timeout(SEND_DEADLINE_SECONDS):
+                return await self._post(payload, headers, subject)
+        except TimeoutError:
+            logger.error("email not sent: no answer within %ss subject=%r", SEND_DEADLINE_SECONDS, subject)
+            return False
+
+    async def _post(self, payload: Mapping[str, object], headers: dict[str, str], subject: str) -> bool:
         for attempt in range(MAX_RETRIES + 1):
             try:
                 resp = await self._http.post(

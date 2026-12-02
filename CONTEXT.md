@@ -133,7 +133,8 @@ implements the rule checks the path and removes the mark in the same change.
 - **Enforced in:** `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `ActiveUser` on the `srs`,
   `exams` and card report routes, `account_state`); `apps/api/app/modules/billing/job.py` (daily auto-resume
   and the 7-day and 24-hour notices by email through `app/core/email.py`; a notice that fails stays unmarked
-  and the next run tries again); `due_at` moves through
+  and the next run tries again; each send gives up after 25 seconds, and after 3 failed sends in a row the run
+  stops, so a provider outage never holds the locked rows for long); `due_at` moves through
   `srs.service.shift_due`. A unique index on `billing_pauses (user_id) WHERE resumed_at IS NULL` keeps one open
   pause per user. Pause and resume set the subscription status to `paused` and back to `active` in the same
   transaction, and delete the Redis key `user:{id}:entitlement`.
