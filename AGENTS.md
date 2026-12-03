@@ -208,7 +208,7 @@ Each of these is decided only on the server and fails closed. A change near them
 | Rule | Enforced in | Covered by |
 |---|---|---|
 | BR-005: exam grading and promotion (75%, single submission, key never sent, promotion in the same transaction) | `apps/api/app/modules/exams/service.py` (`start`, `submit`, `_retry_at`); `UNIQUE` on `exam_submissions.exam_attempt_id`; `srs.service.promote` | `apps/api/tests/test_exams.py`; screen: `apps/web/e2e/exam.spec.ts` |
-| BR-008: dynamic audio quota (VIP 10 a local day, Free 10 a week, paused 0, promo credits after the quota) | `apps/api/app/modules/quota/service.py` (`take`, `give_back`, `status`; Redis Lua counter with a row-locked fallback) | `apps/api/tests/test_quota.py`, `apps/api/tests/test_voice.py` |
+| BR-008: dynamic audio quota (VIP 10 a local day, Free 10 a week, paused 0, promo credits after the quota) | `apps/api/app/modules/quota/service.py` (`take`, `give_back`, `status`; units counted on PostgreSQL under a per-user row lock) | `apps/api/tests/test_quota.py`, `apps/api/tests/test_voice.py` |
 | BR-010: pause lock (account frozen, 15-day minimum, 6-month auto-resume, `due_at` shift) | `apps/api/app/modules/billing/service.py` (`pause`, `resume`, `active_user` behind `ActiveUser`); `billing/job.py` for the auto-resume | `apps/api/tests/test_billing.py` |
 
 The web e2e mocks the API, so only the API tests prove these rules.

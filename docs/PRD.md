@@ -249,7 +249,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - `POST /audio/catalog/{language}/{level}/fill` answers `403 FORBIDDEN` to a non-admin; for an admin it returns
     `remaining`, and once `remaining` is 0 every published card of the level has audio;
   - calling the fill again for a level with `remaining: 0` generates no audio;
-  - with voice turned off in the deployment, the fill answers `503 AUDIO_DISABLED`.
+  - with voice turned off in the deployment, the fill answers `503 AUDIO_DISABLED`;
+  - after an admin changes a card's word or example, the card has no audio until the next fill speaks the new
+    text.
 - **Status:** built (steps 2.1, 2.3).
 
 ### BR-008: Dynamic AI audio quota
@@ -282,9 +284,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - the same `message_id` asked twice returns the same `audio_asset_id` and raises `used` by 1 only;
   - a failure after the unit is taken (summary, voice provider, storage) leaves `used` and `promo_credits` as they
     were before the request;
-  - units used while Redis was down still count after it recovers; while Redis is down the limit still holds,
-    also for concurrent requests; with Redis and PostgreSQL both down the request answers
-    `503 TEMPORARILY_UNAVAILABLE` and no audio is generated;
+  - two requests at the same time never both take the last unit; a unit given back is free again in full;
+    with the database down the request answers `503 TEMPORARILY_UNAVAILABLE` and no audio is generated;
+  - a tutor reply already spoken still plays when voice is turned off in the deployment;
   - another user's dynamic `audio_asset_id` answers `404 NOT_FOUND`;
   - the tutor reply is spoken in the voice of the learner's native language;
   - catalog audio never changes `used` (BR-007).
@@ -846,8 +848,8 @@ Decided only on the server; when a dependency fails, the answer is a refusal, ne
   pass; one graded submission per attempt (`409 EXAM_ALREADY_SUBMITTED`); late or superseded attempts are
   refused (`409 EXAM_EXPIRED`); a pass and its promotion happen together or not at all.
 - **BR-008 quota limits:** never an 11th dynamic audio in a VIP day or Free week without promo credits
-  (`429 AUDIO_QUOTA_REACHED`); units used while Redis was down still count; with Redis and PostgreSQL down,
-  `503 TEMPORARILY_UNAVAILABLE` and no audio; a failed audio gives the unit back.
+  (`429 AUDIO_QUOTA_REACHED`), even when two requests arrive together; with the database down,
+  `503 TEMPORARILY_UNAVAILABLE` and no audio; a failed audio gives the unit back in full.
 - **BR-010 pause lock:** a paused account gets `403 ACCOUNT_PAUSED` on every study, exam and AI route; resume
   before 15 days is `409 PAUSE_MIN_DURATION_NOT_REACHED`; at most one open pause; `due_at` shifts exactly once
   per resume.

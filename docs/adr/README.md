@@ -49,7 +49,7 @@ why it changed.
 | [0004](0004-next-js-as-bff-private-python-api.md) | The browser talks only to Next.js (tRPC); the FastAPI API stays private. |
 | [0005](0005-opaque-server-side-session-and-google-sign-in.md) | Opaque session id stored by hash in Redis; Google sign-in exchanged on the server and linked by `sub`. |
 | [0006](0006-railway-with-managed-postgresql-and-redis.md) | Railway with managed PostgreSQL and Redis; no server to run. |
-| [0007](0007-quota-resets-at-midnight-in-user-time-zone.md) | Audio quota resets at 00:00 in the user's time zone, counted in Redis with a PostgreSQL log. |
+| [0007](0007-quota-resets-at-midnight-in-user-time-zone.md) | Audio quota resets at 00:00 in the user's time zone, counted on PostgreSQL under a per-user lock. |
 | [0008](0008-curriculum-content-pipeline-and-personal-words.md) | The official deck comes from an AI-drafted, checked, sampled pipeline; learners add personal words and their own decks. |
 | [0009](0009-sentry-for-web-errors-through-the-tunnel.md) | Web errors go to Sentry through the same-origin tunnel, scrubbed of personal data. |
 | [0012](0012-ai-review-by-declared-register-with-retrieval.md) | Deck cards are reviewed by AI against the register the author declares, grounded by retrieval. |

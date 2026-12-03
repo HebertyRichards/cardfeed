@@ -36,3 +36,19 @@ user, atomic under concurrent requests, and impossible to game by changing plan 
 Each unit increments both the day and the week counter whatever the plan, so a plan change never hands out a fresh
 quota (BR-012). Sessions also live in Redis (ADR 0005), so a full Redis outage already stops every request; the
 PostgreSQL count covers a failed script.
+
+## Amendment (counted on PostgreSQL only, 2026-12-03)
+
+The Redis counter is gone. Each unit takes a per-user row lock, counts the units logged in `audio_usage_logs` for
+the day and the week, and logs the new one in the same transaction, so overlapping requests never both take the
+last unit.
+
+- **Why:** a request counted in Redis and one counted on the PostgreSQL fallback did not see each other, so two
+  overlapping requests could pass the limit. Refunds also left the Redis counter too high: when Redis failed
+  during the refund, or when the unit had been counted on the fallback. The lock that closes the first gap
+  already makes the logged count exact, so the counter no longer protected anything and only caused those
+  errors.
+- **Cost:** one short row lock and one count per dynamic audio. It is released before the paid voice call, and
+  it is small next to that call.
+- **Failure:** PostgreSQL down means 503 and no audio. With Redis down, the session and plan lookups already
+  refuse the request (ADR 0005).

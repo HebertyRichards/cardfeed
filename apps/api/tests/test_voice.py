@@ -195,6 +195,17 @@ def test_voice_off_answers_503_before_charging(api: TestClient, learner: dict[st
     assert quota_used(api, learner) == 0
 
 
+def test_voice_off_still_plays_audio_already_made(api: TestClient, learner: dict[str, str]) -> None:
+    message_id, _ = tutor_reply(api, learner, "Short answer.")
+    use_speech(api, FakeSpeech())
+    made = speak(api, learner, message_id).json()
+    use_speech(api, NoSpeech())
+    again = speak(api, learner, message_id)
+    assert again.status_code == 200
+    assert again.json()["audio_asset_id"] == made["audio_asset_id"]
+    assert quota_used(api, learner) == 1
+
+
 def test_only_the_learners_own_tutor_replies(api: TestClient, learner: dict[str, str], db_url: str) -> None:
     card = api.get("/srs/en-US/today", headers=learner).json()["new"][0]
     use_chat(api, "Short answer.")
@@ -291,6 +302,23 @@ def test_a_card_edited_during_the_fill_gets_no_stale_audio(
     assert api.post(FILL, headers=boss).json() == {"filled": 9, "remaining": 3}
     assert api.post(FILL, headers=boss).json() == {"filled": 3, "remaining": 0}
     assert ("A1-1 edited", "en-US") in speech.spoken
+
+
+def test_editing_the_text_drops_its_audio_and_the_next_fill_speaks_it(
+    api: TestClient, boss: dict[str, str], learner: dict[str, str]
+) -> None:
+    speech = use_speech(api, FakeSpeech())
+    api.post(FILL, headers=boss)
+    api.post(FILL, headers=boss)
+    card = api.get("/srs/en-US/today", headers=learner).json()["new"][0]
+    old_audio, url = card["audio_asset_id"], f"/curriculum/cards/{card['card_id']}"
+    assert api.patch(url, json={"front": "renamed"}, headers=boss).status_code == 200
+    assert api.patch(url, json={"back": "x"}, headers=boss).status_code == 200  # not spoken: audio stays
+    assert api.post(FILL, headers=boss).json() == {"filled": 1, "remaining": 0}
+    assert ("renamed", "en-US") in speech.spoken
+    today = api.get("/srs/en-US/today", headers=learner).json()["new"]
+    again = next(c for c in today if c["card_id"] == card["card_id"])
+    assert again["audio_asset_id"] and again["audio_asset_id"] != old_audio
 
 
 # ---------- pieces ----------

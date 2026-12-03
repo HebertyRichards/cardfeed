@@ -256,6 +256,24 @@ def test_mailer_retries_twice_and_never_raises(no_sleep: None) -> None:
     assert len(run_mailer([httpx.Response(422, json={"name": "validation_error"})], **SENDER)) == 1
 
 
+def deliver(response: httpx.Response) -> str:
+    async def go() -> str:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(lambda _: response)) as http:
+            return await Mailer(make_settings(**SENDER), http).deliver("ana@example.com", "Hi", "Body")
+
+    return asyncio.run(go())
+
+
+def test_mailer_tells_a_refused_message_from_a_broken_key(no_sleep: None) -> None:
+    bad_field = {"name": "validation_error", "message": "Invalid `to` field."}
+    assert deliver(httpx.Response(400, json=bad_field)) == "refused"
+    assert deliver(httpx.Response(422, json={"name": "missing_required_field"})) == "refused"
+    bad_key = {"name": "validation_error", "message": "API key is invalid"}
+    assert deliver(httpx.Response(400, json=bad_key)) == "failed"
+    assert deliver(httpx.Response(400, json={"name": "invalid_idempotency_key"})) == "failed"
+    assert deliver(httpx.Response(401, json=bad_key)) == "failed"
+
+
 def test_mailer_without_a_key_sends_nothing() -> None:
     assert run_mailer([]) == []
 

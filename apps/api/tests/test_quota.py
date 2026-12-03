@@ -93,7 +93,7 @@ class Learner:
         return out
 
     def give_back(self, ticket: quota.Ticket) -> None:
-        self.run(lambda db, redis, _user: quota.give_back(db, redis, ticket))
+        self.run(lambda db, _redis, _user: quota.give_back(db, ticket))
 
     def grant(self, credits: int, expires_at: datetime) -> None:
         async def grant(db: Any, _redis: Any, user: User) -> None:
@@ -228,6 +228,17 @@ def test_counts_on_postgresql_when_redis_fails(vip: Learner, redis_server: faker
     assert caught.value.code.value == "AUDIO_QUOTA_REACHED"
     assert vip.refused() == "AUDIO_QUOTA_REACHED"  # Redis is back, still counting the 6 taken without it
     assert vip.status()["used"] == 10
+
+
+def test_a_unit_taken_while_redis_failed_comes_back_in_full(
+    vip: Learner, redis_server: fakeredis.FakeServer
+) -> None:
+    taken_without_redis = vip.take(redis=EvalDown(server=redis_server))
+    vip.take()
+    vip.give_back(taken_without_redis)
+    assert vip.status()["used"] == 1
+    vip.take_many(9)
+    assert vip.refused() == "AUDIO_QUOTA_REACHED"
 
 
 def test_a_lost_counter_starts_from_the_logged_units(

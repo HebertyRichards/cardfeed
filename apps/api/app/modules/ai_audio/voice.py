@@ -82,10 +82,10 @@ def _out(storage: Storage, asset_id: uuid.UUID, key: str) -> DynamicAudioOut:
     )
 
 
-async def _give_back(db: AsyncSession, redis: Redis, ticket: quota.Ticket) -> None:
+async def _give_back(db: AsyncSession, ticket: quota.Ticket) -> None:
     try:
         await db.rollback()  # a failed commit leaves the session unusable until rolled back
-        await quota.give_back(db, redis, ticket)
+        await quota.give_back(db, ticket)
     except Exception:
         logger.exception("audio quota unit not given back usage_id=%s", ticket.usage_id)
 
@@ -104,27 +104,28 @@ async def tutor_audio(
 
     The reply is spoken with the voice of the learner's native language: the tutor answers in it, with
     short examples in the card language."""
-    if not speech.enabled:
-        raise AppError(ErrorCode.AUDIO_DISABLED)
     if not storage.enabled:
         raise AppError(ErrorCode.STORAGE_UNAVAILABLE)
-    text, language = await feed.reply_to_speak(db, user.id, message_id)
+    user_id = user.id  # a failed commit below rolls back and expires `user`
+    text, language = await feed.reply_to_speak(db, user_id, message_id)
     source = f"tutor:{message_id}"
-    existing = await asset_by_source(db, user.id, source)
+    existing = await asset_by_source(db, user_id, source)
     if existing is not None:
         asset = await db.get(AudioAsset, existing)
         if asset is not None:
             return _out(storage, asset.id, asset.storage_key)
+    if not speech.enabled:  # after the lookup: audio already made stays playable
+        raise AppError(ErrorCode.AUDIO_DISABLED)
     plan = (await billing.account_state(db, redis, user)).plan
     ticket = await quota.take(db, redis, user, len(_cut(text)))  # an upper bound: a summary is shorter
     try:
-        spoken = await _spoken(db, chat, user.id, plan, text, language)
+        spoken = await _spoken(db, chat, user_id, plan, text, language)
         audio = await speech.synthesize(spoken, curriculum.DEFAULT_NATIVE)
         if audio is None:
             raise AppError(ErrorCode.AI_UNAVAILABLE)
-        asset_id = await store_audio(db, storage, audio, "audio/mpeg", user.id, source)
+        asset_id = await store_audio(db, storage, audio, "audio/mpeg", user_id, source)
     except BaseException:  # cancellation too: the unit must not stay spent without audio
-        await _give_back(db, redis, ticket)
+        await _give_back(db, ticket)
         raise
     asset = await db.get(AudioAsset, asset_id)
     if asset is None:

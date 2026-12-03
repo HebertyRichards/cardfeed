@@ -1,17 +1,12 @@
 import hashlib
 from collections.abc import Sequence
 from datetime import timedelta
-from typing import Any
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
 
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
-
-
-class RedisDown(Exception):
-    """Redis failed in a helper whose caller has its own fallback (the quota counts on PostgreSQL)."""
 
 
 def token_key(prefix: str, raw_token: str) -> str:
@@ -97,19 +92,3 @@ async def members(redis: Redis, key: str) -> list[str]:
     except RedisError as exc:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
     return [m.decode() if isinstance(m, bytes) else m for m in raw]
-
-
-async def run_script(redis: Redis, script: str, keys: Sequence[str], args: Sequence[int | str]) -> Any:
-    """Runs a Lua script atomically; raises RedisDown so the caller can choose its fallback."""
-    try:
-        return await redis.eval(script, len(keys), *keys, *args)
-    except RedisError as exc:
-        raise RedisDown from exc
-
-
-async def peek(redis: Redis, key: str) -> str | None:
-    """`get` for callers with a fallback: raises RedisDown instead of answering 503."""
-    try:
-        return _decode(await redis.get(key))
-    except RedisError as exc:
-        raise RedisDown from exc
