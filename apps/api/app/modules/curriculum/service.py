@@ -16,7 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.redis import utils as kv
-from app.modules.ai_audio.service import ChatMessage, ChatModel
+from app.modules.ai_audio.service import ChatMessage, ChatModel, release_sources
 from app.modules.curriculum.models import (
     Card,
     CardFlag,
@@ -371,6 +371,10 @@ async def update_card(
         if tr is None and "back" not in translated:
             raise AppError(ErrorCode.CARD_INCOMPLETE)
         tr = _save_translation(db, tr, card.id, native, translated)
+    if any(f in fields and fields[f] != getattr(card, f) for f in ("front", "example")):
+        # The audio speaks the old text: drop it so the next catalog fill speaks the new one (BR-007).
+        await release_sources(db, [a for a in (card.audio_asset_id, card.example_audio_asset_id) if a])
+        card.audio_asset_id = card.example_audio_asset_id = None
     for field, value in fields.items():
         setattr(card, field, value)
     try:

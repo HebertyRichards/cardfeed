@@ -19,7 +19,8 @@ SEND_DEADLINE_SECONDS = 25.0
 MAX_RETRIES = 2
 RETRY_STATUS = {429, 500, 502, 503, 504}
 # Refusals about this one message (bad address, invalid field); any other refusal (401, 403...) is about the
-# account, so it fails every send the same way.
+# account, so it fails every send the same way. Resend also answers 400 for a malformed API key, told apart by
+# its message (`_refused`).
 RECIPIENT_STATUS = {400, 422}
 
 Delivery = Literal["sent", "refused", "failed"]
@@ -67,9 +68,10 @@ class Mailer:
             else:
                 if resp.is_success:
                     return "sent"
+                name, message = _error(resp)
                 # Only the error name: the message can quote the recipient's address.
-                logger.warning("email refused status=%d name=%s", resp.status_code, _error_name(resp))
-                if resp.status_code in RECIPIENT_STATUS:
+                logger.warning("email refused status=%d name=%s", resp.status_code, name)
+                if _refused(resp.status_code, name, message):
                     return "refused"
                 if resp.status_code not in RETRY_STATUS:
                     return "failed"
@@ -79,12 +81,21 @@ class Mailer:
         return "failed"
 
 
-def _error_name(resp: httpx.Response) -> str:
+def _error(resp: httpx.Response) -> tuple[str, str]:
+    """The provider's error name and message, or "unknown" and "" when the body has none."""
     try:
-        name = resp.json().get("name")
+        body = resp.json()
+        name, message = body.get("name"), body.get("message")
     except ValueError, AttributeError:
-        return "unknown"
-    return name if isinstance(name, str) else "unknown"
+        return "unknown", ""
+    return (name if isinstance(name, str) else "unknown"), (message if isinstance(message, str) else "")
+
+
+def _refused(status: int, name: str, message: str) -> bool:
+    """A refusal of this one message, not a key or account problem that would fail every send."""
+    if status == 422:
+        return True
+    return status in RECIPIENT_STATUS and name == "validation_error" and "api key" not in message.lower()
 
 
 class Outbox:

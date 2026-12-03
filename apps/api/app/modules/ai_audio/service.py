@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, NamedTuple
 
 from fastapi import Depends, Request
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -37,6 +37,7 @@ __all__ = [
     "get_chat",
     "get_speech",
     "get_storage",
+    "release_sources",
     "store_audio",
     "top_users",
     "upload_audio",
@@ -122,6 +123,13 @@ async def asset_by_source(db: AsyncSession, owner_id: uuid.UUID, source: str) ->
         select(AudioAsset.id).where(AudioAsset.owner_id == owner_id, AudioAsset.source == source)
     )
     return asset_id
+
+
+async def release_sources(db: AsyncSession, asset_ids: Sequence[uuid.UUID]) -> None:
+    """Frees the source of audio no longer in use (a catalog card whose text changed), so the next fill can
+    store new audio under it. The old files stay; the caller commits."""
+    if asset_ids:
+        await db.execute(update(AudioAsset).where(AudioAsset.id.in_(asset_ids)).values(source=None))
 
 
 async def audio_url(
