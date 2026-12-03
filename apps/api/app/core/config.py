@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     # Cheaper model for curriculum drafting and checking (ADR 0008); empty means llm_model.
     llm_draft_model: str | None = None
     llm_api_key: SecretStr | None = None
+    # Safety classifier for moderation (ADR 0013) on the same endpoint; empty keeps public text pending.
+    moderation_model: str | None = None
     # USD per million tokens, for the AI cost per user in the admin console (step 3.4). Empty: cost unknown.
     llm_input_price: Decimal | None = None
     llm_output_price: Decimal | None = None

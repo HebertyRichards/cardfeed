@@ -63,6 +63,8 @@ class ErrorCode(StrEnum):
     DECK_LOCKED = "DECK_LOCKED"
     CARD_EXISTS = "CARD_EXISTS"
     CARD_CHECK_FAILED = "CARD_CHECK_FAILED"
+    DECK_EMPTY = "DECK_EMPTY"
+    APPEAL_NOT_ALLOWED = "APPEAL_NOT_ALLOWED"
 
 
 class ErrorSpec(NamedTuple):
@@ -123,6 +125,8 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.DECK_LOCKED: ErrorSpec(409, T.CONFLICT, "Saved words are managed from the words page"),
     E.CARD_EXISTS: ErrorSpec(409, T.CONFLICT, "This word is already in this deck"),
     E.CARD_CHECK_FAILED: ErrorSpec(422, T.VALIDATION, "Use the word in the example, and no links or markup"),
+    E.DECK_EMPTY: ErrorSpec(409, T.CONFLICT, "Add a card before publishing"),
+    E.APPEAL_NOT_ALLOWED: ErrorSpec(409, T.CONFLICT, "Only a blocked text can be appealed, once"),
 }
 
 GENERIC_BY_STATUS = {

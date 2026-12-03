@@ -25,6 +25,7 @@ from app.modules.curriculum.router import router as curriculum_router
 from app.modules.decks.router import router as decks_router
 from app.modules.exams.router import router as exams_router
 from app.modules.feed.router import router as feed_router
+from app.modules.moderation.service import Moderator
 from app.modules.quota.router import router as quota_router
 from app.modules.srs.router import router as srs_router
 
@@ -43,6 +44,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.mailer = Mailer(settings, app.state.http)
         app.state.storage = Storage(settings)
         app.state.chat = ChatModel(settings)
+        app.state.moderator = Moderator(app.state.chat, bool(settings.moderation_model))
         app.state.speech = make_speech(settings)
         if settings.environment == "dev":
             await app.state.storage.ensure_bucket()

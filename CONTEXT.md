@@ -224,8 +224,9 @@ _Avoid_: dialect, locale (locale is the interface language).
 
 **Moderation**:
 The external check that blocks insults, harassment and other harmful text before it is shown to other users
-(BR-018, ADR 0013). Planned as the `moderation` module (step 4.3). A blocked text shows the category, not the
-score.
+(BR-018, ADR 0013), in `apps/api/app/modules/moderation/`. A blocked text shows the category, not the score.
+Each public text has a **public state**: `pending` (not checked yet, or the check failed), `listed` (visible),
+`flagged` (waiting for an admin) or `blocked`.
 _Avoid_: review (review is the SRS step, and the AI review checks language, not safety), filter, censorship.
 
 **Appeal**:

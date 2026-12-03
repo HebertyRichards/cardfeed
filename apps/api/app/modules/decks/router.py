@@ -1,7 +1,7 @@
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Query, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
@@ -18,12 +18,55 @@ from app.modules.decks.schemas import (
     DeckOut,
     DeckPatchIn,
     DecksOut,
+    PublicCardsOut,
+    PublicDecksOut,
+    PublishOut,
 )
+from app.modules.moderation.service import ModeratorDep
 from app.modules.srs.service import forget
 
 router = APIRouter(prefix="/decks", tags=["decks"])
 
 Db = Annotated[AsyncSession, Depends(get_session)]
+
+
+@router.get(
+    "/public/{language}",
+    summary="Public decks",
+    description="Public decks in this language whose title, description and at least one card passed "
+    "moderation (BR-018), newest change first, at most 50. `q` searches the title and the description as "
+    "plain text. No author data is returned.",
+)
+async def public_decks(
+    language: LanguageCode,
+    user: ActiveUser,
+    db: Db,
+    q: Annotated[str | None, Query(max_length=80)] = None,
+) -> PublicDecksOut:
+    return PublicDecksOut(decks=await service.public_decks(db, language, q))
+
+
+@router.get(
+    "/public/{deck_id}/cards",
+    summary="Cards of a public deck",
+    description="Only the cards that passed every check; hidden, pending or blocked cards and private decks "
+    "answer as if they didn't exist (404).",
+)
+async def public_cards(deck_id: uuid.UUID, user: ActiveUser, db: Db) -> PublicCardsOut:
+    return await service.public_cards(db, deck_id)
+
+
+@router.post(
+    "/public/{deck_id}/copy",
+    status_code=201,
+    summary="Copy a public deck",
+    description="Copies the listed cards into a new private deck of this learner, which counts toward the "
+    "plan's deck limit (409 DECK_LIMIT_REACHED). The copy is independent: later edits or blocks of the "
+    "original never change it.",
+)
+async def copy_deck(deck_id: uuid.UUID, user: ActiveVerifiedUser, db: Db, redis: RedisDep) -> DeckOut:
+    plan = (await entitlement(db, redis, user.id)).plan.value
+    return await service.copy_deck(db, user.id, plan, deck_id)
 
 
 @router.get(
@@ -57,8 +100,10 @@ async def create_deck(
     description="Title, description and whether its cards join the daily new cards (`active`). The "
     "saved-words deck only takes `active` (409 DECK_LOCKED). Another learner's deck answers 404.",
 )
-async def update_deck(deck_id: uuid.UUID, body: DeckPatchIn, user: ActiveVerifiedUser, db: Db) -> DeckOut:
-    return await service.update_deck(db, user.id, deck_id, body)
+async def update_deck(
+    deck_id: uuid.UUID, body: DeckPatchIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+) -> DeckOut:
+    return await service.update_deck(db, moderator, user.id, deck_id, body)
 
 
 @router.delete(
@@ -91,8 +136,10 @@ async def deck_cards(deck_id: uuid.UUID, user: ActiveUser, db: Db) -> DeckCardsO
     "409 CARD_EXISTS for a word already in the deck, 409 DECK_FULL past 200 cards, 409 DECK_LOCKED on the "
     "saved-words deck.",
 )
-async def add_card(deck_id: uuid.UUID, body: CardIn, user: ActiveVerifiedUser, db: Db) -> DeckCardOut:
-    return await service.add_card(db, user.id, deck_id, body)
+async def add_card(
+    deck_id: uuid.UUID, body: CardIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+) -> DeckCardOut:
+    return await service.add_card(db, moderator, user.id, deck_id, body)
 
 
 @router.patch(
@@ -101,8 +148,10 @@ async def add_card(deck_id: uuid.UUID, body: CardIn, user: ActiveVerifiedUser, d
     description="Changes the given fields of a custom deck card and runs the server checks again. 404 for "
     "another learner's card; 409 DECK_LOCKED for a saved word.",
 )
-async def update_card(card_id: uuid.UUID, body: CardPatchIn, user: ActiveVerifiedUser, db: Db) -> DeckCardOut:
-    return await service.update_card(db, user.id, card_id, body)
+async def update_card(
+    card_id: uuid.UUID, body: CardPatchIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+) -> DeckCardOut:
+    return await service.update_card(db, moderator, user.id, card_id, body)
 
 
 @router.delete(
@@ -113,4 +162,51 @@ async def update_card(card_id: uuid.UUID, body: CardPatchIn, user: ActiveVerifie
 )
 async def delete_card(card_id: uuid.UUID, user: ActiveUser, db: Db) -> Response:
     await service.delete_card(db, user.id, card_id, forget)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/{deck_id}/publish",
+    summary="Publish a deck",
+    description="Makes a custom deck public (409 DECK_EMPTY without cards) and runs moderation on its title, "
+    "description and up to 25 pending cards (BR-018). A text shows to others only once it passes; a provider "
+    "failure leaves it `pending`, and calling this again checks the next batch and retries those. Editing a "
+    "public deck or card checks the changed text again.",
+)
+async def publish(
+    deck_id: uuid.UUID, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+) -> PublishOut:
+    return await service.publish(db, moderator, user.id, deck_id)
+
+
+@router.post(
+    "/{deck_id}/unpublish",
+    summary="Make a deck private",
+    description="Hides the deck from everyone else at once and clears its moderation states.",
+)
+async def unpublish(deck_id: uuid.UUID, user: ActiveUser, db: Db) -> DeckOut:
+    return await service.unpublish(db, user.id, deck_id)
+
+
+@router.post(
+    "/{deck_id}/appeal",
+    status_code=204,
+    summary="Appeal a blocked deck",
+    description="Sends the blocked title and description to the admin queue, once per text (409 "
+    "APPEAL_NOT_ALLOWED otherwise).",
+)
+async def appeal_deck(deck_id: uuid.UUID, user: ActiveVerifiedUser, db: Db) -> Response:
+    await service.appeal_deck(db, user.id, deck_id)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/cards/{card_id}/appeal",
+    status_code=204,
+    summary="Appeal a blocked card",
+    description="Sends a blocked card of a public deck to the admin queue, once per text (409 "
+    "APPEAL_NOT_ALLOWED otherwise).",
+)
+async def appeal_card(card_id: uuid.UUID, user: ActiveVerifiedUser, db: Db) -> Response:
+    await service.appeal_card(db, user.id, card_id)
     return Response(status_code=204)

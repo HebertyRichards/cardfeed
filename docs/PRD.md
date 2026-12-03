@@ -427,7 +427,11 @@ A requirement says what the product does and how to check it, never how it is bu
   and its translation up to 500 each, a usage note up to 300, a deck title up to 80 and a description up to 300.
   Each learner also has one **saved-words deck** per language that holds the personal words they save (BR-019):
   it can be paused, takes no card written by hand and can't be deleted. Deleting a card or a deck removes it from
-  the learner's study.
+  the learner's study. A public deck shows in the public list only once its title, its description and at least
+  one card have passed; making it private again hides it at once. Another learner can **copy** a public deck into
+  a new private deck of their own: only the cards visible at that moment, counted toward their deck limit, and the
+  copy never changes when the original is edited or blocked. No author data is shown with a public deck. Until
+  step 4.5, public deck search matches plain text in the title and description.
 - **Why:** owner's decision. Learners study what they meet outside the app; the exam stays fair because it only
   uses the official deck.
 - **Acceptance criteria:**
@@ -446,8 +450,14 @@ A requirement says what the product does and how to check it, never how it is bu
     markup answers `422 CARD_CHECK_FAILED`;
   - adding, editing or deleting a card by hand in the saved-words deck answers `409 DECK_LOCKED`, and so does
     deleting that deck;
-  - a deleted card or deck no longer appears in `GET /srs/{language}/today`.
-- **Status:** built for private decks (step 4.2); todo: public decks (step 4.3), screens (step 4.6).
+  - a deleted card or deck no longer appears in `GET /srs/{language}/today`;
+  - `GET /decks/public/{language}` lists only decks whose title, description and at least one card passed, and
+    `GET /decks/public/{deck_id}/cards` returns only cards that passed both checks; neither returns an author id;
+  - after `POST /decks/{deck_id}/unpublish` the deck is absent from both routes;
+  - `POST /decks/public/{deck_id}/copy` creates a private deck of the caller with the visible cards only, answers
+    `409 DECK_LIMIT_REACHED` over the deck limit, and the copy is unchanged after the original is edited;
+  - publishing a deck without cards answers `409 DECK_EMPTY`.
+- **Status:** built (steps 4.2, 4.3); todo: screens (step 4.6).
 
 ### BR-017: AI review against the declared register
 
@@ -499,8 +509,11 @@ A requirement says what the product does and how to check it, never how it is bu
   - a moderation timeout or error leaves the text `pending` and invisible to other users;
   - the first appeal of a block puts it in the admin queue; a second appeal of the same block is refused;
   - the payload sent to the provider holds the content text and no email, name or user id;
-  - moderation handles English and Portuguese text.
-- **Status:** todo (steps 4.3, 4.6, 4.7). Blocked by open decision D-08.
+  - moderation handles English and Portuguese text;
+  - an email address or a phone number in a public text is blocked as personal data.
+- **Status:** built (step 4.3); todo: the profanity criterion by register (the provider has no profanity category,
+  so a profane word in a `neutral` card that targets nobody passes today), screens (step 4.6), admin queue for
+  appeals (step 4.7).
 
 ### BR-019: Daily limits on AI text
 
@@ -630,7 +643,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 3.5 | Admin console screens and in-app "what's new" | BR-021 | done |
 | 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | dropped |
 | 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | done (private; public in 4.3) |
-| 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | todo |
+| 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | done |
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | todo |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
 | 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | todo |
@@ -654,7 +667,8 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 
 - BR-018 acceptance criteria hold against the chosen provider and against a provider that does not answer.
 - A provider that does not answer within 10 seconds leaves the text `pending`; the author sees it as pending.
-- Blocked by: D-08 (moderation provider per deployment).
+- Moderation provider (D-08) decided on 2026-12-02: a safety classifier served by the deployment's own AI
+  endpoint (ADR 0013 amendment); a deployment without one keeps every public text `pending`.
 
 ### 4.4 Deck card AI review
 
@@ -863,7 +877,7 @@ No requirement may depend on an item here without saying what happens until it i
 | D-05 | Deck and card limits per plan for user decks | — | Decided 2026-12-02, step 4.2: see BR-016 |
 | D-06 | Does a saved personal word land in a private deck? | — | Decided 2026-12-02, step 4.2: yes, a saved-words deck per language (BR-016) |
 | D-07 | Length limits for deck card text (word, example, translation, deck title and description) | — | Decided 2026-12-02, step 4.2: see BR-016 |
-| D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.3, 4.5 | Nothing ships until decided |
+| D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.5 | Moderation decided 2026-12-02, step 4.3 (ADR 0013); embeddings: nothing ships until decided |
 | D-10 | Does the managed Railway PostgreSQL support `pgvector`? If not, which store replaces it (ADR 0012)? | 4.5 | Nothing ships until decided |
 | D-11 | Source and open license of the informal reference set (ADR 0012) | 4.5 | Nothing ships until decided |
 | D-12 | Pass thresholds for the load test (p95 latency and error rate) | Gate | The app stays closed to other people |

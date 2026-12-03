@@ -23,10 +23,31 @@ class Register(enum.StrEnum):
     vulgar = "vulgar"
 
 
+class Visibility(enum.StrEnum):
+    private = "private"  # owner only (BR-016)
+    public = "public"  # everyone, text by text once checked (BR-018)
+
+
+class PublicState(enum.StrEnum):
+    """Where a public deck's text stands; anything but `listed` is hidden from other learners."""
+
+    pending = "pending"  # waiting on moderation or the AI review, or they failed (fail closed)
+    listed = "listed"
+    flagged = "flagged"  # the AI review or the sample sent it to an admin (BR-017)
+    blocked = "blocked"  # moderation or an admin blocked it; the author may appeal once
+
+
+def _public_state() -> Mapped[PublicState | None]:
+    return mapped_column(
+        Enum(PublicState, name="deck_public_state", values_callable=lambda e: [m.value for m in e])
+    )
+
+
 class Deck(Base):
     __tablename__ = "deck_decks"
     __table_args__ = (
         Index("ix_deck_decks_owner", "owner_id", "language"),
+        Index("ix_deck_decks_public", "language", "visibility", "public_state"),
         # One saved-words deck per learner and language, even when two first words are saved at once.
         Index(
             "uq_deck_decks_words",
@@ -47,6 +68,15 @@ class Deck(Base):
     title: Mapped[str] = mapped_column(String(80))
     description: Mapped[str | None] = mapped_column(String(300))
     active: Mapped[bool] = mapped_column(Boolean, default=True)  # its cards join the daily new cards
+    visibility: Mapped[Visibility] = mapped_column(
+        Enum(Visibility, name="deck_visibility", values_callable=lambda e: [m.value for m in e]),
+        default=Visibility.private,
+        server_default=Visibility.private.value,
+    )
+    public_state: Mapped[PublicState | None] = _public_state()  # of the title and description
+    block_category: Mapped[str | None] = mapped_column(String(32))
+    appealed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    source_deck_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # the public deck it was copied from
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
 
@@ -75,5 +105,8 @@ class DeckCard(Base):
         default=Register.neutral,
     )
     variety: Mapped[str | None] = mapped_column(String(16))  # e.g. en-US, en-GB
+    public_state: Mapped[PublicState | None] = _public_state()  # None while the deck is private
+    block_category: Mapped[str | None] = mapped_column(String(32))
+    appealed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)

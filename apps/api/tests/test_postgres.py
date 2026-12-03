@@ -7,6 +7,7 @@ They run when `TEST_DATABASE_URL` points at a throwaway database already migrate
 import asyncio
 import os
 import uuid
+from collections.abc import Sequence
 from typing import Any
 
 import fakeredis
@@ -17,6 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 import app.main  # noqa: F401  (loads every module's models into the metadata)
 from app.core.db import Base
 from app.modules.curriculum.models import Card, CardStatus, CardTranslation, Language, Level
+from app.modules.decks import service as decks
+from app.modules.decks.models import Deck, DeckCard, DeckKind
+from app.modules.moderation.service import Outcome
 from app.modules.srs import service as srs
 from app.modules.srs.models import CardState, Progress
 
@@ -129,3 +133,50 @@ def test_two_languages_at_once_still_release_five_new_cards_a_day(monkeypatch: p
     """BR-002 is per user and day, not per language: two requests racing on different languages used to read
     0 each and release 10."""
     assert asyncio.run(_today_in_two_languages_at_once(monkeypatch)) == 5
+
+
+class _AllowAll:
+    async def check_all(self, texts: Sequence[str]) -> list[Outcome | None]:
+        return [Outcome(True) for _ in texts]
+
+
+async def _publish_on_postgres() -> tuple[str, int]:
+    engine = create_async_engine(PG_URL)
+    maker = async_sessionmaker(engine, expire_on_commit=False)
+    owner = uuid.uuid4()
+    code = f"xd-{uuid.uuid4().hex[:6]}"
+    try:
+        async with maker() as db:
+            db.add(Language(code=code, name=code, target=True, native=False))
+            deck = Deck(id=uuid.uuid4(), owner_id=owner, language=code, kind=DeckKind.custom, title="Slang")
+            db.add(deck)
+            await db.flush()
+            db.add(
+                DeckCard(
+                    deck_id=deck.id,
+                    owner_id=owner,
+                    language=code,
+                    position=1,
+                    front="gonna",
+                    word_key="gonna",
+                    back="vou",
+                    example="I'm gonna go.",
+                    example_back="Vou.",
+                )
+            )
+            await db.commit()
+            out = await decks.publish(db, _AllowAll(), owner, deck.id)  # type: ignore[arg-type]
+            return str(out.deck.public_state), out.listed
+    finally:
+        async with maker() as db:
+            await db.execute(delete(DeckCard).where(DeckCard.owner_id == owner))
+            await db.execute(delete(Deck).where(Deck.owner_id == owner))
+            await db.execute(delete(Language).where(Language.code == code))
+            await db.commit()
+        await engine.dispose()
+
+
+def test_publish_writes_enum_states_by_executemany_on_postgres() -> None:
+    """The conditional executemany of moderation results binds enums and compares timestamptz values, which
+    SQLite stores as text."""
+    assert asyncio.run(_publish_on_postgres()) == ("listed", 1)

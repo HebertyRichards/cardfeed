@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.modules.decks.models import DeckKind, Register
+from app.modules.decks.models import DeckKind, PublicState, Register, Visibility
 
 Variety = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 
@@ -40,6 +40,10 @@ class DeckOut(BaseModel):
     active: bool
     card_count: int
     created_at: datetime
+    visibility: Visibility
+    public_state: PublicState | None  # of the title and description
+    block_category: str | None  # shown when blocked; never a score (BR-018)
+    appealed: bool
 
 
 class DecksOut(BaseModel):
@@ -88,6 +92,9 @@ class DeckCardOut(BaseModel):
     usage_note: str | None
     register: Register = Field()
     variety: str | None
+    public_state: PublicState | None = None
+    block_category: str | None = None
+    appealed: bool = False
 
 
 class DeckCardsOut(BaseModel):
@@ -101,3 +108,40 @@ class WordDraft(BaseModel):
     example: str = Field(min_length=1, max_length=500)
     example_translation: str = Field(min_length=1, max_length=500)
     usage_note: str | None = Field(default=None, max_length=300)
+
+
+class PublishOut(BaseModel):
+    """A public deck after a publish call: what other learners can see and what is still waiting."""
+
+    deck: DeckOut
+    listed: int
+    pending: int
+    flagged: int
+    blocked: int
+
+
+class PublicDeckOut(BaseModel):
+    deck_id: uuid.UUID
+    language: str
+    title: str
+    description: str | None
+    card_count: int  # listed cards only
+
+
+class PublicDecksOut(BaseModel):
+    decks: list[PublicDeckOut]
+
+
+class PublicCardOut(BaseModel):
+    front: str
+    back: str
+    example: str
+    example_back: str
+    usage_note: str | None
+    register: Register = Field()
+    variety: str | None
+
+
+class PublicCardsOut(BaseModel):
+    deck: PublicDeckOut
+    cards: list[PublicCardOut]
