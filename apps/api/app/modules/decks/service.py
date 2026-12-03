@@ -7,11 +7,11 @@ import re
 import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from typing import NamedTuple, cast
+from typing import Any, NamedTuple, cast
 
 from pydantic import ValidationError
 from redis.asyncio import Redis
-from sqlalchemy import Table, bindparam, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, CursorResult, Table, and_, bindparam, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +23,7 @@ from app.modules.curriculum import service as curriculum
 from app.modules.decks import review as ai_review
 from app.modules.decks.models import Deck, DeckKind, PublicState, Register, Verdict, Visibility
 from app.modules.decks.models import DeckCard as DeckCard  # re-exported: srs reads what cards_by_ids returns
+from app.modules.decks.schemas import CardDecisionIn as CardDecisionIn  # re-exported for the admin routes
 from app.modules.decks.schemas import (
     CardIn,
     CardPatchIn,
@@ -34,11 +35,14 @@ from app.modules.decks.schemas import (
     PublicCardsOut,
     PublicDeckOut,
     PublishOut,
+    QueueItemOut,
     WordDraft,
 )
-from app.modules.moderation.service import Moderator, Outcome
+from app.modules.decks.schemas import DecisionIn as DecisionIn  # re-exported for the admin routes
+from app.modules.decks.schemas import QueueOut as QueueOut  # re-exported for the admin routes
+from app.modules.moderation.service import Category, Moderator, Outcome
 
-# Starting points the owner can change (CONTEXT.md, BR-016); an unknown plan gets the Free numbers.
+# Starting points the owner can change (BR-016); an unknown plan gets the Free numbers.
 DECKS_PER_PLAN = {"free": 5, "vip": 50}
 CARDS_PER_DECK = 200
 WORDS_DECK_TITLE = "Saved words"  # screens show their own label for the words deck
@@ -465,6 +469,7 @@ async def delete_word_card(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.U
 def _reset(target: Deck | DeckCard) -> None:
     """Changed public text is checked again from scratch, with a fresh appeal (BR-016)."""
     target.public_state, target.block_category, target.appealed_at = PublicState.pending, None, None
+    target.decided_at = None
     if isinstance(target, DeckCard):
         target.flag_reason = None
 
@@ -687,7 +692,8 @@ async def unpublish(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID) ->
 
 
 def _appeal(target: Deck | DeckCard) -> None:
-    if target.public_state != PublicState.blocked or target.appealed_at is not None:
+    # One appeal, and none once an admin has ruled on the text (BR-018).
+    if target.public_state != PublicState.blocked or target.appealed_at or target.decided_at:
         raise AppError(ErrorCode.APPEAL_NOT_ALLOWED)
     target.appealed_at = utcnow()
 
@@ -846,3 +852,132 @@ async def dispute(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID) -> D
     card.review_disputed = True
     await db.commit()
     return card_out(card)
+
+
+def _in_queue(model: type[Deck] | type[DeckCard]) -> ColumnElement[bool]:
+    appealed = and_(
+        model.public_state == PublicState.blocked, model.appealed_at.is_not(None), model.decided_at.is_(None)
+    )
+    return or_(model.public_state == PublicState.flagged, appealed) if model is DeckCard else appealed
+
+
+async def admin_queue(db: AsyncSession, language: str | None, limit: int) -> QueueOut:
+    """Flagged public cards and appealed blocks, oldest first (BR-017, BR-018)."""
+    card_query = (
+        select(DeckCard, Deck.title)
+        .join(Deck, Deck.id == DeckCard.deck_id)
+        .where(_in_queue(DeckCard), Deck.visibility == Visibility.public)
+        .order_by(DeckCard.updated_at)
+        .limit(limit)
+    )
+    deck_query = (
+        select(Deck)
+        .where(_in_queue(Deck), Deck.visibility == Visibility.public)
+        .order_by(Deck.updated_at)
+        .limit(limit)
+    )
+    if language:
+        card_query = card_query.where(DeckCard.language == language)
+        deck_query = deck_query.where(Deck.language == language)
+    items = [
+        QueueItemOut(
+            kind="deck",
+            id=deck.id,
+            deck_id=deck.id,
+            deck_title=deck.title,
+            language=deck.language,
+            author_id=deck.owner_id,
+            reason="appeal",
+            version=deck.updated_at,
+            block_category=deck.block_category,
+            description=deck.description,
+        )
+        for deck in await db.scalars(deck_query)
+    ]
+    items += [
+        QueueItemOut(
+            kind="card",
+            id=card.id,
+            deck_id=card.deck_id,
+            deck_title=title,
+            language=card.language,
+            author_id=card.owner_id,
+            reason="appeal" if card.public_state == PublicState.blocked else card.flag_reason or "review",
+            version=card.updated_at,
+            block_category=card.block_category,
+            front=card.front,
+            back=card.back,
+            example=card.example,
+            example_back=card.example_back,
+            usage_note=card.usage_note,
+            register=card.register,
+            variety=card.variety,
+            review_verdict=card.review_verdict,
+            review_register=card.review_register,
+            review_suggestion=card.review_suggestion,
+            review_reason=card.review_reason,
+            review_disputed=card.review_disputed,
+        )
+        for card, title in await db.execute(card_query)
+    ]
+    items.sort(key=lambda item: item.version)
+    return QueueOut(items=items[:limit])
+
+
+def _decision(data: DecisionIn) -> dict[str, object]:
+    return {
+        "public_state": PublicState.listed if data.approve else PublicState.blocked,
+        "block_category": None if data.approve else (data.category or Category.other).value,
+        "decided_at": utcnow(),
+    }
+
+
+async def _rule(
+    db: AsyncSession,
+    model: type[Deck] | type[DeckCard],
+    target_id: uuid.UUID,
+    data: DecisionIn,
+    values: dict[str, object],
+) -> None:
+    """Writes a decision only on the text the admin saw, while it is still queued; else 409."""
+    try:
+        result = cast(
+            CursorResult[Any],
+            await db.execute(
+                update(model)
+                .where(model.id == target_id, model.updated_at == data.version, _in_queue(model))
+                .values(**_decision(data), **values)
+                .execution_options(synchronize_session=False)
+            ),
+        )
+    except IntegrityError as exc:
+        await db.rollback()
+        raise AppError(ErrorCode.CARD_EXISTS) from exc
+    if result.rowcount != 1:
+        raise AppError(ErrorCode.CONFLICT)
+
+
+async def decide_card(db: AsyncSession, card_id: uuid.UUID, data: CardDecisionIn) -> uuid.UUID:
+    """An admin lists, fixes and lists, or blocks a queued card (BR-017, BR-018), without committing: the
+    admin log joins the transaction. The author can't appeal it afterwards."""
+    card = await db.scalar(select(DeckCard).where(DeckCard.id == card_id))
+    if card is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    values: dict[str, object] = {"flag_reason": None}
+    if data.edit is not None:
+        fields = _card_texts(data.edit.model_dump(exclude_unset=True))
+        _check_card(str(fields.get("front", card.front)), str(fields.get("example", card.example)))
+        if "front" in fields:
+            fields["word_key"] = str(fields["front"]).casefold()
+        values |= fields | _review_fields(None)  # the review was of the old text
+    await _rule(db, DeckCard, card_id, data, values)
+    return card.owner_id
+
+
+async def decide_deck(db: AsyncSession, deck_id: uuid.UUID, data: DecisionIn) -> uuid.UUID:
+    """An admin rules on an appealed deck title and description; same rules as `decide_card`."""
+    owner = await db.scalar(select(Deck.owner_id).where(Deck.id == deck_id))
+    if owner is None:
+        raise AppError(ErrorCode.NOT_FOUND)
+    await _rule(db, Deck, deck_id, data, {})
+    return owner

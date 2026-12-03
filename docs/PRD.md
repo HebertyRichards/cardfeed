@@ -512,10 +512,11 @@ A requirement says what the product does and how to check it, never how it is bu
   - the first appeal of a block puts it in the admin queue; a second appeal of the same block is refused;
   - the payload sent to the provider holds the content text and no email, name or user id;
   - moderation handles English and Portuguese text;
-  - an email address or a phone number in a public text is blocked as personal data.
-- **Status:** built (step 4.3); todo: the profanity criterion by register (the provider has no profanity category,
-  so a profane word in a `neutral` card that targets nobody passes today), screens (step 4.6), admin queue for
-  appeals (step 4.7).
+  - an email address or a phone number in a public text is blocked as personal data;
+  - an admin's decision on a text, from an appeal or from the queue, is final: the author's appeal answers
+    `409 APPEAL_NOT_ALLOWED`.
+- **Status:** built (steps 4.3, 4.7); todo: the profanity criterion by register (the provider has no profanity
+  category, so a profane word in a `neutral` card that targets nobody passes today), screens (steps 4.6, 4.7).
 
 ### BR-019: Daily limits on AI text
 
@@ -586,8 +587,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - grant promotional audio credits (1 to 100, expiring in 1 to 90 days) with a reason (BR-008);
   - write, edit, publish and delete changelog entries; learners see only published ones.
 
-  Every courtesy, promo grant and changelog change is written to the action log with the admin, the target and,
-  where the action takes one, the reason, together with the change: a refused change leaves no log row. Every
+  Every courtesy, promo grant, changelog change and decision on a public deck text (BR-017, BR-018) is written to
+  the action log with the admin, the target and, where the action takes one, the reason, together with the
+  change: a refused change leaves no log row. Every
   answered AI call is logged with its tokens and cost, even when the answer was unusable.
 - **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI text
   cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.
@@ -652,7 +654,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | done |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
 | 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | todo |
-| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | todo |
+| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | API done; screen todo |
 
 ### 4.1 Official deck rename
 
@@ -706,6 +708,8 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 - An admin can publish, edit or drop a flagged card and accept or reject an appeal; each action writes one row to
   `GET /admin/actions`.
 - An accepted appeal makes the text visible; a rejected one keeps it hidden and allows no new appeal.
+- A decision sent for a text that changed or left the queue since the admin read it answers `409 CONFLICT` and
+  writes no log row.
 - Blocked by: nothing beyond 4.3 and 4.4.
 
 ### Before opening to other people

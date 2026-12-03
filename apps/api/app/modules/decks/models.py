@@ -84,6 +84,7 @@ class Deck(Base):
     public_state: Mapped[PublicState | None] = _public_state()  # of the title and description
     block_category: Mapped[str | None] = mapped_column(String(32))
     appealed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # an admin ruled on this text
     source_deck_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # the public deck it was copied from
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
@@ -116,6 +117,7 @@ class DeckCard(Base):
     public_state: Mapped[PublicState | None] = _public_state()  # None while the deck is private
     block_category: Mapped[str | None] = mapped_column(String(32))
     appealed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    decided_at: Mapped[datetime | None] = mapped_column(UTCDateTime)  # an admin ruled on this text
     # Last AI review (BR-017): advice on a private deck, the gate of a public card; untrusted text.
     review_verdict: Mapped[Verdict | None] = mapped_column(
         Enum(Verdict, name="deck_verdict", values_callable=lambda e: [m.value for m in e])

@@ -26,7 +26,7 @@ from app.core.redis import utils as kv
 from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chats_for_user
 from app.modules.decks.models import Register
 
-# Starting point the owner can change (CONTEXT.md, BR-017): reviews per learner and local day.
+# Starting point the owner can change (BR-019): reviews per learner and local day.
 REVIEWS_PER_DAY = {"free": 30, "vip": 200}
 CACHE_TTL = timedelta(days=30)
 MAX_TOKENS = 300

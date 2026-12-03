@@ -24,6 +24,8 @@ from app.modules.admin.schemas import (
     UserUsageOut,
 )
 from app.modules.auth.service import AdminUser, CurrentUser
+from app.modules.curriculum.service import LanguageCode
+from app.modules.decks.service import CardDecisionIn, DecisionIn, QueueOut
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 public_router = APIRouter(tags=["admin"])
@@ -180,3 +182,41 @@ async def delete_entry(entry_id: uuid.UUID, admin: AdminUser, db: Db) -> Respons
 )
 async def published(_: CurrentUser, db: Db) -> PublishedEntriesOut:
     return await service.published(db)
+
+
+@router.get(
+    "/decks/queue",
+    summary="Public deck queue",
+    description="Admin only. Public deck cards the AI review flagged or sampled (BR-017) and blocked "
+    "cards or decks whose author appealed (BR-018), oldest first, with the author id, the review and its "
+    "'I disagree'. Each item carries a `version` to send back with the decision.",
+)
+async def deck_queue(
+    _: AdminUser, db: Db, language: LanguageCode | None = None, limit: Limit = 50
+) -> QueueOut:
+    return await service.deck_queue(db, language, limit)
+
+
+@router.post(
+    "/decks/cards/{card_id}/decision",
+    status_code=204,
+    summary="Rule on a queued card",
+    description="Admin only. Lists the card (`approve`), optionally with the admin's `edit` of its text, or "
+    "blocks it with a category the author sees, who can't appeal it then. The reason goes to the action log. "
+    "409 when the card left the queue or changed after `version`.",
+)
+async def decide_deck_card(card_id: uuid.UUID, body: CardDecisionIn, admin: AdminUser, db: Db) -> Response:
+    await service.decide_deck_card(db, admin.id, card_id, body)
+    return Response(status_code=204)
+
+
+@router.post(
+    "/decks/{deck_id}/decision",
+    status_code=204,
+    summary="Rule on an appealed deck",
+    description="Admin only. Lists or keeps blocking the title and description of a deck whose author "
+    "appealed; same rules as the card decision.",
+)
+async def decide_deck(deck_id: uuid.UUID, body: DecisionIn, admin: AdminUser, db: Db) -> Response:
+    await service.decide_deck(db, admin.id, deck_id, body)
+    return Response(status_code=204)

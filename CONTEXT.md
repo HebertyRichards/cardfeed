@@ -240,8 +240,9 @@ The author's mark on an AI review verdict of their own deck card; an admin sees 
 _Avoid_: appeal, complaint.
 
 **Admin queue**:
-The list of items waiting for an admin: flagged official deck cards today, and later flagged public deck cards
-and appeals (step 4.7).
+The list of items waiting for an admin: flagged official deck cards, and public deck cards the AI review flagged
+or sampled plus blocked texts whose author appealed (`GET /admin/decks/queue`, BR-017, BR-018). An admin's
+decision on a public text is final.
 _Avoid_: inbox, backlog (taken by `docs/backlog.md`).
 
 ### Audio and quota
@@ -355,7 +356,8 @@ courtesy is logged as `courtesy_ended` but runs `billing.revoke`, which ends VIP
 _Avoid_: gift, bonus (both suggest a learner-facing promotion), trial.
 
 **Admin action log**:
-The record of every courtesy, promo grant and changelog change, with the admin, the target and the reason,
+The record of every courtesy, promo grant, changelog change and public deck text decision, with the admin, the
+target and the reason,
 written in the same transaction as the change (`AdminAction`, `admin_actions`, `ActionKind` in
 `apps/api/app/modules/admin/models.py`; BR-021).
 _Avoid_: audit log (AI usage is a separate log), history.

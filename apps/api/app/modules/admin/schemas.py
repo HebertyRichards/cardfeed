@@ -102,8 +102,13 @@ class ActionOut(BaseModel):
         "changelog_edited",
         "changelog_published",
         "changelog_deleted",
+        "deck_card_listed",
+        "deck_card_blocked",
+        "deck_listed",
+        "deck_blocked",
     ]
     target_email: str | None
+    target_content_id: uuid.UUID | None  # the public deck or deck card an admin ruled on
     reason: str | None
     until: datetime | None
 

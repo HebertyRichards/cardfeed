@@ -1,10 +1,11 @@
 import uuid
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from app.modules.decks.models import DeckKind, PublicState, Register, Verdict, Visibility
+from app.modules.moderation.service import Category
 
 Variety = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 
@@ -151,3 +152,63 @@ class PublicCardOut(BaseModel):
 class PublicCardsOut(BaseModel):
     deck: PublicDeckOut
     cards: list[PublicCardOut]
+
+
+class QueueItemOut(BaseModel):
+    """A public text waiting for an admin: a flagged card, or a blocked card or deck whose author appealed."""
+
+    kind: Literal["card", "deck"]
+    id: uuid.UUID
+    deck_id: uuid.UUID
+    deck_title: str
+    language: str
+    author_id: uuid.UUID
+    reason: Literal["review", "sample", "appeal"]
+    version: datetime  # send it back with the decision; a text edited since then answers 409
+    block_category: str | None
+    description: str | None = None
+    front: str | None = None
+    back: str | None = None
+    example: str | None = None
+    example_back: str | None = None
+    usage_note: str | None = None
+    register: Register | None = None
+    variety: str | None = None
+    review_verdict: Verdict | None = None
+    review_register: Register | None = None
+    review_suggestion: str | None = None
+    review_reason: str | None = None
+    review_disputed: bool = False
+
+
+class QueueOut(BaseModel):
+    items: list[QueueItemOut]
+
+
+class DecisionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    approve: bool
+    version: datetime
+    category: Category | None = None  # shown to the author when blocking; `other` when left out
+    reason: str = Field(min_length=1, max_length=500)  # for the admin action log only
+
+
+class CardEditIn(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    front: str | None = Field(default=None, min_length=1, max_length=80)
+    back: str | None = Field(default=None, min_length=1, max_length=200)
+    example: str | None = Field(default=None, min_length=1, max_length=500)
+    example_back: str | None = Field(default=None, min_length=1, max_length=500)
+    usage_note: str | None = Field(default=None, max_length=300)
+
+
+class CardDecisionIn(DecisionIn):
+    edit: CardEditIn | None = None  # the admin's fix of the text, listed with it
+
+    @model_validator(mode="after")
+    def _edit_only_when_listing(self) -> CardDecisionIn:
+        if self.edit is not None and not self.approve:
+            raise ValueError("edit only goes with approve")
+        return self
