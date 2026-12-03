@@ -186,20 +186,28 @@ export function DeckSummaryCard({
           </Button>
         ) : (
           <>
-            <Button
-              asChild
-              size="sm"
-              className="min-h-11"
-              disabled={disabled}
-            >
-              <Link
-                href={`/decks/${deck.deck_id}`}
+            {disabled ? (
+              <Button
+                type="button"
+                size="sm"
+                className="min-h-11"
+                disabled
                 data-testid={`deck-open-${deck.deck_id}`}
               >
                 <BookOpen className="size-4" aria-hidden="true" />
                 <span>{t("openEditor")}</span>
-              </Link>
-            </Button>
+              </Button>
+            ) : (
+              <Button asChild size="sm" className="min-h-11">
+                <Link
+                  href={`/decks/${deck.deck_id}`}
+                  data-testid={`deck-open-${deck.deck_id}`}
+                >
+                  <BookOpen className="size-4" aria-hidden="true" />
+                  <span>{t("openEditor")}</span>
+                </Link>
+              </Button>
+            )}
 
             <div className="flex items-center gap-1.5">
               {onEdit ? (

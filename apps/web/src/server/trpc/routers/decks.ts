@@ -23,7 +23,8 @@ import {
 import { mapApiErrorToTRPCError } from "../errors";
 import { createTRPCRouter, protectedProcedure } from "../init";
 
-const AI_CHECK_TIMEOUT_MS = 25_000;
+// Moderation (10 s) plus one AI review call with retries can take ~38 s.
+const AI_CHECK_TIMEOUT_MS = 60_000;
 const PUBLISH_TIMEOUT_MS = 60_000;
 
 export const decksRouter = createTRPCRouter({

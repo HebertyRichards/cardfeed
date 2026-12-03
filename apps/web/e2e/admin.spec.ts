@@ -847,13 +847,23 @@ test.describe("admin console and learner what's new", () => {
       // First approve hits 409 CONFLICT -> shows conflict banner and refreshes queue
       await page.getByTestId(`admin-queue-approve-${CARD_ID}`).click();
       await page.getByTestId("admin-decision-reason").fill("Valid usage");
+      const queueRefetch = page.waitForResponse(
+        (res) =>
+          res.request().method() === "GET" &&
+          getTrpcProcedures(res.url()).includes("admin.deckQueue") &&
+          res.status() === 200,
+      );
       await page.getByTestId("admin-decision-submit").click();
+      await queueRefetch;
       await expect(
         page.getByTestId("admin-deck-decision-dialog"),
       ).toBeHidden();
       await expect(
         page.getByTestId("admin-queue-conflict-banner"),
       ).toBeVisible();
+      await expect(
+        page.getByTestId(`admin-queue-item-${CARD_ID}`).locator("time"),
+      ).toHaveAttribute("datetime", REFRESHED_VERSION);
 
       // Edit-then-approve succeeds with refreshed version
       await page.getByTestId(`admin-queue-edit-approve-${CARD_ID}`).click();

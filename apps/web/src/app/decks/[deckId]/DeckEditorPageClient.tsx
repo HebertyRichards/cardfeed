@@ -218,6 +218,7 @@ export function DeckEditorPageClient({
         return;
       }
       setDeckFormErrorCode(code);
+      await refreshAll();
     }
   }
 
@@ -271,6 +272,7 @@ export function DeckEditorPageClient({
         return;
       }
       setCardFormError(tErrors(code));
+      await refreshAll();
     }
   }
 
@@ -549,7 +551,9 @@ export function DeckEditorPageClient({
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <h1 className="font-display text-2xl font-semibold tracking-tight text-card-foreground break-words">
-                      {deck.title}
+                      {deck.kind === "words"
+                        ? tDecks("savedWordsBadge")
+                        : deck.title}
                     </h1>
                     <Badge
                       variant={
