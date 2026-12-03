@@ -14,6 +14,7 @@ import {
 export function AdminCatalogAudioPanel({
   languages,
   language,
+  batchLanguage = null,
   level,
   running = false,
   stopping = false,
@@ -21,6 +22,7 @@ export function AdminCatalogAudioPanel({
   remaining = null,
   completed = false,
   stoppedByUser = false,
+  stalled = false,
   error = null,
   disabled = false,
   onLanguageChange,
@@ -30,6 +32,7 @@ export function AdminCatalogAudioPanel({
 }: {
   languages: readonly LanguageOut[];
   language: string;
+  batchLanguage?: string | null;
   level: Level;
   running?: boolean;
   stopping?: boolean;
@@ -37,6 +40,7 @@ export function AdminCatalogAudioPanel({
   remaining?: number | null;
   completed?: boolean;
   stoppedByUser?: boolean;
+  stalled?: boolean;
   error?: string | null;
   disabled?: boolean;
   onLanguageChange: (language: string) => void;
@@ -50,25 +54,43 @@ export function AdminCatalogAudioPanel({
   const languageId = useId();
   const levelId = useId();
 
+  const selectLanguage =
+    (running || completed) && batchLanguage ? batchLanguage : language;
+  const statusLanguage = batchLanguage ?? language;
+  const hasSelectedOption =
+    selectLanguage !== "" &&
+    languages.some((lang) => lang.code === selectLanguage);
+
   const showProgress =
-    running || remaining !== null || completed || stoppedByUser;
+    running || remaining !== null || completed || stoppedByUser || stalled;
 
   const progressText =
     completed && totalFilled === 0 && remaining === 0
-      ? t("alreadyComplete")
+      ? t("alreadyComplete", { language: statusLanguage })
       : completed
-        ? t("doneSummary", { filled: format.number(totalFilled) })
-        : stoppedByUser && !running && remaining !== null
-          ? t("stoppedSummary", {
+        ? t("doneSummary", {
+            language: statusLanguage,
+            filled: format.number(totalFilled),
+          })
+        : stalled && !running && remaining !== null
+          ? t("stalledSummary", {
+              language: statusLanguage,
               filled: format.number(totalFilled),
               remaining: format.number(remaining),
             })
-          : remaining !== null
-            ? t("progressSummary", {
+          : stoppedByUser && !running && remaining !== null
+            ? t("stoppedSummary", {
+                language: statusLanguage,
                 filled: format.number(totalFilled),
                 remaining: format.number(remaining),
               })
-            : t("running");
+            : remaining !== null
+              ? t("progressSummary", {
+                  language: statusLanguage,
+                  filled: format.number(totalFilled),
+                  remaining: format.number(remaining),
+                })
+              : t("running", { language: statusLanguage });
 
   return (
     <section
@@ -84,20 +106,25 @@ export function AdminCatalogAudioPanel({
             <Label htmlFor={languageId}>{t("languageLabel")}</Label>
             <select
               id={languageId}
-              value={language}
+              value={selectLanguage}
               disabled={disabled || running || languages.length === 0}
               data-testid="catalog-audio-language-select"
               onChange={(event) => onLanguageChange(event.target.value)}
               className="h-12 w-full rounded-md border border-input bg-card px-3 text-base text-foreground focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50"
             >
-              {languages.length === 0 ? (
+              {languages.length === 0 && !selectLanguage ? (
                 <option value="">—</option>
               ) : (
-                languages.map((lang) => (
-                  <option key={lang.code} value={lang.code}>
-                    {lang.code} — {lang.name}
-                  </option>
-                ))
+                <>
+                  {!hasSelectedOption && selectLanguage ? (
+                    <option value={selectLanguage}>{selectLanguage}</option>
+                  ) : null}
+                  {languages.map((lang) => (
+                    <option key={lang.code} value={lang.code}>
+                      {lang.code} — {lang.name}
+                    </option>
+                  ))}
+                </>
               )}
             </select>
           </div>
@@ -138,6 +165,11 @@ export function AdminCatalogAudioPanel({
                 className="size-4 shrink-0 text-success-text"
                 aria-hidden="true"
               />
+            ) : stalled ? (
+              <AlertCircle
+                className="size-4 shrink-0 text-warning-text"
+                aria-hidden="true"
+              />
             ) : null}
             <span>{progressText}</span>
           </div>
@@ -161,13 +193,13 @@ export function AdminCatalogAudioPanel({
           {!running ? (
             <Button
               type="button"
-              disabled={disabled}
+              disabled={disabled || languages.length === 0}
               data-testid="catalog-audio-start-button"
               onClick={onStart}
               className="min-h-12 w-full sm:w-auto"
             >
               <Volume2 className="size-4" aria-hidden="true" />
-              <span>{t("start")}</span>
+              <span>{stalled || stoppedByUser ? t("resume") : t("start")}</span>
             </Button>
           ) : (
             <Button

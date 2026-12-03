@@ -36,4 +36,24 @@ describe("useAudioPlayerStore", () => {
     store.getState().stopAll();
     expect(store.getState().activeId).toBeNull();
   });
+
+  it("increments playSequence only when playback starts", () => {
+    const store = useAudioPlayerStore;
+    const initial = store.getState().playSequence;
+
+    store.getState().play("card-post:1");
+    expect(store.getState().playSequence).toBe(initial + 1);
+
+    store.getState().pause("card-post:1");
+    expect(store.getState().playSequence).toBe(initial + 1);
+
+    store.getState().toggle("card-post:2");
+    expect(store.getState().playSequence).toBe(initial + 2);
+
+    store.getState().toggle("card-post:2");
+    expect(store.getState().playSequence).toBe(initial + 2);
+
+    store.getState().stopAll();
+    expect(store.getState().playSequence).toBe(initial + 2);
+  });
 });

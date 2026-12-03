@@ -135,8 +135,10 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const [bandsLanguage, setBandsLanguage] = useState("en-US");
   const [bandDraft, setBandDraft] = useState<{
     language: string;
+    revision: number;
     values: Record<Level, string>;
   } | null>(null);
+  const bandDraftRevisionRef = useRef(0);
   const [bandsError, setBandsError] = useState<string | null>(null);
 
   // Import CSV form state
@@ -160,12 +162,16 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   // Catalog audio fill state
   const [audioLanguage, setAudioLanguage] = useState("en-US");
   const [audioLevel, setAudioLevel] = useState<Level>("A1");
+  const [audioBatchLanguage, setAudioBatchLanguage] = useState<string | null>(
+    null,
+  );
   const [audioRunning, setAudioRunning] = useState(false);
   const [audioStopping, setAudioStopping] = useState(false);
   const [audioTotalFilled, setAudioTotalFilled] = useState(0);
   const [audioRemaining, setAudioRemaining] = useState<number | null>(null);
   const [audioCompleted, setAudioCompleted] = useState(false);
   const [audioStoppedByUser, setAudioStoppedByUser] = useState(false);
+  const [audioStalled, setAudioStalled] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
   const audioRunningRef = useRef(false);
 
@@ -371,20 +377,30 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
       return;
     }
 
+    const submittedLanguage = effectiveBandsLanguage;
+    const submittedRevision =
+      bandDraft?.language === submittedLanguage ? bandDraft.revision : null;
+
     setBandsError(null);
     try {
       const saved = await setBandsMutation.mutateAsync({
-        language: effectiveBandsLanguage,
+        language: submittedLanguage,
         bands: parsed.data,
       });
       queryClient.setQueryData(
-        trpc.curriculum.bands.queryKey({ language: effectiveBandsLanguage }),
+        trpc.curriculum.bands.queryKey({ language: submittedLanguage }),
         saved,
       );
-      setBandDraft(null);
+      setBandDraft((prev) =>
+        prev &&
+        prev.language === submittedLanguage &&
+        prev.revision === submittedRevision
+          ? null
+          : prev,
+      );
       showToast(
         "success",
-        t("bands.savedToast", { language: effectiveBandsLanguage }),
+        t("bands.savedToast", { language: submittedLanguage }),
       );
     } catch (error: unknown) {
       setBandsError(formatError(error));
@@ -583,13 +599,16 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   async function handleStartCatalogAudio() {
     if (audioRunningRef.current || !effectiveAudioLanguage) return;
     const languageToFill = effectiveAudioLanguage;
+    const levelToFill = audioLevel;
     audioRunningRef.current = true;
+    setAudioBatchLanguage(languageToFill);
     setAudioRunning(true);
     setAudioStopping(false);
     setAudioTotalFilled(0);
     setAudioRemaining(null);
     setAudioCompleted(false);
     setAudioStoppedByUser(false);
+    setAudioStalled(false);
     setAudioError(null);
 
     let accumulated = 0;
@@ -597,13 +616,17 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
       while (audioRunningRef.current) {
         const result = await fillCatalogAudioMutation.mutateAsync({
           language: languageToFill,
-          level: audioLevel,
+          level: levelToFill,
         });
         accumulated += result.filled;
         setAudioTotalFilled(accumulated);
         setAudioRemaining(result.remaining);
-        if (result.remaining === 0 || result.filled === 0) {
+        if (result.remaining === 0) {
           setAudioCompleted(true);
+          break;
+        }
+        if (result.filled === 0) {
+          setAudioStalled(true);
           break;
         }
       }
@@ -816,6 +839,30 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
               >
                 <Skeleton className="h-36 w-full rounded-xl" />
                 <Skeleton className="h-36 w-full rounded-xl" />
+              </div>
+            ) : languagesQuery.isError ? (
+              <div
+                role="alert"
+                className="rounded-xl border border-destructive/40 bg-card p-6 text-center shadow-xs"
+              >
+                <div className="mx-auto flex size-11 items-center justify-center rounded-full bg-danger-soft text-danger-text">
+                  <AlertCircle className="size-5" aria-hidden="true" />
+                </div>
+                <h2 className="mt-3 text-base font-semibold text-foreground">
+                  {t("languages.errorTitle")}
+                </h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {formatError(languagesQuery.error)}
+                </p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void languagesQuery.refetch()}
+                  className="mt-4 min-h-12"
+                >
+                  <RefreshCw className="size-4" aria-hidden="true" />
+                  <span>{t("languages.retry")}</span>
+                </Button>
               </div>
             ) : !hasCardsLanguages ? (
               <div className="rounded-xl border border-border bg-card p-6 text-center shadow-xs">
@@ -1125,6 +1172,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
               <AdminCatalogAudioPanel
                 languages={targetLanguages}
                 language={effectiveAudioLanguage ?? ""}
+                batchLanguage={audioBatchLanguage}
                 level={audioLevel}
                 disabled={effectiveAudioLanguage === null}
                 running={audioRunning}
@@ -1133,22 +1181,27 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 remaining={audioRemaining}
                 completed={audioCompleted}
                 stoppedByUser={audioStoppedByUser}
+                stalled={audioStalled}
                 error={audioError}
                 onLanguageChange={(next) => {
                   setAudioLanguage(next);
+                  setAudioBatchLanguage(null);
                   setAudioError(null);
                   setAudioRemaining(null);
                   setAudioTotalFilled(0);
                   setAudioCompleted(false);
                   setAudioStoppedByUser(false);
+                  setAudioStalled(false);
                 }}
                 onLevelChange={(next) => {
                   setAudioLevel(next);
+                  setAudioBatchLanguage(null);
                   setAudioError(null);
                   setAudioRemaining(null);
                   setAudioTotalFilled(0);
                   setAudioCompleted(false);
                   setAudioStoppedByUser(false);
+                  setAudioStalled(false);
                 }}
                 onStart={() => void handleStartCatalogAudio()}
                 onStop={handleStopCatalogAudio}
@@ -1411,13 +1464,20 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                           onChange={(event) => {
                             if (!effectiveBandsLanguage) return;
                             const nextValue = event.target.value;
-                            setBandDraft({
+                            const nextRevision =
+                              bandDraftRevisionRef.current + 1;
+                            bandDraftRevisionRef.current = nextRevision;
+                            setBandDraft((prev) => ({
                               language: effectiveBandsLanguage,
+                              revision: nextRevision,
                               values: {
-                                ...bandInputs,
+                                ...(prev &&
+                                prev.language === effectiveBandsLanguage
+                                  ? prev.values
+                                  : bandInputs),
                                 [level]: nextValue,
                               },
-                            });
+                            }));
                           }}
                           className="h-12 font-mono text-base tabular-nums md:text-base"
                         />

@@ -811,13 +811,15 @@
         "languageLabel": "Idioma objetivo",
         "levelLabel": "Nivel",
         "start": "Generar audio",
-        "running": "Generando audio...",
+        "resume": "Reanudar",
+        "running": "Generando audio para {language}...",
         "stop": "Detener",
         "stopping": "Deteniendo tras el lote actual...",
-        "progressSummary": "{filled} generados, {remaining} restantes.",
-        "doneSummary": "Listo: {filled} generados, 0 restantes.",
-        "alreadyComplete": "Todos los cards publicados de este nivel ya tienen audio.",
-        "stoppedSummary": "Detenido por el admin: {filled} generados, {remaining} restantes."
+        "progressSummary": "{language}: {filled} generados, {remaining} restantes.",
+        "doneSummary": "{language} completado: {filled} generados, 0 restantes.",
+        "alreadyComplete": "Todos los cards publicados de {language} en este nivel ya tienen audio.",
+        "stoppedSummary": "{language} detenido por el admin: {filled} generados, {remaining} restantes.",
+        "stalledSummary": "{language} detenido sin avance: {filled} generados, {remaining} aún sin audio."
       },
       "cards": {
         "title": "Cards del nivel",

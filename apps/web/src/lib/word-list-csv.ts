@@ -12,6 +12,7 @@ function splitCsvRow(line: string, delimiter: "," | ";"): string[] | null {
   const fields: string[] = [];
   let current = "";
   let inQuotes = false;
+  let quotedClosed = false;
 
   for (let i = 0; i < line.length; i += 1) {
     const ch = line[i]!;
@@ -22,15 +23,25 @@ function splitCsvRow(line: string, delimiter: "," | ";"): string[] | null {
           i += 1;
         } else {
           inQuotes = false;
+          quotedClosed = true;
         }
       } else {
         current += ch;
       }
-    } else if (ch === '"') {
-      inQuotes = true;
     } else if (ch === delimiter) {
       fields.push(current.trim());
       current = "";
+      quotedClosed = false;
+    } else if (quotedClosed) {
+      if (!/\s/.test(ch)) {
+        return null;
+      }
+    } else if (ch === '"') {
+      if (current.trim().length > 0) {
+        return null;
+      }
+      current = "";
+      inQuotes = true;
     } else {
       current += ch;
     }

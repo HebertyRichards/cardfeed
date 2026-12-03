@@ -20,3 +20,19 @@ export function isTutorReplyAudioPlayable(
       nowMs < audio.expiresAtMs - TUTOR_AUDIO_EXPIRY_BUFFER_MS)
   );
 }
+
+export function shouldAutoPlayTutorReply({
+  requestToken,
+  currentToken,
+  startPlaySequence,
+  currentPlaySequence,
+}: {
+  requestToken: number;
+  currentToken: number;
+  startPlaySequence: number;
+  currentPlaySequence: number;
+}): boolean {
+  return (
+    currentToken === requestToken && currentPlaySequence === startPlaySequence
+  );
+}

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   isTutorReplyAudioPlayable,
+  shouldAutoPlayTutorReply,
   TUTOR_AUDIO_EXPIRY_BUFFER_MS,
 } from "./tutor-audio";
 
@@ -57,5 +58,36 @@ describe("isTutorReplyAudioPlayable", () => {
       isTutorReplyAudioPlayable({ status: "error", error: "fail" }, now),
     ).toBe(false);
     expect(isTutorReplyAudioPlayable(undefined, now)).toBe(false);
+  });
+});
+
+describe("shouldAutoPlayTutorReply", () => {
+  it("plays only when the tutor selection is still current and no other playback started", () => {
+    expect(
+      shouldAutoPlayTutorReply({
+        requestToken: 2,
+        currentToken: 2,
+        startPlaySequence: 5,
+        currentPlaySequence: 5,
+      }),
+    ).toBe(true);
+
+    expect(
+      shouldAutoPlayTutorReply({
+        requestToken: 2,
+        currentToken: 3,
+        startPlaySequence: 5,
+        currentPlaySequence: 5,
+      }),
+    ).toBe(false);
+
+    expect(
+      shouldAutoPlayTutorReply({
+        requestToken: 2,
+        currentToken: 2,
+        startPlaySequence: 5,
+        currentPlaySequence: 6,
+      }),
+    ).toBe(false);
   });
 });

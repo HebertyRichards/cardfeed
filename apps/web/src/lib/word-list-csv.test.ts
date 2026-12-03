@@ -70,6 +70,24 @@ describe("parseWordListCsv", () => {
     });
   });
 
+  it("rejects quotes after unquoted content or trailing text after a closing quote while allowing quoted fields", () => {
+    const csv = [
+      '"10",hello',
+      '1,he"ll"o',
+      '2,"hello"extra',
+      '3, "valid"',
+    ].join("\n");
+
+    expect(parseWordListCsv(csv)).toEqual({
+      words: [
+        { rank: 10, word: "hello" },
+        { rank: 3, word: "valid" },
+      ],
+      invalidLines: [2, 3],
+      truncated: false,
+    });
+  });
+
   it("truncates to MAX_IMPORT_WORDS when CSV has more rows than allowed", () => {
     const rows = Array.from(
       { length: MAX_IMPORT_WORDS + 5 },
