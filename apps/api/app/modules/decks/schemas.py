@@ -203,6 +203,13 @@ class CardEditIn(BaseModel):
     example_back: str | None = Field(default=None, min_length=1, max_length=500)
     usage_note: str | None = Field(default=None, max_length=300)
 
+    @field_validator("front", "back", "example", "example_back")
+    @classmethod
+    def reject_null(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("can't be null")
+        return value
+
 
 class CardDecisionIn(DecisionIn):
     edit: CardEditIn | None = None  # the admin's fix of the text, listed with it

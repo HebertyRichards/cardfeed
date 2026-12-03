@@ -97,6 +97,8 @@ def test_an_admin_can_fix_a_card_before_listing_it(api: TestClient, db_url: str)
     assert refused.json()["error"]["code"] == "CARD_CHECK_FAILED"
     blocking = decide(api, admin, item, approve=False, edit={"back": "vou"})
     assert blocking.json()["error"]["code"] == "VALIDATION_ERROR"
+    nulled = decide(api, admin, item, approve=True, edit={"back": None})
+    assert nulled.json()["error"]["code"] == "VALIDATION_ERROR"
 
     fixed = decide(api, admin, item, approve=True, edit={"example": "I'm gonna call you, ok?"})
     assert fixed.status_code == 204
@@ -170,6 +172,10 @@ def test_a_rejected_appeal_keeps_the_deck_hidden_and_allows_no_new_appeal(
     assert queued(api, admin) == []
     again = api.post(f"/decks/{deck['deck_id']}/appeal", headers=ana)
     assert again.json()["error"]["code"] == "APPEAL_NOT_ALLOWED"
+    same = api.patch(f"/decks/{deck['deck_id']}", json={"title": "Series slang"}, headers=ana)
+    assert same.json()["public_state"] == "blocked"
+    after_same = api.post(f"/decks/{deck['deck_id']}/appeal", headers=ana)
+    assert after_same.json()["error"]["code"] == "APPEAL_NOT_ALLOWED"
     bia = learner(api, db_url, "bia@example.com")
     assert api.get("/decks/public/en-US", headers=bia).json()["decks"] == []
     [action] = api.get("/admin/actions", headers=admin).json()["actions"]
@@ -183,7 +189,36 @@ def test_a_decision_on_text_changed_since_the_admin_read_it_is_refused(api: Test
     use_reviewer(api, says("unsure"))
     api.patch(f"/decks/cards/{card['card_id']}", json={"back": "vou mesmo"}, headers=ana)
     assert decide(api, admin, item, approve=True).json()["error"]["code"] == "CONFLICT"
+    bad_fix = decide(api, admin, item, approve=True, edit={"example": "No word here."})
+    assert bad_fix.json()["error"]["code"] == "CONFLICT"
     [fresh] = queued(api, admin)
     assert decide(api, admin, fresh, approve=True).status_code == 204
     assert decide(api, admin, fresh, approve=True).json()["error"]["code"] == "CONFLICT"
     assert len(api.get("/admin/actions", headers=admin).json()["actions"]) == 1
+
+
+def test_a_decision_stays_while_the_text_stays_the_same(api: TestClient, db_url: str) -> None:
+    ana, deck_id, card = flagged_card(api, db_url)
+    bia = learner(api, db_url, "bia@example.com")
+    admin = boss(api, db_url)
+    [item] = queued(api, admin)
+    assert decide(api, admin, item, approve=False, category="spam").status_code == 204
+
+    same = api.patch(
+        f"/decks/cards/{card['card_id']}", json={"front": "gonna", "back": card["back"]}, headers=ana
+    )
+    assert (same.json()["public_state"], same.json()["block_category"]) == ("blocked", "spam")
+    assert api.post(f"/decks/{deck_id}/unpublish", headers=ana).status_code == 200
+    assert api.post(f"/decks/{deck_id}/publish", headers=ana).status_code == 200
+
+    mine = next(
+        c for c in api.get(f"/decks/{deck_id}/cards", headers=ana).json()["cards"] if c["front"] == "gonna"
+    )
+    assert (mine["public_state"], mine["block_category"]) == ("blocked", "spam")
+    appeal = api.post(f"/decks/cards/{card['card_id']}/appeal", headers=ana)
+    assert appeal.json()["error"]["code"] == "APPEAL_NOT_ALLOWED"
+    assert "gonna" not in shown(api, bia, deck_id)
+    assert queued(api, admin) == []
+
+    edited = api.patch(f"/decks/cards/{card['card_id']}", json={"back": "vou mesmo"}, headers=ana).json()
+    assert edited["public_state"] == "listed"  # new text, checked from scratch

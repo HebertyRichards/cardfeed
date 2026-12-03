@@ -162,6 +162,15 @@ def test_server_checks_run_before_saving(
     assert api.get(f"/decks/{deck['deck_id']}/cards", headers=headers).json()["cards"] == []
 
 
+def test_a_word_too_long_once_casefolded_is_refused(api: TestClient, db_url: str) -> None:
+    add_published(db_url, Level.A1, 6)
+    headers = learner(api, db_url)
+    deck = new_deck(api, headers)
+    resp = api.post(f"/decks/{deck['deck_id']}/cards", json=card("ß" * 41), headers=headers)  # "ss" * 41
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
+    assert api.get(f"/decks/{deck['deck_id']}/cards", headers=headers).json()["cards"] == []
+
+
 def test_a_word_twice_in_a_deck_is_refused(api: TestClient, db_url: str) -> None:
     add_published(db_url, Level.A1, 6)
     headers = learner(api, db_url)

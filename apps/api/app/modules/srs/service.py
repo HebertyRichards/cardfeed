@@ -165,6 +165,7 @@ async def _release_new_cards(
     official = official[: free - len(own)]
     if len(own) + len(official) < free:  # the official level ran out: own decks fill the rest
         own = await decks.next_cards(db, user_id, language, own_seen, free - len(official))
+    own = await decks.lock_cards(db, user_id, own)  # a card deleted meanwhile is left out
     if not own and not official:
         return released.total
     if not await _take_slots(db, user_id, today, released, len(official), len(own)):

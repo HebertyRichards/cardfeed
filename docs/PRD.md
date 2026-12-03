@@ -514,7 +514,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - moderation handles English and Portuguese text;
   - an email address or a phone number in a public text is blocked as personal data;
   - an admin's decision on a text, from an appeal or from the queue, is final: the author's appeal answers
-    `409 APPEAL_NOT_ALLOWED`.
+    `409 APPEAL_NOT_ALLOWED`;
+  - the decision stays with the text: saving it unchanged, or making the deck private and public again, keeps it;
+    only a changed text is checked again.
 - **Status:** built (steps 4.3, 4.6, 4.7); todo: the profanity criterion by register (the provider has no profanity
   category, so a profane word in a `neutral` card that targets nobody passes today).
 
