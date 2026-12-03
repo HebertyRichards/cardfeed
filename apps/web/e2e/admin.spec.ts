@@ -189,6 +189,19 @@ test.describe("admin console and learner what's new", () => {
       });
       await setSessionCookie(context, "e2e-admin-session");
 
+      const OTHER_USER_ID = "11111111-1111-4111-8111-111111111112";
+      const otherUserRecord = {
+        id: OTHER_USER_ID,
+        email: "other@example.com",
+        role: "user",
+        email_verified: true,
+        created_at: "2026-10-02T10:00:00Z",
+        plan: "free",
+        status: "active",
+        current_period_end: null as string | null,
+        levels: [{ language: "en-US", level: "A1" }],
+      };
+
       let learnerRecord = {
         id: LEARNER_ID,
         email: "learner@example.com",
@@ -202,6 +215,7 @@ test.describe("admin console and learner what's new", () => {
       };
 
       const grantedPayloads: unknown[] = [];
+      const userSearchInputs: Array<{ q?: string } | undefined> = [];
 
       await page.route("**/api/trpc/**", async (route) => {
         const url = route.request().url();
@@ -239,11 +253,13 @@ test.describe("admin console and learner what's new", () => {
             | { q?: string; user_id?: string }
             | undefined;
           if (proc === "admin.users") {
+            userSearchInputs.push(input);
             const q = input?.q?.toLowerCase() ?? "";
-            const users =
-              !q || learnerRecord.email.toLowerCase().includes(q)
-                ? [learnerRecord]
-                : [];
+            const users = !q
+              ? [otherUserRecord]
+              : [otherUserRecord, learnerRecord].filter((u) =>
+                  u.email.toLowerCase().includes(q),
+                );
             return { users };
           }
           if (proc === "admin.userDetail") {
@@ -282,6 +298,13 @@ test.describe("admin console and learner what's new", () => {
       assertSecurityHeaders(response);
       await assertNoHorizontalOverflow(page);
 
+      await expect(
+        page.getByTestId(`admin-user-row-${OTHER_USER_ID}`),
+      ).toContainText("other@example.com");
+      await expect(
+        page.getByTestId(`admin-user-row-${LEARNER_ID}`),
+      ).toHaveCount(0);
+
       const searchInput = page.getByTestId("admin-user-search-input");
       const searchFontSize = await searchInput.evaluate(
         (el) => getComputedStyle(el).fontSize,
@@ -293,6 +316,12 @@ test.describe("admin console and learner what's new", () => {
 
       const userRow = page.getByTestId(`admin-user-row-${LEARNER_ID}`);
       await expect(userRow).toContainText("learner@example.com");
+      await expect(
+        page.getByTestId(`admin-user-row-${OTHER_USER_ID}`),
+      ).toHaveCount(0);
+      expect(userSearchInputs.some((entry) => entry?.q === "learner")).toBe(
+        true,
+      );
       await userRow.click();
 
       const detail = page.getByTestId("admin-user-detail");

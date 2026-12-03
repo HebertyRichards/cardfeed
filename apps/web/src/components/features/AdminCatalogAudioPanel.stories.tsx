@@ -42,12 +42,28 @@ export const Completed: Story = {
   },
 };
 
+export const Stalled: Story = {
+  args: {
+    running: false,
+    totalFilled: 10,
+    remaining: 15,
+    stalled: true,
+  },
+};
+
 export const ErrorState: Story = {
   args: {
     running: false,
     totalFilled: 10,
     remaining: 25,
     error: "O áudio está indisponível no momento. Tente novamente mais tarde.",
+  },
+};
+
+export const Empty: Story = {
+  args: {
+    languages: [],
+    language: "",
   },
 };
 

@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiDateTime } from "@/i18n/format";
 import { extractSafeErrorCode } from "@/lib/errors";
@@ -77,8 +78,14 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [userUsageDays, setUserUsageDays] = useState<7 | 30 | 90>(30);
-  const [grantError, setGrantError] = useState<string | null>(null);
-  const [promoError, setPromoError] = useState<string | null>(null);
+  const [grantError, setGrantError] = useState<{
+    userId: string;
+    message: string;
+  } | null>(null);
+  const [promoError, setPromoError] = useState<{
+    userId: string;
+    message: string;
+  } | null>(null);
   const [endCourtesyOpen, setEndCourtesyOpen] = useState(false);
   const [endCourtesyError, setEndCourtesyError] = useState<string | null>(null);
 
@@ -202,15 +209,16 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
 
   async function handleGrantCourtesy(days: number, reason: string) {
     if (!selectedUserId) return;
+    const targetUserId = selectedUserId;
     setGrantError(null);
     try {
       const updated = await grantCourtesyMutation.mutateAsync({
-        user_id: selectedUserId,
+        user_id: targetUserId,
         days,
         reason,
       });
       queryClient.setQueryData(
-        trpc.admin.userDetail.queryKey({ user_id: selectedUserId }),
+        trpc.admin.userDetail.queryKey({ user_id: targetUserId }),
         updated,
       );
       showToast("success", t("users.courtesy.grantedToast"));
@@ -221,7 +229,7 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
         }),
       ]);
     } catch (error: unknown) {
-      setGrantError(formatError(error));
+      setGrantError({ userId: targetUserId, message: formatError(error) });
     }
   }
 
@@ -231,10 +239,11 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
     reason: string,
   ): Promise<boolean> {
     if (!selectedUserId) return false;
+    const targetUserId = selectedUserId;
     setPromoError(null);
     try {
       await grantPromoMutation.mutateAsync({
-        user_id: selectedUserId,
+        user_id: targetUserId,
         credits,
         days,
         reason,
@@ -245,7 +254,7 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
       });
       return true;
     } catch (error: unknown) {
-      setPromoError(formatError(error));
+      setPromoError({ userId: targetUserId, message: formatError(error) });
       return false;
     }
   }
@@ -440,41 +449,32 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
           <p className="text-sm text-muted-foreground">{t("subheading")}</p>
         </div>
 
-        <div
-          role="tablist"
-          aria-label={t("heading")}
-          className="flex flex-wrap gap-2 border-b border-border pb-3"
+        <Tabs
+          value={activeTab}
+          onValueChange={(value) => setActiveTab(value as ConsoleTab)}
         >
-          {(
-            [
-              { id: "users", label: t("tabs.users"), Icon: Users },
-              { id: "aiUsage", label: t("tabs.aiUsage"), Icon: BarChart3 },
-              { id: "actions", label: t("tabs.actions"), Icon: Activity },
-              { id: "changelog", label: t("tabs.changelog"), Icon: Megaphone },
-            ] as const
-          ).map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              role="tab"
-              aria-selected={activeTab === id}
-              data-testid={`admin-console-tab-${id}`}
-              onClick={() => setActiveTab(id)}
-              className={cn(
-                "inline-flex min-h-12 cursor-pointer items-center gap-2 rounded-lg px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                activeTab === id
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "border border-border bg-card text-foreground hover:bg-secondary",
-              )}
-            >
-              <Icon className="size-4" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
-        </div>
+          <TabsList aria-label={t("heading")}>
+            {(
+              [
+                { id: "users", label: t("tabs.users"), Icon: Users },
+                { id: "aiUsage", label: t("tabs.aiUsage"), Icon: BarChart3 },
+                { id: "actions", label: t("tabs.actions"), Icon: Activity },
+                { id: "changelog", label: t("tabs.changelog"), Icon: Megaphone },
+              ] as const
+            ).map(({ id, label, Icon }) => (
+              <TabsTrigger
+                key={id}
+                value={id}
+                data-testid={`admin-console-tab-${id}`}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                <span>{label}</span>
+              </TabsTrigger>
+            ))}
+          </TabsList>
 
-        {activeTab === "users" ? (
-          <div className="grid gap-5 lg:grid-cols-12">
+          <TabsContent value="users">
+            <div className="grid gap-5 lg:grid-cols-12">
             <section className="space-y-4 lg:col-span-5">
               <form
                 onSubmit={handleSearchSubmit}
@@ -637,9 +637,17 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
                     : null
                 }
                 grantSubmitting={grantCourtesyMutation.isPending}
-                grantError={grantError}
+                grantError={
+                  grantError?.userId === selectedUserId
+                    ? grantError.message
+                    : null
+                }
                 promoSubmitting={grantPromoMutation.isPending}
-                promoError={promoError}
+                promoError={
+                  promoError?.userId === selectedUserId
+                    ? promoError.message
+                    : null
+                }
                 onRetryUser={() => void userDetailQuery.refetch()}
                 onRetryUsage={() => void userAiUsageQuery.refetch()}
                 onUsageDaysChange={setUserUsageDays}
@@ -653,30 +661,30 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
                 }}
               />
             </div>
-          </div>
-        ) : null}
+            </div>
+          </TabsContent>
 
-        {activeTab === "aiUsage" ? (
-          <AdminAiUsageOverview
-            data={aiUsageOverviewQuery.data ?? null}
-            days={overviewDays}
-            loading={aiUsageOverviewQuery.isPending}
-            error={
-              aiUsageOverviewQuery.isError
-                ? formatError(aiUsageOverviewQuery.error)
-                : null
-            }
-            onDaysChange={setOverviewDays}
-            onRetry={() => void aiUsageOverviewQuery.refetch()}
-            onInspectUser={(userId) => {
-              handleSelectUser(userId);
-              setActiveTab("users");
-            }}
-          />
-        ) : null}
+          <TabsContent value="aiUsage">
+            <AdminAiUsageOverview
+              data={aiUsageOverviewQuery.data ?? null}
+              days={overviewDays}
+              loading={aiUsageOverviewQuery.isPending}
+              error={
+                aiUsageOverviewQuery.isError
+                  ? formatError(aiUsageOverviewQuery.error)
+                  : null
+              }
+              onDaysChange={setOverviewDays}
+              onRetry={() => void aiUsageOverviewQuery.refetch()}
+              onInspectUser={(userId) => {
+                handleSelectUser(userId);
+                setActiveTab("users");
+              }}
+            />
+          </TabsContent>
 
-        {activeTab === "actions" ? (
-          <section className="space-y-4" aria-label={t("actions.title")}>
+          <TabsContent value="actions">
+            <section className="space-y-4" aria-label={t("actions.title")}>
             <div className="rounded-xl border border-border bg-card p-5 shadow-xs">
               <h2 className="text-lg font-semibold text-foreground">
                 {t("actions.title")}
@@ -848,10 +856,10 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
               </>
             )}
           </section>
-        ) : null}
+          </TabsContent>
 
-        {activeTab === "changelog" ? (
-          <section className="space-y-4" aria-label={t("changelog.title")}>
+          <TabsContent value="changelog">
+            <section className="space-y-4" aria-label={t("changelog.title")}>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-5 shadow-xs">
               <div className="space-y-1">
                 <h2 className="text-lg font-semibold text-foreground">
@@ -1025,7 +1033,8 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
               </ul>
             )}
           </section>
-        ) : null}
+          </TabsContent>
+        </Tabs>
       </main>
 
       <AdminConfirmDialog

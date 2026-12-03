@@ -811,13 +811,15 @@
         "languageLabel": "Target language",
         "levelLabel": "Level",
         "start": "Generate audio",
-        "running": "Generating audio...",
+        "resume": "Resume",
+        "running": "Generating audio for {language}...",
         "stop": "Stop",
         "stopping": "Stopping after current batch...",
-        "progressSummary": "{filled} generated, {remaining} remaining.",
-        "doneSummary": "Done: {filled} generated, 0 remaining.",
-        "alreadyComplete": "All published cards in this level already have audio.",
-        "stoppedSummary": "Stopped by admin: {filled} generated, {remaining} remaining."
+        "progressSummary": "{language}: {filled} generated, {remaining} remaining.",
+        "doneSummary": "{language} complete: {filled} generated, 0 remaining.",
+        "alreadyComplete": "All published cards for {language} in this level already have audio.",
+        "stoppedSummary": "{language} stopped by admin: {filled} generated, {remaining} remaining.",
+        "stalledSummary": "{language} stalled with no progress: {filled} generated, {remaining} still missing audio."
       },
       "cards": {
         "title": "Level cards",

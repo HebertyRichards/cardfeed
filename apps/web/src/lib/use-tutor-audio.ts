@@ -8,6 +8,7 @@ import { formatApiDateTime, formatApiTime } from "@/i18n/format";
 import { extractSafeFeedErrorCode } from "@/lib/feed-errors";
 import {
   isTutorReplyAudioPlayable,
+  shouldAutoPlayTutorReply,
   type TutorReplyAudioState,
 } from "@/lib/tutor-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
@@ -85,6 +86,7 @@ export function useTutorAudio({
 
       const requestToken = selectionTokenRef.current + 1;
       selectionTokenRef.current = requestToken;
+      const startPlaySequence = useAudioPlayerStore.getState().playSequence;
 
       setAudioByMessage((prev) => ({
         ...prev,
@@ -104,7 +106,14 @@ export function useTutorAudio({
             expiresAtMs: Number.isNaN(parsedExpiry) ? undefined : parsedExpiry,
           },
         }));
-        if (selectionTokenRef.current === requestToken) {
+        if (
+          shouldAutoPlayTutorReply({
+            requestToken,
+            currentToken: selectionTokenRef.current,
+            startPlaySequence,
+            currentPlaySequence: useAudioPlayerStore.getState().playSequence,
+          })
+        ) {
           playAudio(`tutor-reply:${messageId}`);
         }
         void queryClient.invalidateQueries({
