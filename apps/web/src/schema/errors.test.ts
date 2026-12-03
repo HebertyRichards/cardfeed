@@ -202,6 +202,41 @@ describe("error schemas", () => {
         trpcCode: "SERVICE_UNAVAILABLE",
         appCode: "AUDIO_DISABLED",
       },
+      {
+        apiCode: "DECK_LIMIT_REACHED",
+        trpcCode: "CONFLICT",
+        appCode: "DECK_LIMIT_REACHED",
+      },
+      {
+        apiCode: "DECK_FULL",
+        trpcCode: "CONFLICT",
+        appCode: "DECK_FULL",
+      },
+      {
+        apiCode: "DECK_LOCKED",
+        trpcCode: "CONFLICT",
+        appCode: "DECK_LOCKED",
+      },
+      {
+        apiCode: "CARD_EXISTS",
+        trpcCode: "CONFLICT",
+        appCode: "CARD_EXISTS",
+      },
+      {
+        apiCode: "CARD_CHECK_FAILED",
+        trpcCode: "UNPROCESSABLE_CONTENT",
+        appCode: "CARD_CHECK_FAILED",
+      },
+      {
+        apiCode: "DECK_EMPTY",
+        trpcCode: "CONFLICT",
+        appCode: "DECK_EMPTY",
+      },
+      {
+        apiCode: "APPEAL_NOT_ALLOWED",
+        trpcCode: "CONFLICT",
+        appCode: "APPEAL_NOT_ALLOWED",
+      },
     ];
 
     for (const entry of cases) {

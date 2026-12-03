@@ -179,7 +179,8 @@ e2e/                      Playwright (apps/web/e2e)
   module's `service.py` (ADR 0002).
 - **Migrations are generated, never written or edited by hand.** A wrong migration is fixed by a new generated
   one. Read every generated file: autogenerate sees a table rename as a drop plus a create, which loses the data
-  (ADR 0008).
+  (ADR 0008). Enum value changes are generated too (`alembic-postgresql-enum` in `apps/api/alembic/env.py`), and
+  `apps/api/tests/test_postgres.py` fails when a model enum and the migrated database differ.
 - **Errors:** every error id lives in `app/core/error_codes.py` with its status, type and message; services raise
   `AppError(ErrorCode.X)`, never a status or message written inline.
 - **Redis:** the client and dependency are in `app/core/redis/session.py`, the fail-closed helpers (`put`, `get`,
@@ -243,9 +244,9 @@ The web e2e mocks the API, so only the API tests prove these rules.
   GEMINI.md). Stage files by path, never `git add -A`, and leave files you did not touch alone, even if they
   show as changed.
 - **Processes:** stop only a process you started, by its PID; never kill by name or pattern.
-- **The API tests run on SQLite and fakeredis.** Row locks, PostgreSQL enums and time zones in stored dates are
-  exercised only by the CI migration step. A change that relies on them needs a run against the compose
-  PostgreSQL.
+- **The API tests run on SQLite and fakeredis.** Row locks and time zones in stored dates are exercised only by
+  the CI migration step and `apps/api/tests/test_postgres.py`, which runs only with `TEST_DATABASE_URL` set (CI
+  sets it). A change that relies on them needs a run against the compose PostgreSQL.
 - **The tests build tables from the models,** so `make check` never proves a migration. Only `alembic check`
   against a PostgreSQL does (CI runs it).
 - **The web e2e mocks tRPC in the browser** against `next dev`; a green e2e says nothing about the real API.
@@ -259,8 +260,9 @@ The web e2e mocks the API, so only the API tests prove these rules.
 `.github/workflows/ci.yml` runs on every pull request to `main` or `master` and on every push to them. No
 secrets, no `.env`, no real database.
 
-- **api job:** install locked deps, `ruff check .`, `ruff format --check .`, `mypy app`, `pytest -q`, then
-  `alembic upgrade head` and `alembic check` against a throwaway PostgreSQL 18 service, then `pip-audit`.
+- **api job:** install locked deps, `ruff check .`, `ruff format --check .`, `mypy app`, then
+  `alembic upgrade head` and `alembic check` against a throwaway PostgreSQL 18 service, then `pytest -q` with
+  `TEST_DATABASE_URL` on that database, then `pip-audit`.
 - **web job:** `pnpm install --frozen-lockfile`, `pnpm lint`, `pnpm typecheck`, `pnpm test`,
   `pnpm build-storybook`, `pnpm build`, `pnpm audit --prod`, then `pnpm e2e` (Chromium) with `API_URL` on a
   closed port.

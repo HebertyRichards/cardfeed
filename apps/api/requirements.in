@@ -1,4 +1,5 @@
 alembic
+alembic-postgresql-enum>=1.10,<2
 argon2-cffi
 asyncpg
 boto3

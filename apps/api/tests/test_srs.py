@@ -3,10 +3,11 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import select
+from sqlalchemy import select, update
 
 import app.modules.srs.service
 from app.modules.curriculum.models import Card, Level
+from app.modules.srs.models import CardSource, CardState
 from tests.test_auth import auth, signup
 from tests.test_curriculum import add_published, run_db
 
@@ -166,3 +167,22 @@ def test_review_accepts_only_the_grade(api: TestClient, db_url: str, clock: Cloc
     url = f"/srs/cards/{card['card_id']}/review"
     assert api.post(url, json={"grade": "good", "due_at": "2030-01-01"}, headers=headers).status_code == 422
     assert api.post(url, json={"grade": "easy"}, headers=headers).status_code == 422
+
+
+def test_a_study_card_without_content_fails_instead_of_vanishing(
+    api: TestClient, db_url: str, clock: Clock
+) -> None:
+    """Content leaves in the same transaction as its study state, so a state without content is a broken
+    invariant: the request fails closed instead of hiding the card and counting it in `reviews_total`."""
+    seed(db_url, Level.A1, 6)
+    headers = login(api)
+    api.get(TODAY, headers=headers)
+
+    async def orphan(db: Any) -> None:
+        state = await db.scalar(select(CardState).limit(1))
+        await db.execute(update(CardState).where(CardState.id == state.id).values(source=CardSource.personal))
+        await db.commit()
+
+    run_db(db_url, orphan)
+    resp = api.get(TODAY, headers=headers)
+    assert (resp.status_code, resp.json()["error"]["code"]) == (500, "INTERNAL_ERROR")

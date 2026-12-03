@@ -12,7 +12,7 @@ START_EASE = 2.5
 
 class CardSource(enum.StrEnum):
     official = "official"  # curriculum card (BR-001)
-    personal = "personal"  # word saved by the learner (ADR 0008)
+    personal = "personal"  # the learner's own deck card, saved words included (decks module, BR-016)
 
 
 class Progress(Base):
@@ -53,19 +53,13 @@ class CardState(Base):
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
-class PersonalCard(Base):
-    """A word the learner saved: private, never shared and never in the exam (ADR 0008)."""
+class DailyRelease(Base):
+    """New cards released per user and local day (BR-002), across every language. Taking slots is a
+    compare-and-set on this row, so two requests at once can't both see a free slot."""
 
-    __tablename__ = "srs_personal_cards"
-    __table_args__ = (UniqueConstraint("user_id", "language", "word_key"),)
+    __tablename__ = "srs_daily_releases"
 
-    id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID] = mapped_column(Uuid)
-    language: Mapped[str] = mapped_column(String(16))
-    front: Mapped[str] = mapped_column(String(40))
-    word_key: Mapped[str] = mapped_column(String(40))  # casefolded front, for the duplicate check
-    back: Mapped[str] = mapped_column(String(200))
-    example: Mapped[str] = mapped_column(String(500))
-    example_back: Mapped[str] = mapped_column(String(500))
-    usage_note: Mapped[str | None] = mapped_column(String(300))
-    created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
+    user_id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True)
+    day: Mapped[date] = mapped_column(Date, primary_key=True)
+    released: Mapped[int] = mapped_column(Integer, default=0)
+    deck_released: Mapped[int] = mapped_column(Integer, default=0, server_default="0")  # own deck cards

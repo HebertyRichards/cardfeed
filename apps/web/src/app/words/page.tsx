@@ -33,6 +33,7 @@ async function WordsSection() {
     study: {
       nav: allMessages.study.nav,
       personalTag: allMessages.study.personalTag,
+      registers: allMessages.study.registers,
       usage: allMessages.study.usage,
       audioQuota: allMessages.study.audioQuota,
       tutor: allMessages.study.tutor,

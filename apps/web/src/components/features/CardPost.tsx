@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TextReveal } from "@/components/ui/TextReveal";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/schema/curriculum";
+import type { DeckRegister } from "@/schema/decks";
 import type { ReviewGrade, StudyCardOut } from "@/schema/srs";
 import { useAudioPlayerStore } from "@/stores/audio-player";
 
@@ -36,6 +37,13 @@ const DEFAULT_LABELS = {
   reportAction: "Reportar problema",
   reportedAction: "Problema reportado",
   reportingAction: "Reportando...",
+  registers: {
+    formal: "Formal",
+    neutral: "Neutro",
+    informal: "Informal",
+    slang: "Gíria",
+    vulgar: "Vulgar",
+  } satisfies Record<DeckRegister, string>,
   audio: {
     play: "Reproduzir áudio",
     pause: "Pausar áudio",
@@ -79,14 +87,16 @@ export function CardPost({
   onGrade?: (cardId: string, grade: ReviewGrade) => void;
   onOpenTutor?: (cardId: string) => void;
   onReport?: (cardId: string) => void;
-  labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio">> & {
+  labels?: Partial<Omit<typeof DEFAULT_LABELS, "audio" | "registers">> & {
     audio?: Partial<typeof DEFAULT_LABELS.audio>;
+    registers?: Partial<Record<DeckRegister, string>>;
   };
   className?: string;
 }) {
   const text = {
     ...DEFAULT_LABELS,
     ...labels,
+    registers: { ...DEFAULT_LABELS.registers, ...labels?.registers },
     audio: { ...DEFAULT_LABELS.audio, ...labels?.audio },
   };
 
@@ -169,6 +179,15 @@ export function CardPost({
           {card.source === "personal" ? (
             <Badge variant="outline" data-testid="card-personal-tag">
               {text.personalTag}
+            </Badge>
+          ) : null}
+          {card.register ? (
+            <Badge
+              variant="secondary"
+              data-testid="card-register-tag"
+              className="text-[0.7rem]"
+            >
+              {text.registers[card.register]}
             </Badge>
           ) : null}
         </div>

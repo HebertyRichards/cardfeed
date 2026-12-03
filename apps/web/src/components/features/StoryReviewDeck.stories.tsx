@@ -23,6 +23,7 @@ const SAMPLE_CARDS: StudyCardOut[] = [
     example: "Excuse me, where is the nearest subway station?",
     example_back: "Com licença, onde fica a estação de metrô mais próxima?",
     usage_note: null,
+    register: "neutral",
   },
 ];
 

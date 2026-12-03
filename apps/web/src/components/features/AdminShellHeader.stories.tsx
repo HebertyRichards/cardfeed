@@ -24,6 +24,12 @@ export const ConsoleActive: Story = {
   },
 };
 
+export const QueueActive: Story = {
+  args: {
+    activeSection: "queue",
+  },
+};
+
 export const WithoutEmail: Story = {
   args: {
     adminEmail: undefined,

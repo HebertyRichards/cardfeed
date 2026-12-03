@@ -144,3 +144,42 @@ Consequences:
   open decisions in docs/PRD.md.
 - Personal words (step 2.6) overlap with private decks; whether a saved word lands in a private deck is open.
 - The database keeps `curriculum_*` table names under the new code names.
+
+## Amendment (keep `curriculum` as the code name; step 4.1 dropped)
+
+Accepted 2026-12-02. Replaces the "Rename in code (step 4.1)" bullet of the user decks amendment and moves "keep
+the word curriculum" from rejected to chosen; the rest of that amendment stands.
+
+The rename was sized before starting: 47 API files and 30 web files, tRPC procedure names, e2e mocks and tests,
+for a change of words only. The tables would keep their `curriculum_` prefix anyway, so the code would mix both
+names whatever we did, and every open branch touching the module would conflict with it.
+
+- The code keeps `curriculum` for the official deck: module, schemas, routes (`/curriculum`), tRPC procedures and
+  tables. In code, `curriculum` means the official deck and nothing else.
+- **Official deck** stays the product word in screens, messages and docs.
+- User decks live in their own module, `apps/api/app/modules/decks/`, with `deck_` tables.
+
+Rejected alternatives:
+
+- **Rename now, in one mechanical commit.** One vocabulary everywhere but the tables. Large diffs and merge
+  conflicts with parallel work, for no change in behavior.
+- **Rename at the end of phase 4.** Same cost, plus the new deck code to rename.
+
+Consequences:
+
+- One mapping to remember: `curriculum` (code) = official deck (product); the glossary says so.
+- Step 4.1 leaves the release plan, and the open decision on the route prefix goes with it.
+
+## Amendment (as built, step 4.2)
+
+- User decks live in `apps/api/app/modules/decks/` (`deck_decks`, `deck_cards`). Saved words became cards of a
+  per-language **saved-words deck** there (`kind = words`); `srs_personal_cards` is gone, and the step 2.6 rules
+  (due at once, no slot of the daily 5, never in the exam, BR-019 limit) are unchanged.
+- The SRS keeps the source `personal` on `srs_card_states` for every user deck card, saved word or not, instead
+  of a new `deck` value: the feed and the web schemas already read `personal`, so a new value would have broken
+  both for no change in behavior. `srs` asks `decks` for the content; `decks` never imports `srs` and gets
+  `srs.service.forget` passed in to drop study states when it deletes cards, in the same transaction.
+- The split of the daily 5 (open decision D-04) was settled as at most 2 user deck cards while the level has
+  official cards left (`DECK_NEW_PER_DAY` in `apps/api/app/modules/srs/service.py`), all 5 otherwise. Rejected:
+  a separate allowance on top of the 5, which breaks the pace BR-002 exists for; and no cap, which lets a large
+  deck crowd out the official track and delay the exam.

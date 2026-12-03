@@ -1,5 +1,7 @@
+import asyncio
 import logging
 import uuid
+from collections.abc import Sequence
 from datetime import date, datetime, timedelta
 from typing import Annotated, NamedTuple
 
@@ -12,7 +14,7 @@ from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.storage import Storage
-from app.modules.ai_audio.chat import ChatMessage, ChatModel, Tier
+from app.modules.ai_audio.chat import ChatMessage, ChatModel, Completion, Tier
 from app.modules.ai_audio.guard import clean_text, clean_word
 from app.modules.ai_audio.models import AIFeature, AIUsage, AudioAsset
 from app.modules.ai_audio.schemas import AudioUrlOut
@@ -29,6 +31,7 @@ __all__ = [
     "asset_by_source",
     "audio_url",
     "chat_for_user",
+    "chats_for_user",
     "clean_text",
     "clean_word",
     "get_chat",
@@ -172,6 +175,52 @@ async def chat_for_user(
         logger.exception("AI usage not logged feature=%s", feature.value)
         return None
     return done.text
+
+
+CONCURRENT_CALLS = 4
+
+
+async def chats_for_user(
+    db: AsyncSession,
+    chat: ChatModel,
+    user_id: uuid.UUID,
+    plan: str,
+    feature: AIFeature,
+    conversations: Sequence[list[ChatMessage]],
+    max_tokens: int = 512,
+    tier: Tier = "main",
+) -> list[str | None]:
+    """Several calls for one learner, a few at a time, with the same rules as `chat_for_user`: every answered
+    call is logged, in one commit, and a failed log counts as no answer at all."""
+    gate = asyncio.Semaphore(CONCURRENT_CALLS)
+
+    async def one(messages: list[ChatMessage]) -> Completion | None:
+        async with gate:
+            return await chat.reply(messages, max_tokens, tier)
+
+    done = await asyncio.gather(*(one(messages) for messages in conversations))
+    rows = [
+        AIUsage(
+            user_id=user_id,
+            feature=feature,
+            plan=plan,
+            model=d.model,
+            input_tokens=d.input_tokens,
+            output_tokens=d.output_tokens,
+            cost_micro_usd=d.cost_micro_usd,
+        )
+        for d in done
+        if d is not None
+    ]
+    if rows:
+        db.add_all(rows)
+        try:
+            await db.commit()
+        except SQLAlchemyError:
+            await db.rollback()
+            logger.exception("AI usage not logged feature=%s", feature.value)
+            return [None] * len(done)
+    return [d.text if d is not None else None for d in done]
 
 
 _TOTALS = (

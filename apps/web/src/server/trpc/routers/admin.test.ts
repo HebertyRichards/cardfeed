@@ -370,4 +370,111 @@ describe("tRPC admin router", () => {
       }),
     ).rejects.toMatchObject({ code: "NOT_FOUND", message: "NOT_FOUND" });
   });
+
+  it("loads deck queue, rules on cards and decks with version, enforces CSRF, and maps 409 CONFLICT", async () => {
+    const version = "2026-12-01T12:00:00Z";
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            items: [
+              {
+                kind: "card",
+                id: USER_ID,
+                deck_id: USER_ID,
+                deck_title: "Street English",
+                language: "en-US",
+                author_id: USER_ID,
+                reason: "review",
+                version,
+                block_category: null,
+                front: "gonna",
+                back: "vou",
+                example: "I'm gonna go.",
+                example_back: "Eu vou.",
+                usage_note: null,
+                register: "informal",
+                variety: "en-US",
+                review_verdict: "likely_error",
+                review_register: "slang",
+                review_suggestion: "Suggestion text",
+                review_reason: "Reason text",
+                review_disputed: true,
+              },
+            ],
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(new Response(null, { status: 204 }))
+      .mockResolvedValueOnce(makeErrorResponse(409, "CONFLICT", "conflict"));
+
+    const foreignCtx = await createTRPCContext({
+      headers: new Headers({
+        origin: "https://evil.example",
+        cookie: `${SESSION_COOKIE_NAME}=admin-session-token`,
+      }),
+    });
+    await expect(
+      createCaller(foreignCtx).admin.decideDeckCard({
+        card_id: USER_ID,
+        approve: true,
+        version,
+        reason: "Looks good",
+      }),
+    ).rejects.toMatchObject({ code: "FORBIDDEN", message: "FORBIDDEN" });
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    const ctx = await createTRPCContext({ headers: makeAuthedHeaders() });
+    const caller = createCaller(ctx);
+
+    const queue = await caller.admin.deckQueue({ language: "en-US", limit: 20 });
+    expect(queue.items).toHaveLength(1);
+    expect(fetchSpy.mock.calls[0]?.[0]).toBe(
+      "http://127.0.0.1:8000/admin/decks/queue?language=en-US&limit=20",
+    );
+
+    const cardRes = await caller.admin.decideDeckCard({
+      card_id: USER_ID,
+      approve: true,
+      version,
+      reason: "Approved with typo fix",
+      edit: { front: "gonna", usage_note: "" },
+    });
+    expect(cardRes).toEqual({ decided: true });
+    expect(fetchSpy.mock.calls[1]?.[0]).toBe(
+      `http://127.0.0.1:8000/admin/decks/cards/${USER_ID}/decision`,
+    );
+    expect(fetchSpy.mock.calls[1]?.[1]?.body).toBe(
+      JSON.stringify({
+        approve: true,
+        version,
+        reason: "Approved with typo fix",
+        edit: { front: "gonna", usage_note: null },
+      }),
+    );
+
+    const deckRes = await caller.admin.decideDeck({
+      deck_id: USER_ID,
+      approve: false,
+      version,
+      category: "spam",
+      reason: "Promotional deck",
+    });
+    expect(deckRes).toEqual({ decided: true });
+    expect(fetchSpy.mock.calls[2]?.[0]).toBe(
+      `http://127.0.0.1:8000/admin/decks/${USER_ID}/decision`,
+    );
+
+    await expect(
+      caller.admin.decideDeck({
+        deck_id: USER_ID,
+        approve: true,
+        version,
+        reason: "Stale decision",
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT", message: "CONFLICT" });
+  });
 });

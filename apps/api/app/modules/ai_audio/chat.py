@@ -21,8 +21,9 @@ MAX_RETRIES = 2
 RETRY_STATUS = {429, 500, 502, 503, 504}
 
 
-# "draft" is a cheaper model for bulk work where a check follows (curriculum drafts).
-Tier = Literal["main", "draft"]
+# "draft" is a cheaper model for bulk work where a check follows (curriculum drafts); "moderation" is the
+# safety classifier of the moderation module (ADR 0013), called only when MODERATION_MODEL is set.
+Tier = Literal["main", "draft", "moderation"]
 
 
 class ChatMessage(TypedDict):
@@ -41,10 +42,18 @@ class Completion(NamedTuple):
 class ChatModel:
     def __init__(self, settings: Settings, client: httpx.AsyncClient | None = None) -> None:
         self._url = settings.llm_api_url.rstrip("/") + "/chat/completions"
-        self._models = {"main": settings.llm_model, "draft": settings.llm_draft_model or settings.llm_model}
+        self._models = {
+            "main": settings.llm_model,
+            "draft": settings.llm_draft_model or settings.llm_model,
+            "moderation": settings.moderation_model or "",
+        }
         main = (settings.llm_input_price, settings.llm_output_price)
         draft = (settings.llm_draft_input_price, settings.llm_draft_output_price)
-        self._prices = {"main": main, "draft": draft if settings.llm_draft_model else main}
+        self._prices = {
+            "main": main,
+            "draft": draft if settings.llm_draft_model else main,
+            "moderation": (None, None),
+        }
         self._breaker = CircuitBreaker()
         headers = {}
         if settings.llm_api_key is not None:

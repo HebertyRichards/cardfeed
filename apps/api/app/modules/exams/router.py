@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.billing.service import ActiveUser
-from app.modules.curriculum.schemas import LanguageCode
+from app.modules.curriculum.service import LanguageCode
 from app.modules.exams import service
 from app.modules.exams.schemas import AttemptOut, ResultOut, StatusOut, SubmitIn
 

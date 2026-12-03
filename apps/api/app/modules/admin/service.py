@@ -37,6 +37,7 @@ from app.modules.admin.schemas import (
 from app.modules.ai_audio import service as ai
 from app.modules.auth import service as auth
 from app.modules.billing import service as billing
+from app.modules.decks import service as decks
 from app.modules.quota import service as quota
 from app.modules.srs import service as srs
 
@@ -80,6 +81,7 @@ def _log(
     *,
     target_user_id: uuid.UUID | None = None,
     target_entry_id: uuid.UUID | None = None,
+    target_content_id: uuid.UUID | None = None,
     reason: str | None = None,
 ) -> AdminAction:
     entry = AdminAction(
@@ -87,6 +89,7 @@ def _log(
         action=action,
         target_user_id=target_user_id,
         target_entry_id=target_entry_id,
+        target_content_id=target_content_id,
         reason=reason,
         created_at=utcnow(),
     )
@@ -196,6 +199,7 @@ async def actions(db: AsyncSession, limit: int, before: datetime | None) -> Acti
                 admin_email=email(row.admin_id) or "",
                 action=row.action.value,
                 target_email=email(row.target_user_id),
+                target_content_id=row.target_content_id,
                 reason=row.reason,
                 until=row.until,
             )
@@ -265,3 +269,25 @@ async def published(db: AsyncSession) -> PublishedEntriesOut:
         .limit(PUBLISHED_ENTRIES)
     )
     return PublishedEntriesOut(entries=[PublishedEntryOut.model_validate(row) for row in rows])
+
+
+async def deck_queue(db: AsyncSession, language: str | None, limit: int) -> decks.QueueOut:
+    return await decks.admin_queue(db, language, limit)
+
+
+async def decide_deck_card(
+    db: AsyncSession, admin_id: uuid.UUID, card_id: uuid.UUID, body: decks.CardDecisionIn
+) -> None:
+    author = await decks.decide_card(db, card_id, body)
+    kind = ActionKind.deck_card_listed if body.approve else ActionKind.deck_card_blocked
+    _log(db, admin_id, kind, target_user_id=author, target_content_id=card_id, reason=body.reason)
+    await db.commit()
+
+
+async def decide_deck(
+    db: AsyncSession, admin_id: uuid.UUID, deck_id: uuid.UUID, body: decks.DecisionIn
+) -> None:
+    author = await decks.decide_deck(db, deck_id, body)
+    kind = ActionKind.deck_listed if body.approve else ActionKind.deck_blocked
+    _log(db, admin_id, kind, target_user_id=author, target_content_id=deck_id, reason=body.reason)
+    await db.commit()

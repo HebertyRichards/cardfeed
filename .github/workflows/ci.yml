@@ -5,7 +5,8 @@
 # nothing is installed.
 #
 # No cancel-in-progress on purpose: a commit whose run was cancelled has no result.
-# No secrets and no .env: the API tests use SQLite and fakeredis, the web build and e2e run without Sentry and
+# No secrets and no .env: the API tests use SQLite and fakeredis (plus the PostgreSQL service for
+# tests/test_postgres.py), the web build and e2e run without Sentry and
 # with an API_URL that points at a closed port (e2e mocks the tRPC calls in the browser).
 # Migrations run only against the throwaway PostgreSQL service of the api job; no real database is touched here.
 name: ci
@@ -62,11 +63,9 @@ jobs:
       - name: Types (mypy strict)
         run: mypy app
 
-      - name: Tests (pytest)
-        run: pytest -q
-
-      # The tests build their tables from the models, so only this step proves the migrations: it applies all of
-      # them to an empty PostgreSQL and fails when a model changed without a generated migration.
+      # The tests build their tables from the models, so this step proves the migrations: it applies all of them
+      # to an empty PostgreSQL and fails when a model changed without a generated migration (enum values
+      # included, through alembic-postgresql-enum). It runs before the tests, which check that database too.
       - name: Migrations (alembic upgrade head + check)
         env:
           ENVIRONMENT: test
@@ -79,6 +78,12 @@ jobs:
         run: |
           alembic upgrade head
           alembic check
+
+      # tests/test_postgres.py runs against the database migrated above; every other test uses SQLite.
+      - name: Tests (pytest)
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://cardfeed:ci-only@127.0.0.1:5432/cardfeed
+        run: pytest -q
 
       - name: Known vulnerabilities (pip-audit)
         run: pip-audit -r requirements.txt --require-hashes --disable-pip

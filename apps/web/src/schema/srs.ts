@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LanguageSchema, LevelSchema } from "./curriculum";
+import { DeckRegisterSchema } from "./decks";
 
 export const ReviewGradeSchema = z.enum(["again", "good"]);
 export type ReviewGrade = z.infer<typeof ReviewGradeSchema>;
@@ -16,6 +17,7 @@ export const StudyCardOutSchema = z.object({
   example: z.string(),
   example_back: z.string(),
   usage_note: z.string().nullable(),
+  register: DeckRegisterSchema.nullable().optional(),
 });
 export type StudyCardOut = z.infer<typeof StudyCardOutSchema>;
 

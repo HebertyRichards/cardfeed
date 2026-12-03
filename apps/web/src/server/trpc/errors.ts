@@ -114,6 +114,16 @@ export const FASTAPI_TO_TRPC: Record<
     trpcCode: "SERVICE_UNAVAILABLE",
     appCode: "AUDIO_DISABLED",
   },
+  DECK_LIMIT_REACHED: { trpcCode: "CONFLICT", appCode: "DECK_LIMIT_REACHED" },
+  DECK_FULL: { trpcCode: "CONFLICT", appCode: "DECK_FULL" },
+  DECK_LOCKED: { trpcCode: "CONFLICT", appCode: "DECK_LOCKED" },
+  CARD_EXISTS: { trpcCode: "CONFLICT", appCode: "CARD_EXISTS" },
+  CARD_CHECK_FAILED: {
+    trpcCode: "UNPROCESSABLE_CONTENT",
+    appCode: "CARD_CHECK_FAILED",
+  },
+  DECK_EMPTY: { trpcCode: "CONFLICT", appCode: "DECK_EMPTY" },
+  APPEAL_NOT_ALLOWED: { trpcCode: "CONFLICT", appCode: "APPEAL_NOT_ALLOWED" },
 };
 
 // Never forward FastAPI's message or request_id; expose only fixed error codes for i18n lookup.
