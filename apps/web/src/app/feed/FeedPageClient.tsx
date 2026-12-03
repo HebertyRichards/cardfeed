@@ -42,6 +42,7 @@ export function FeedPageClient({ language }: { language: Language }) {
   const tApp = useTranslations("app");
   const tNav = useTranslations("study.nav");
   const tStudy = useTranslations("study");
+  const tRegisters = useTranslations("study.registers");
   const tUsage = useTranslations("study.usage");
   const tAudioQuota = useTranslations("study.audioQuota");
   const tTutor = useTranslations("study.tutor");
@@ -389,6 +390,12 @@ export function FeedPageClient({ language }: { language: Language }) {
               {tNav("words")}
             </Link>
             <Link
+              href="/decks"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+            >
+              {tNav("decks")}
+            </Link>
+            <Link
               href="/exam"
               className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
             >
@@ -598,6 +605,13 @@ export function FeedPageClient({ language }: { language: Language }) {
                     newCardBadge: tFeed("newCardBadge"),
                     personalTag: tStudy("personalTag"),
                     levelPrefix: tUi("levelPrefix"),
+                    registers: {
+                      formal: tRegisters("formal"),
+                      neutral: tRegisters("neutral"),
+                      informal: tRegisters("informal"),
+                      slang: tRegisters("slang"),
+                      vulgar: tRegisters("vulgar"),
+                    },
                     showTranslation: tReveal("show"),
                     hideTranslation: tReveal("hide"),
                     usageNoteLabel: tReveal("usageNoteLabel"),

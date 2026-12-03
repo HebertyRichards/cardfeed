@@ -146,21 +146,25 @@ A requirement says what the product does and how to check it, never how it is bu
 ### BR-002: 5 new cards per calendar day
 
 - **Rule:** at most 5 new cards per user per local calendar day (profile time zone, BR-009), released in order
-  within the current level. Cards from the learner's own decks (BR-016) count toward the same 5. A released card
-  nobody answered stays in the next day's new list and does not free a slot.
+  within the current level. Cards from the learner's own decks (BR-016) count toward the same 5: while the current
+  level still has official cards to release, they take at most 2 of the 5; when it has none left (waiting for the
+  exam), they fill every free slot, oldest deck first and in deck order. A released card nobody answered stays in
+  the next day's new list and does not free a slot.
 - **Why:** owner's decision. A sustainable pace; more new cards per day turns into an avalanche of reviews later.
 - **Acceptance criteria:**
   - `GET /srs/{language}/today` returns `new_limit: 5`; once `released_today` is 5, a 6th new card is not released
     on the same local day, however many times the route is called;
-  - two concurrent `GET /srs/{language}/today` calls never release the same card twice and never release more
-    than 5 cards in total for the day;
+  - two concurrent `GET /srs/{language}/today` calls, for the same language or two different ones, never release
+    the same card twice and never release more than 5 cards in total for the day;
   - the day boundary is 00:00 in the profile time zone: a card released at 23:59 local counts for that day, and
     the next release happens from 00:00 local; no request field or header changes the day;
   - a card released on day D and not answered appears in `new` on day D+1 and still counts toward day D; day D+1
     releases up to 5 more;
   - new cards follow the official deck order of the current level;
-  - with user decks (step 4.2), user deck cards and official cards released on one local day add up to at most 5.
-- **Status:** built (step 1.4); user deck share todo (step 4.2).
+  - user deck cards and official cards released on one local day add up to at most 5;
+  - while the current level has official cards left, at most 2 user deck cards are released on one local day;
+    with none left, user deck cards fill all 5.
+- **Status:** built (steps 1.4, 4.2).
 
 ### BR-003: Reviews don't count against the new-card limit
 
@@ -418,7 +422,16 @@ A requirement says what the product does and how to check it, never how it is bu
   deck is visible only to its owner. A **public** deck is visible to everyone, but each of its texts (title,
   description, every card) shows only after moderation (BR-018) and, for cards, the AI review (BR-017). Making a
   private deck public, or editing a public one, runs both again on what changed. User deck cards count toward the
-  daily 5 (BR-002) and never enter the level exam (BR-004, BR-005).
+  daily 5 (BR-002) and never enter the level exam (BR-004, BR-005). Limits: Free 5 decks, VIP 50 (an unknown plan
+  gets the Free number), 200 cards per deck; a word up to 80 characters, its translation up to 200, the example
+  and its translation up to 500 each, a usage note up to 300, a deck title up to 80 and a description up to 300.
+  Each learner also has one **saved-words deck** per language that holds the personal words they save (BR-019):
+  it can be paused, takes no card written by hand and can't be deleted. Deleting a card or a deck removes it from
+  the learner's study. A public deck shows in the public list only once its title, its description and at least
+  one card have passed; making it private again hides it at once. Another learner can **copy** a public deck into
+  a new private deck of their own: only the cards visible at that moment, counted toward their deck limit, and the
+  copy never changes when the original is edited or blocked. No author data is shown with a public deck. Until
+  step 4.5, public deck search matches plain text in the title and description.
 - **Why:** owner's decision. Learners study what they meet outside the app; the exam stays fair because it only
   uses the official deck.
 - **Acceptance criteria:**
@@ -430,8 +443,21 @@ A requirement says what the product does and how to check it, never how it is bu
     only the changed texts, and unchanged texts stay visible;
   - user deck cards and official cards released on one local day add up to at most 5 (BR-002);
   - no exam question comes from a user deck card, and user deck cards change neither `cards_total` nor
-    `cards_reviewed` (BR-004).
-- **Status:** todo (steps 4.2, 4.6). Blocked by open decisions D-04, D-05, D-06.
+    `cards_reviewed` (BR-004);
+  - a Free learner's 6th deck answers `409 DECK_LIMIT_REACHED` (VIP: the 51st); a deck's 201st card answers
+    `409 DECK_FULL`; the same word twice in one deck answers `409 CARD_EXISTS`;
+  - a field over its length limit answers `422`; a card whose example lacks the word or that holds a link or
+    markup answers `422 CARD_CHECK_FAILED`;
+  - adding, editing or deleting a card by hand in the saved-words deck answers `409 DECK_LOCKED`, and so does
+    deleting that deck;
+  - a deleted card or deck no longer appears in `GET /srs/{language}/today`;
+  - `GET /decks/public/{language}` lists only decks whose title, description and at least one card passed, and
+    `GET /decks/public/{deck_id}/cards` returns only cards that passed both checks; neither returns an author id;
+  - after `POST /decks/{deck_id}/unpublish` the deck is absent from both routes;
+  - `POST /decks/public/{deck_id}/copy` creates a private deck of the caller with the visible cards only, answers
+    `409 DECK_LIMIT_REACHED` over the deck limit, and the copy is unchanged after the original is edited;
+  - publishing a deck without cards answers `409 DECK_EMPTY`.
+- **Status:** built (steps 4.2, 4.3, 4.6).
 
 ### BR-017: AI review against the declared register
 
@@ -460,7 +486,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - text the prompt guard refuses answers `422 PROMPT_REJECTED` and adds no AI call to the usage;
   - learners see the card's declared register in study responses;
   - on the reference set of informal examples (ADR 0012), the share of valid cards flagged is reported per run.
-- **Status:** todo (steps 4.4, 4.5). Blocked by open decision D-07.
+- **Status:** built (steps 4.4, 4.6), with these parts todo: the review is not grounded in approved examples yet and the
+  reference set run waits on D-11 (step 4.5); a `likely_error` or `unsure` answer without a suggestion is kept as
+  it came (the prompt asks for one, nothing enforces it).
 
 ### BR-018: Moderation before anything goes public
 
@@ -483,15 +511,20 @@ A requirement says what the product does and how to check it, never how it is bu
   - a moderation timeout or error leaves the text `pending` and invisible to other users;
   - the first appeal of a block puts it in the admin queue; a second appeal of the same block is refused;
   - the payload sent to the provider holds the content text and no email, name or user id;
-  - moderation handles English and Portuguese text.
-- **Status:** todo (steps 4.3, 4.6, 4.7). Blocked by open decision D-08.
+  - moderation handles English and Portuguese text;
+  - an email address or a phone number in a public text is blocked as personal data;
+  - an admin's decision on a text, from an appeal or from the queue, is final: the author's appeal answers
+    `409 APPEAL_NOT_ALLOWED`.
+- **Status:** built (steps 4.3, 4.6, 4.7); todo: the profanity criterion by register (the provider has no profanity
+  category, so a profane word in a `neutral` card that targets nobody passes today).
 
 ### BR-019: Daily limits on AI text
 
-- **Rule:** asking the tutor and saving a personal word have their own limits per local day, resetting at 00:00
-  in the profile time zone (BR-009):
+- **Rule:** asking the tutor, saving a personal word and the AI review of deck cards (BR-017) have their own
+  limits per local day, resetting at 00:00 in the profile time zone (BR-009):
   - tutor messages: Free 20, VIP 100;
   - personal words: Free 3, VIP 20;
+  - AI reviews of deck cards: Free 30, VIP 200;
   - an unknown plan gets 0; a paused account can't reach these routes at all (BR-010).
 
   A refused text (prompt guard), a duplicate word or a failed AI call never uses the limit. Studying is never
@@ -506,11 +539,13 @@ A requirement says what the product does and how to check it, never how it is bu
   - a plan outside `free` and `vip` gets `limit: 0`;
   - on a paused account these routes answer `403 ACCOUNT_PAUSED`;
   - a `422 PROMPT_REJECTED`, `409 WORD_EXISTS` or `503 AI_UNAVAILABLE` answer leaves `used` unchanged;
+  - past the deck review limit a card is still saved, without a review: a private card without advice, a public
+    card `pending`; a card already reviewed with the same text is answered again without using the limit;
   - a tutor message over 500 characters answers `422`;
   - with Redis down these routes answer `503`, never an unlimited allowance;
   - with the AI provider down, `GET /srs/{language}/today`, `POST /srs/cards/{card_id}/review` and the exam routes
     answer as usual.
-- **Status:** built (steps 2.4, 2.6).
+- **Status:** built (steps 2.4, 2.6, 4.4).
 
 ### BR-020: Account recovery and changes
 
@@ -552,8 +587,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - grant promotional audio credits (1 to 100, expiring in 1 to 90 days) with a reason (BR-008);
   - write, edit, publish and delete changelog entries; learners see only published ones.
 
-  Every courtesy, promo grant and changelog change is written to the action log with the admin, the target and,
-  where the action takes one, the reason, together with the change: a refused change leaves no log row. Every
+  Every courtesy, promo grant, changelog change and decision on a public deck text (BR-017, BR-018) is written to
+  the action log with the admin, the target and, where the action takes one, the reason, together with the
+  change: a refused change leaves no log row. Every
   answered AI call is logged with its tokens and cost, even when the answer was unusable.
 - **Why:** owner's decision. Support needs to fix a plan by hand, and the log shows who did it and why. AI text
   cost varies with every conversation, unlike the fixed card limits, so it is the number to watch.
@@ -612,43 +648,41 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 3.3 | Pause modal and paused-account banner | BR-010 | done |
 | 3.4 | Admin: user search, plan courtesy, AI usage and cost per user and plan, action log, changelog | BR-012, BR-021 | done |
 | 3.5 | Admin console screens and in-app "what's new" | BR-021 | done |
-| 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | todo |
-| 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | todo |
-| 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | todo |
-| 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | todo |
+| 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | dropped |
+| 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | done (private; public in 4.3) |
+| 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | done |
+| 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | done |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
-| 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | todo |
-| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | todo |
+| 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | done |
+| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | done |
 
 ### 4.1 Official deck rename
 
-- Every operation of today's `/curriculum/*` routes exists under the new prefix with the same status codes and
-  error ids; the old prefix answers `404`.
-- Screens, errors and the admin console say "official deck"; no user-facing text says "curriculum".
-- Every official deck card, card state, report and audio that existed before the deploy exists after it, with the
-  same counts.
-- BR-001 acceptance criteria hold on the new routes.
-- Blocked by: D-09 (route prefix name).
+- Dropped on 2026-12-02: the code keeps `curriculum` as the name of the official deck and its routes stay under
+  `/curriculum` (ADR 0008 amendment).
+- Still holds: screens, errors and the admin console say "official deck"; no user-facing text says "curriculum".
 
 ### 4.2 User decks
 
 - BR-016 acceptance criteria hold, and BR-002 holds with user deck cards in the feed.
 - A personal word saved after this step follows D-06.
-- Blocked by: D-04 (split of the daily 5), D-05 (deck and card limits per plan), D-06 (personal words and
-  private decks).
+- Decided on 2026-12-02: D-04 (at most 2 of the 5 while official cards remain), D-05 (deck, card and length
+  limits) and D-06 (saved words go to a saved-words deck); the rules are in BR-002 and BR-016.
+- Publishing a deck is step 4.3: until then every deck is private.
 
 ### 4.3 Moderation
 
 - BR-018 acceptance criteria hold against the chosen provider and against a provider that does not answer.
 - A provider that does not answer within 10 seconds leaves the text `pending`; the author sees it as pending.
-- Blocked by: D-08 (moderation provider per deployment).
+- Moderation provider (D-08) decided on 2026-12-02: a safety classifier served by the deployment's own AI
+  endpoint (ADR 0013 amendment); a deployment without one keeps every public text `pending`.
 
 ### 4.4 Deck card AI review
 
 - BR-017 acceptance criteria hold.
 - The same word, sentence, register and variety reviewed twice add one AI call to the usage, not two.
 - The author can mark "I disagree" on a verdict, and the mark reaches the admin queue for public cards.
-- Blocked by: D-07 (length limits for deck card text).
+- Length limits: BR-016 (D-07, decided in step 4.2).
 
 ### 4.5 Retrieval for the public review
 
@@ -656,7 +690,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
   and it does not go up.
 - Creating a card that matches an existing approved card returns a duplicate hint.
 - Public deck search returns only public, approved decks; never a private deck or a hidden card.
-- A random 10% of clean public cards goes to the admin queue.
+- A random 10% of clean public cards goes to the admin queue (built early, in step 4.4).
 - Blocked by: D-08 (embedding provider per deployment), D-10 (`pgvector` on the managed database), D-11
   (reference set source and license).
 
@@ -674,6 +708,8 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 - An admin can publish, edit or drop a flagged card and accept or reject an appeal; each action writes one row to
   `GET /admin/actions`.
 - An accepted appeal makes the text visible; a rejected one keeps it hidden and allows no new appeal.
+- A decision sent for a text that changed or left the queue since the admin read it answers `409 CONFLICT` and
+  writes no log row.
 - Blocked by: nothing beyond 4.3 and 4.4.
 
 ### Before opening to other people
@@ -727,7 +763,8 @@ Deferred and say why.
 
 - **Learners editing the official deck:** the exam stops being fair and catalog audio loses its one-time cost
   (BR-001, ADR 0008).
-- **Keeping the word "curriculum":** two words for one concept in every doc and screen (ADR 0008).
+- **Renaming `curriculum` in code:** 47 API and 30 web files for a change of words, while the tables keep the
+  old name anyway; screens and docs say "official deck" (ADR 0008).
 - **Learners on personal words only, no decks:** no sets and no sharing (ADR 0008).
 - **Only personal words, no shared track:** the exam loses its meaning and every word costs AI (ADR 0008).
 - **Hand-written vocabulary seed:** one person writes every card of every language (ADR 0008).
@@ -845,12 +882,11 @@ No requirement may depend on an item here without saying what happens until it i
 | D-01 | Does a saved personal word get audio, and does it use the dynamic audio quota (BR-008)? | No step | Personal words have no audio |
 | D-02 | Which native languages beyond `pt-BR`, and which frequency list (source and license) per new target language? | Adding a language (no step) | Only `en-US` → `pt-BR`; learners read `pt-BR` translations |
 | D-03 | How would an AI grade of an open question enter the 75% calculation? | AI-graded exam questions (deferred) | The exam has only server-graded multiple choice |
-| D-04 | How do the daily 5 split between official and user deck cards, and does user deck card audio use the dynamic audio quota? | 4.2, 4.6 | Nothing ships until decided |
-| D-05 | Deck and card limits per plan for user decks | 4.2, 4.6 | Nothing ships until decided |
-| D-06 | Does a saved personal word land in a private deck? | 4.2 | Personal words stay separate private cards (BR-019) |
-| D-07 | Length limits for deck card text (word, example, translation, deck title and description) | 4.4 | Nothing ships until decided |
-| D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.3, 4.5 | Nothing ships until decided |
-| D-09 | Route prefix for the official deck after the rename | 4.1 | Routes stay under `/curriculum` |
+| D-04 | Does user deck card audio use the dynamic audio quota? (The split of the daily 5 was decided in step 4.2, BR-002.) | No step | User deck cards have no audio |
+| D-05 | Deck and card limits per plan for user decks | — | Decided 2026-12-02, step 4.2: see BR-016 |
+| D-06 | Does a saved personal word land in a private deck? | — | Decided 2026-12-02, step 4.2: yes, a saved-words deck per language (BR-016) |
+| D-07 | Length limits for deck card text (word, example, translation, deck title and description) | — | Decided 2026-12-02, step 4.2: see BR-016 |
+| D-08 | Moderation provider and embedding provider per deployment (ADR 0012, ADR 0013) | 4.5 | Moderation decided 2026-12-02, step 4.3 (ADR 0013); embeddings: nothing ships until decided |
 | D-10 | Does the managed Railway PostgreSQL support `pgvector`? If not, which store replaces it (ADR 0012)? | 4.5 | Nothing ships until decided |
 | D-11 | Source and open license of the informal reference set (ADR 0012) | 4.5 | Nothing ships until decided |
 | D-12 | Pass thresholds for the load test (p95 latency and error rate) | Gate | The app stays closed to other people |

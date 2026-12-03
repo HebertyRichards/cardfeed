@@ -8,7 +8,7 @@ from app.core.db import get_session
 from app.core.redis.session import RedisDep
 from app.modules.ai_audio.service import ChatDep
 from app.modules.billing.service import ActiveUser, ActiveVerifiedUser, entitlement
-from app.modules.curriculum.schemas import LanguageCode
+from app.modules.curriculum.service import LanguageCode
 from app.modules.srs import service
 from app.modules.srs.schemas import ReviewIn, ReviewOut, StudyCardOut, TodayOut, WordIn, WordsOut
 

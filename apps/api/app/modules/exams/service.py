@@ -13,7 +13,6 @@ from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.modules.curriculum import service as curriculum
-from app.modules.curriculum.schemas import CardOut
 from app.modules.exams.models import Attempt, Submission
 from app.modules.exams.schemas import (
     AttemptOut,
@@ -93,7 +92,7 @@ def _blank(front: str, example: str) -> str | None:
     return pattern.sub("____", example) if pattern.search(example) else None
 
 
-def _question(card: CardOut, others: list[CardOut]) -> dict[str, Any]:
+def _question(card: curriculum.CardOut, others: list[curriculum.CardOut]) -> dict[str, Any]:
     cloze = _blank(card.front, card.example)
     kind = _rng.choice(["meaning", "reverse"] + (["cloze"] if cloze else []))
     if kind == "meaning":

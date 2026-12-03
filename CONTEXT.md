@@ -56,28 +56,28 @@ _Avoid_: complaint, appeal (an appeal contests a moderation block on the author'
 
 **Deck**:
 A set of cards in one target language: either the official deck or a user deck.
-_Avoid_: curriculum (the old name of the official deck, still in code until step 4.1), course (implies lessons
+_Avoid_: curriculum (the code name of the official deck, never a product word), course (implies lessons
 and a syllabus).
 
 **Official deck**:
 The admin-written, ordered track of cards for one target language, split by CEFR level, shared by every learner
 and the only source of the level exam (BR-001, ADR 0008). Its code still lives in
-`apps/api/app/modules/curriculum/` with `/curriculum` routes and `curriculum_*` tables; the code rename is step
-4.1 and the table names stay (ADR 0008). In `srs` its cards have the source `official`.
+`apps/api/app/modules/curriculum/` with `/curriculum` routes and `curriculum_*` tables, and keeps that name
+(ADR 0008). In `srs` its cards have the source `official`.
 _Avoid_: curriculum, official track, catalog (catalog is the audio of this deck, not the deck).
 
 **User deck**:
 A deck written by a learner, either **private** (only the owner sees it; anyone else gets 404) or **public**
-(everyone sees it, each text only after the AI review and moderation) (BR-016, ADR 0008). Not built yet (step
-4.2, planned `decks` module).
+(everyone sees it, each text only after the AI review and moderation) (BR-016, ADR 0008). In code
+(`apps/api/app/modules/decks/`) the decks a learner writes have `kind = custom`; the **saved-words deck** has
+`kind = words`. Public decks come with step 4.3.
 _Avoid_: custom deck, personal deck (confused with personal words), community deck.
 
 **Personal word**:
-A word a learner saves; the AI drafts it into a private card in that learner's study, after the prompt guard
-(ADR 0008, BR-019). In code it is a personal card: `PersonalCard` (`srs_personal_cards`) in
-`apps/api/app/modules/srs/models.py`, with the source `personal` on its card state; the route helper is
-`add_word` and the AI usage feature is `word`. It never reaches other learners or the exam and doesn't take a
-slot of the daily new cards. It is not a user deck card: it belongs to no deck.
+A word a learner saves; the AI drafts it, after the prompt guard, into a card of that learner's **saved-words
+deck** for the language (ADR 0008, BR-016, BR-019). The route helper is `add_word` and the AI usage feature is
+`word`. It never reaches other learners or the exam and doesn't take a slot of the daily new cards. Its card
+state has the source `personal`, like every user deck card.
 _Avoid_: saved word, vocabulary item, user card.
 
 **Target language** and **native language**:
@@ -187,21 +187,22 @@ text also only ever goes as `role: "user"`.
 _Avoid_: filter, moderation (moderation checks safety of text shown to others).
 
 **AI text limit**:
-How many tutor messages and personal words a learner can send per local day, per plan (BR-019; `CHAT_PER_DAY`
-and `WORDS_PER_DAY`, error `AI_LIMIT_REACHED`). It counts text calls only and is separate from the audio quota.
+How many tutor messages, personal words and deck card reviews a learner can use per local day, per plan
+(BR-019; `CHAT_PER_DAY`, `WORDS_PER_DAY` and `REVIEWS_PER_DAY`, error `AI_LIMIT_REACHED`). It counts text calls
+only and is separate from the audio quota.
 _Avoid_: quota (the quota is audio only), credits.
 
 **AI usage**:
-The record of one billed model call for a learner: feature (`tutor`, `word` or `speech`), plan, model, tokens and
-cost, never the text (`AIUsage`, `ai_usage_logs`, `AIFeature` in `apps/api/app/modules/ai_audio/models.py`).
-Admins read it (BR-021).
+The record of one billed model call for a learner: feature (`tutor`, `word`, `speech` or `deck_review`), plan,
+model, tokens and cost, never the text (`AIUsage`, `ai_usage_logs`, `AIFeature` in
+`apps/api/app/modules/ai_audio/models.py`). Admins read it (BR-021).
 _Avoid_: AI log (sounds like it holds the conversation), spend.
 
 **AI review**:
 A model's language check of card content, always untrusted output that can flag or hide a card but never publish
 one. Two different checks share the name: the self-review of official deck drafts, which sets the flag
 `ai_review` (ADR 0008), and the review of user deck cards against their declared register and variety (BR-017,
-ADR 0012, step 4.4, not built). Name which one when it matters.
+ADR 0012, `apps/api/app/modules/decks/review.py`). Name which one when it matters.
 _Avoid_: review (that is the SRS step), moderation (moderation checks safety, not language), proofreading.
 
 **Verdict**:
@@ -212,29 +213,36 @@ _Avoid_: score, grade.
 
 **Register**:
 The style a card's text is written in: `formal`, `neutral`, `informal`, `slang` or `vulgar`, declared by the
-author of a user deck card and checked by the AI review (BR-017). Learners see it as a label on the card. Not in
-code yet.
+author of a user deck card and checked by the AI review (BR-017). Learners see it as a label on the card
+(`Register` in `apps/api/app/modules/decks/models.py`).
 _Avoid_: tone, level (level is CEFR).
 
 **Variety**:
 The regional form a user deck card is written in, such as `en-US` or `en-GB`, declared with the register
-(BR-017). It qualifies one card; the language code of the target language row identifies the language studied.
-Not in code yet.
+(BR-017). It qualifies one card; the language code of the target language row identifies the language
+studied.
 _Avoid_: dialect, locale (locale is the interface language).
 
 **Moderation**:
 The external check that blocks insults, harassment and other harmful text before it is shown to other users
-(BR-018, ADR 0013). Planned as the `moderation` module (step 4.3). A blocked text shows the category, not the
-score.
+(BR-018, ADR 0013), in `apps/api/app/modules/moderation/`. A blocked text shows the category, not the score.
+Each public text has a **public state**: `pending` (not checked yet, or the check failed), `listed` (visible),
+`flagged` (waiting for an admin) or `blocked`.
 _Avoid_: review (review is the SRS step, and the AI review checks language, not safety), filter, censorship.
 
 **Appeal**:
 The author's single request to reconsider a text that moderation blocked; it goes to the admin queue (BR-018).
 _Avoid_: report (a report is a learner flagging someone else's official card), dispute.
 
+**I disagree**:
+The author's mark on an AI review verdict of their own deck card; an admin sees it next to a flagged card
+(BR-017). In code it is a dispute (`review_disputed`). It is not an appeal: an appeal contests a moderation block.
+_Avoid_: appeal, complaint.
+
 **Admin queue**:
-The list of items waiting for an admin: flagged official deck cards today, and later flagged public deck cards
-and appeals (step 4.7).
+The list of items waiting for an admin: flagged official deck cards, and public deck cards the AI review flagged
+or sampled plus blocked texts whose author appealed (`GET /admin/decks/queue`, BR-017, BR-018). An admin's
+decision on a public text is final.
 _Avoid_: inbox, backlog (taken by `docs/backlog.md`).
 
 ### Audio and quota
@@ -348,7 +356,8 @@ courtesy is logged as `courtesy_ended` but runs `billing.revoke`, which ends VIP
 _Avoid_: gift, bonus (both suggest a learner-facing promotion), trial.
 
 **Admin action log**:
-The record of every courtesy, promo grant and changelog change, with the admin, the target and the reason,
+The record of every courtesy, promo grant, changelog change and public deck text decision, with the admin, the
+target and the reason,
 written in the same transaction as the change (`AdminAction`, `admin_actions`, `ActionKind` in
 `apps/api/app/modules/admin/models.py`; BR-021).
 _Avoid_: audit log (AI usage is a separate log), history.
@@ -364,7 +373,7 @@ _Avoid_: release notes (implies the repo's releases), news.
   per **native language**. A **user deck** has many **Cards** and one owner.
 - A **frequency list** feeds the official deck; **level bands** place its words in levels; the AI writes
   **drafts**, which an admin publishes or the server **flags**.
-- A **personal word** is one private **Card** of one learner and belongs to no deck.
+- A **personal word** is one private **Card** in its learner's saved-words deck, one such deck per language.
 - A learner has one current **Level** per language and one **card state** (`due_at`) per **released card**,
   whatever its source.
 - A **Level exam** has many **Attempts**; each attempt has at most one **submission**; a passing **Attempt**

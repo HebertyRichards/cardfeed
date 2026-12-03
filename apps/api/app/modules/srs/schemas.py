@@ -16,6 +16,7 @@ class StudyCardOut(BaseModel):
     usage_note: str | None
     audio_asset_id: uuid.UUID | None = None
     example_audio_asset_id: uuid.UUID | None = None
+    register: str | None = None  # declared register of an own deck card (BR-017); None on official cards
 
 
 class TodayOut(BaseModel):
@@ -47,12 +48,3 @@ class WordIn(BaseModel):
 
 class WordsOut(BaseModel):
     words: list[StudyCardOut]
-
-
-class WordDraft(BaseModel):
-    """AI output for a personal word; untrusted until checked."""
-
-    translation: str = Field(min_length=1, max_length=200)
-    example: str = Field(min_length=1, max_length=500)
-    example_translation: str = Field(min_length=1, max_length=500)
-    usage_note: str | None = Field(default=None, max_length=300)

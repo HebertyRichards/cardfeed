@@ -16,6 +16,10 @@ class ActionKind(enum.StrEnum):
     changelog_edited = "changelog_edited"
     changelog_published = "changelog_published"
     changelog_deleted = "changelog_deleted"
+    deck_card_listed = "deck_card_listed"
+    deck_card_blocked = "deck_card_blocked"
+    deck_listed = "deck_listed"
+    deck_blocked = "deck_blocked"
 
 
 class AdminAction(Base):
@@ -29,6 +33,7 @@ class AdminAction(Base):
     action: Mapped[ActionKind] = mapped_column(Enum(ActionKind, name="admin_action_kind"))
     target_user_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
     target_entry_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)
+    target_content_id: Mapped[uuid.UUID | None] = mapped_column(Uuid)  # a user deck or deck card
     reason: Mapped[str | None] = mapped_column(String(500))
     until: Mapped[datetime | None] = mapped_column(UTCDateTime)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

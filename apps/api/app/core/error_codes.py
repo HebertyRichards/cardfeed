@@ -58,6 +58,13 @@ class ErrorCode(StrEnum):
     PLAN_CHANGE_NOT_ALLOWED = "PLAN_CHANGE_NOT_ALLOWED"
     AUDIO_QUOTA_REACHED = "AUDIO_QUOTA_REACHED"
     AUDIO_DISABLED = "AUDIO_DISABLED"
+    DECK_LIMIT_REACHED = "DECK_LIMIT_REACHED"
+    DECK_FULL = "DECK_FULL"
+    DECK_LOCKED = "DECK_LOCKED"
+    CARD_EXISTS = "CARD_EXISTS"
+    CARD_CHECK_FAILED = "CARD_CHECK_FAILED"
+    DECK_EMPTY = "DECK_EMPTY"
+    APPEAL_NOT_ALLOWED = "APPEAL_NOT_ALLOWED"
 
 
 class ErrorSpec(NamedTuple):
@@ -113,6 +120,13 @@ ERRORS: dict[ErrorCode, ErrorSpec] = {
     E.PLAN_CHANGE_NOT_ALLOWED: ErrorSpec(409, T.CONFLICT, "This plan change isn't allowed now"),
     E.AUDIO_QUOTA_REACHED: ErrorSpec(429, T.RATE_LIMIT, "Your audio quota is used up for now"),
     E.AUDIO_DISABLED: ErrorSpec(503, T.UNAVAILABLE, "Voice is off in this app"),
+    E.DECK_LIMIT_REACHED: ErrorSpec(409, T.CONFLICT, "Your plan has no room for another deck"),
+    E.DECK_FULL: ErrorSpec(409, T.CONFLICT, "This deck is full"),
+    E.DECK_LOCKED: ErrorSpec(409, T.CONFLICT, "Saved words are managed from the words page"),
+    E.CARD_EXISTS: ErrorSpec(409, T.CONFLICT, "This word is already in this deck"),
+    E.CARD_CHECK_FAILED: ErrorSpec(422, T.VALIDATION, "Use the word in the example, and no links or markup"),
+    E.DECK_EMPTY: ErrorSpec(409, T.CONFLICT, "Add a card before publishing"),
+    E.APPEAL_NOT_ALLOWED: ErrorSpec(409, T.CONFLICT, "Only a blocked text can be appealed, once"),
 }
 
 GENERIC_BY_STATUS = {

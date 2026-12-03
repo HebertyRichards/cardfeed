@@ -1,6 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 
+import alembic_postgresql_enum  # noqa: F401  (teaches autogenerate to create and change ENUM types)
 from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
@@ -10,6 +11,7 @@ import app.modules.ai_audio.models
 import app.modules.auth.models
 import app.modules.billing.models
 import app.modules.curriculum.models
+import app.modules.decks.models
 import app.modules.exams.models
 import app.modules.feed.models
 import app.modules.quota.models

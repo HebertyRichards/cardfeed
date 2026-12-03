@@ -173,6 +173,9 @@ test.describe("admin console and learner what's new", () => {
 
     const nonAdminContent = await page.goto("/admin/content");
     expect(nonAdminContent?.status()).toBe(404);
+
+    const nonAdminQueue = await page.goto("/admin/queue");
+    expect(nonAdminQueue?.status()).toBe(404);
   });
 
   for (const viewport of VIEWPORTS) {
@@ -641,6 +644,273 @@ test.describe("admin console and learner what's new", () => {
       await expect(actionsList).toContainText("Créditos de áudio concedidos");
       await expect(actionsList).toContainText("Créditos válidos até");
       await expect(actionsList).toContainText("Campanha de boas-vindas");
+      await assertNoHorizontalOverflow(page);
+    });
+
+    test(`admin reviews deck queue, handles 409 conflict refresh, edits-then-approves card, blocks deck, and sees new action log kinds (${viewport.name})`, async ({
+      context,
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await setSessionCookie(context, "e2e-admin-session");
+
+      const CARD_ID = "55555555-5555-4555-8555-555555555555";
+      const DECK_ID = "66666666-6666-4666-8666-666666666666";
+      const AUTHOR_ID = "77777777-7777-4777-8777-777777777777";
+      const INITIAL_VERSION = "2026-12-01T14:00:00Z";
+      const REFRESHED_VERSION = "2026-12-01T14:05:00Z";
+
+      let cardDecisionAttempts = 0;
+      const recordedDecisions: unknown[] = [];
+
+      let queueItems: Array<Record<string, unknown>> = [
+        {
+          kind: "card",
+          id: CARD_ID,
+          deck_id: DECK_ID,
+          deck_title: "Street English",
+          language: "en-US",
+          author_id: AUTHOR_ID,
+          reason: "review",
+          version: INITIAL_VERSION,
+          block_category: null,
+          description: null,
+          front: "gonna",
+          back: "vou",
+          example: "I'm gonna grab lunch.",
+          example_back: "Eu vou almoçar.",
+          usage_note: null,
+          register: "informal",
+          variety: "en-US",
+          review_verdict: "likely_error",
+          review_register: "slang",
+          review_suggestion: "<em>Keep plain text</em> suggestion",
+          review_reason: "Register looks informal.",
+          review_disputed: true,
+        },
+        {
+          kind: "deck",
+          id: DECK_ID,
+          deck_id: DECK_ID,
+          deck_title: "Promo Spam Deck",
+          language: "en-US",
+          author_id: AUTHOR_ID,
+          reason: "appeal",
+          version: INITIAL_VERSION,
+          block_category: "spam",
+          description: "Buy cheap courses now",
+          front: null,
+          back: null,
+          example: null,
+          example_back: null,
+          usage_note: null,
+          register: null,
+          variety: null,
+          review_verdict: null,
+          review_register: null,
+          review_suggestion: null,
+          review_reason: null,
+          review_disputed: false,
+        },
+      ];
+
+      const actionLog: Array<Record<string, unknown>> = [];
+
+      await page.route("**/api/trpc/**", async (route) => {
+        const req = route.request();
+        const url = req.url();
+        const procedures = getTrpcProcedures(url);
+
+        if (req.method() === "POST" && procedures.length === 1) {
+          const proc = procedures[0]!;
+          const rawBody = req.postDataJSON() as Record<string, unknown>;
+          const payload = (
+            rawBody && "0" in rawBody ? rawBody["0"] : rawBody
+          ) as Record<string, unknown>;
+
+          if (proc === "admin.decideDeckCard") {
+            cardDecisionAttempts += 1;
+            if (cardDecisionAttempts === 1) {
+              // Simulate stale version conflict: update queue version for the auto-refresh.
+              queueItems = queueItems.map((item) =>
+                item.id === CARD_ID
+                  ? { ...item, version: REFRESHED_VERSION }
+                  : item,
+              );
+              const isBatch = new URL(url).searchParams.get("batch") === "1";
+              const err = {
+                error: {
+                  message: "CONFLICT",
+                  code: -32000,
+                  data: { code: "CONFLICT", httpStatus: 409, path: proc },
+                },
+              };
+              await route.fulfill({
+                status: 409,
+                contentType: "application/json",
+                body: JSON.stringify(isBatch ? [err] : err),
+              });
+              return;
+            }
+
+            recordedDecisions.push(payload);
+            queueItems = queueItems.filter((item) => item.id !== CARD_ID);
+            actionLog.unshift({
+              id: "88888888-8888-4888-8888-888888888888",
+              created_at: "2026-12-01T14:10:00Z",
+              admin_email: "admin@example.com",
+              action: "deck_card_listed",
+              target_email: "learner@example.com",
+              target_content_id: CARD_ID,
+              reason: String(payload.reason),
+              until: null,
+            });
+            await route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: trpcResponse(url, [{ decided: true }]),
+            });
+            return;
+          }
+
+          if (proc === "admin.decideDeck") {
+            recordedDecisions.push(payload);
+            queueItems = queueItems.filter((item) => item.id !== DECK_ID);
+            actionLog.unshift({
+              id: "99999999-9999-4999-8999-999999999999",
+              created_at: "2026-12-01T14:12:00Z",
+              admin_email: "admin@example.com",
+              action: "deck_blocked",
+              target_email: "learner@example.com",
+              target_content_id: DECK_ID,
+              reason: String(payload.reason),
+              until: null,
+            });
+            await route.fulfill({
+              status: 200,
+              contentType: "application/json",
+              body: trpcResponse(url, [{ decided: true }]),
+            });
+            return;
+          }
+        }
+
+        const results = procedures.map((proc) => {
+          if (proc === "curriculum.languages") {
+            return {
+              languages: [
+                { code: "en-US", name: "English (US)", target: true, native: false },
+              ],
+            };
+          }
+          if (proc === "admin.deckQueue") {
+            return { items: queueItems };
+          }
+          if (proc === "admin.users") {
+            return { users: [] };
+          }
+          if (proc === "admin.actions") {
+            return { actions: actionLog };
+          }
+          return {};
+        });
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: trpcResponse(url, results),
+        });
+      });
+
+      const response = await page.goto("/admin/queue");
+      expect(response?.status()).toBe(200);
+      assertSecurityHeaders(response);
+      await expect(page.getByTestId(`admin-queue-item-${CARD_ID}`)).toBeVisible();
+      await expect(page.getByTestId(`admin-queue-item-${DECK_ID}`)).toBeVisible();
+      await expect(
+        page.getByTestId(`admin-queue-disputed-${CARD_ID}`),
+      ).toBeVisible();
+      // AI suggestion rendered strictly as plain text
+      const suggestion = page.getByTestId(`admin-queue-suggestion-${CARD_ID}`);
+      await expect(suggestion).toContainText(
+        "<em>Keep plain text</em> suggestion",
+      );
+      await expect(suggestion.locator("em")).toHaveCount(0);
+      await expect(
+        page.getByTestId(`admin-queue-block-category-${DECK_ID}`),
+      ).toContainText("Spam");
+      await assertNoHorizontalOverflow(page);
+
+      // First approve hits 409 CONFLICT -> shows conflict banner and refreshes queue
+      await page.getByTestId(`admin-queue-approve-${CARD_ID}`).click();
+      await page.getByTestId("admin-decision-reason").fill("Valid usage");
+      await page.getByTestId("admin-decision-submit").click();
+      await expect(
+        page.getByTestId("admin-deck-decision-dialog"),
+      ).toBeHidden();
+      await expect(
+        page.getByTestId("admin-queue-conflict-banner"),
+      ).toBeVisible();
+
+      // Edit-then-approve succeeds with refreshed version
+      await page.getByTestId(`admin-queue-edit-approve-${CARD_ID}`).click();
+      await page
+        .getByTestId("admin-decision-example-back")
+        .fill("Eu vou almoçar agora.");
+      await page.getByTestId("admin-decision-reason").fill("Fixed translation");
+      await page.getByTestId("admin-decision-submit").click();
+      await expect(
+        page.getByTestId("admin-deck-decision-dialog"),
+      ).toBeHidden();
+      await expect(
+        page.getByTestId(`admin-queue-item-${CARD_ID}`),
+      ).toHaveCount(0);
+
+      // Block appealed deck
+      await page.getByTestId(`admin-queue-block-${DECK_ID}`).click();
+      await page.getByTestId("admin-decision-category").selectOption("spam");
+      await page.getByTestId("admin-decision-reason").fill("Confirmed spam");
+      await page.getByTestId("admin-decision-submit").click();
+      await expect(
+        page.getByTestId("admin-deck-decision-dialog"),
+      ).toBeHidden();
+      await expect(page.getByTestId("admin-queue-empty")).toBeVisible();
+      await assertNoHorizontalOverflow(page);
+
+      expect(recordedDecisions).toEqual([
+        {
+          card_id: CARD_ID,
+          approve: true,
+          version: REFRESHED_VERSION,
+          reason: "Fixed translation",
+          edit: {
+            front: "gonna",
+            back: "vou",
+            example: "I'm gonna grab lunch.",
+            example_back: "Eu vou almoçar agora.",
+            usage_note: null,
+          },
+        },
+        {
+          deck_id: DECK_ID,
+          approve: false,
+          version: INITIAL_VERSION,
+          category: "spam",
+          reason: "Confirmed spam",
+        },
+      ]);
+
+      // Verify new action log kinds and target_content_id on /admin
+      await page.goto("/admin");
+      await page.getByTestId("admin-console-tab-actions").click();
+      const actionsList = page.getByTestId("admin-actions-list");
+      await expect(actionsList).toContainText("Card de deck aprovado");
+      await expect(actionsList).toContainText("Deck bloqueado");
+      await expect(actionsList).toContainText(CARD_ID);
+      await expect(actionsList).toContainText(DECK_ID);
       await assertNoHorizontalOverflow(page);
     });
   }

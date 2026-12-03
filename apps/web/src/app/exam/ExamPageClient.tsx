@@ -193,6 +193,12 @@ export function ExamPageClient({ language }: { language: Language }) {
               {tNav("words")}
             </Link>
             <Link
+              href="/decks"
+              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
+            >
+              {tNav("decks")}
+            </Link>
+            <Link
               href="/exam"
               aria-current="page"
               className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"

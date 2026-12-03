@@ -57,6 +57,13 @@ export const ErrorCodeSchema = z.enum([
   "PLAN_CHANGE_NOT_ALLOWED",
   "AUDIO_QUOTA_REACHED",
   "AUDIO_DISABLED",
+  "DECK_LIMIT_REACHED",
+  "DECK_FULL",
+  "DECK_LOCKED",
+  "CARD_EXISTS",
+  "CARD_CHECK_FAILED",
+  "DECK_EMPTY",
+  "APPEAL_NOT_ALLOWED",
 ]);
 export type ErrorCode = z.infer<typeof ErrorCodeSchema>;
 

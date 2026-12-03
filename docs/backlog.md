@@ -7,8 +7,9 @@ decided when it is picked up. Items marked **ADR** need a decision record first,
 
 ## Known gaps
 
-Decided on 2026-12-02 to wait: the API tests run on SQLite and fakeredis, so row locks, PostgreSQL enums and time
-zones in stored dates are only exercised by the CI migrations; the daily billing job has never run against real
+Decided on 2026-12-02 to wait: the API tests run on SQLite and fakeredis, so row locks and time zones in stored
+dates are only exercised by the CI migrations (PostgreSQL enums are checked by `apps/api/tests/test_postgres.py`
+against the migrated CI database); the daily billing job has never run against real
 PostgreSQL, Redis and email; the Docker images are never built in CI (RF-28); e2e mocks the API (RF-26); and the
 review findings below.
 

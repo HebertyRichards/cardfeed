@@ -37,6 +37,27 @@ async def get(redis: Redis, key: str) -> str | None:
         raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
 
 
+async def get_many(redis: Redis, keys: Sequence[str]) -> list[str | None]:
+    if not keys:
+        return []
+    try:
+        return [_decode(value) for value in await redis.mget(keys)]
+    except RedisError as exc:
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+
+
+async def put_many(redis: Redis, values: dict[str, str], ttl: timedelta) -> None:
+    if not values:
+        return
+    try:
+        async with redis.pipeline(transaction=False) as pipe:
+            for key, value in values.items():
+                pipe.set(key, value, ex=ttl)
+            await pipe.execute()
+    except RedisError as exc:
+        raise AppError(ErrorCode.TEMPORARILY_UNAVAILABLE) from exc
+
+
 async def take(redis: Redis, key: str) -> str | None:
     try:
         return _decode(await redis.getdel(key))

@@ -29,11 +29,12 @@ const PERSONAL_CARD: StudyCardOut = {
   card_id: "55555555-5555-4555-8555-555555555555",
   source: "personal",
   level: "A1",
-  front: "serendipity",
-  back: "acaso feliz",
-  example: "Finding that bookshop was pure serendipity.",
-  example_back: "Encontrar aquela livraria foi um puro acaso feliz.",
+  front: "gonna",
+  back: "vou",
+  example: "I'm gonna grab a coffee before work.",
+  example_back: "Eu vou pegar um café antes do trabalho.",
   usage_note: null,
+  register: "informal",
 };
 
 const SILENT_WAV =

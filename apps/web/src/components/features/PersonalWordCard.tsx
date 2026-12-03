@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { TextReveal } from "@/components/ui/TextReveal";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/schema/curriculum";
+import type { DeckRegister } from "@/schema/decks";
 import type { StudyCardOut } from "@/schema/srs";
 
 const DEFAULT_LABELS = {
@@ -19,6 +20,13 @@ const DEFAULT_LABELS = {
   loadingContent: "Carregando palavra...",
   tutorAction: "Perguntar ao tutor",
   deleteAction: "Remover",
+  registers: {
+    formal: "Formal",
+    neutral: "Neutro",
+    informal: "Informal",
+    slang: "Gíria",
+    vulgar: "Vulgar",
+  } satisfies Record<DeckRegister, string>,
 };
 
 export function PersonalWordCard({
@@ -41,10 +49,16 @@ export function PersonalWordCard({
   deleting?: boolean;
   onOpenTutor?: (cardId: string) => void;
   onDelete?: (card: StudyCardOut) => void;
-  labels?: Partial<typeof DEFAULT_LABELS>;
+  labels?: Partial<Omit<typeof DEFAULT_LABELS, "registers">> & {
+    registers?: Partial<Record<DeckRegister, string>>;
+  };
   className?: string;
 }) {
-  const text = { ...DEFAULT_LABELS, ...labels };
+  const text = {
+    ...DEFAULT_LABELS,
+    ...labels,
+    registers: { ...DEFAULT_LABELS.registers, ...labels?.registers },
+  };
 
   if (loading) {
     return (
@@ -109,6 +123,15 @@ export function PersonalWordCard({
           <Badge variant="outline" data-testid="word-personal-tag">
             {text.personalTag}
           </Badge>
+          {card.register ? (
+            <Badge
+              variant="secondary"
+              data-testid="word-register-tag"
+              className="text-[0.7rem]"
+            >
+              {text.registers[card.register]}
+            </Badge>
+          ) : null}
         </div>
         <span className="font-mono text-xs font-semibold text-primary">
           {card.front}
