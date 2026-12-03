@@ -10,14 +10,26 @@ from collections.abc import Awaitable, Callable, Sequence
 from typing import Any, NamedTuple, cast
 
 from pydantic import ValidationError
-from redis.asyncio import Redis
-from sqlalchemy import ColumnElement, CursorResult, Table, and_, bindparam, delete, func, or_, select, update
+from sqlalchemy import (
+    ColumnElement,
+    CursorResult,
+    Table,
+    and_,
+    bindparam,
+    case,
+    delete,
+    func,
+    or_,
+    select,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
 from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
+from app.core.redis.session import Redis
 from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_text
 from app.modules.curriculum import service as curriculum
 from app.modules.decks import review as ai_review
@@ -45,6 +57,7 @@ from app.modules.moderation.service import Category, Moderator, Outcome
 # Starting points the owner can change (BR-016); an unknown plan gets the Free numbers.
 DECKS_PER_PLAN = {"free": 5, "vip": 50}
 CARDS_PER_DECK = 200
+WORD_KEY_LENGTH = 80
 WORDS_DECK_TITLE = "Saved words"  # screens show their own label for the words deck
 CHECK_BATCH = 25  # texts checked per publish call; the rest stay pending until the next call
 PUBLIC_PAGE = 50
@@ -121,15 +134,28 @@ def _plain(text: str | None, max_length: int) -> str | None:
     return text
 
 
-async def _owned_deck(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID) -> Deck:
-    deck = await db.scalar(select(Deck).where(Deck.id == deck_id, Deck.owner_id == user_id))
+def _word_key(front: str) -> str:
+    # Casefolding can lengthen a word ("ß" -> "ss"); the key column holds 80 characters.
+    key = front.casefold()
+    if len(key) > WORD_KEY_LENGTH:
+        raise AppError(ErrorCode.VALIDATION_ERROR)
+    return key
+
+
+async def _owned_deck(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID, lock: bool = False) -> Deck:
+    """`lock` holds the deck row until commit, so writes that read the deck (its card count, its visibility)
+    run one at a time on PostgreSQL."""
+    query = select(Deck).where(Deck.id == deck_id, Deck.owner_id == user_id)
+    if lock:
+        query = query.with_for_update().execution_options(populate_existing=True)
+    deck = await db.scalar(query)
     if deck is None:
         raise AppError(ErrorCode.NOT_FOUND)
     return deck
 
 
-async def _custom_deck(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID) -> Deck:
-    deck = await _owned_deck(db, user_id, deck_id)
+async def _custom_deck(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID, lock: bool = False) -> Deck:
+    deck = await _owned_deck(db, user_id, deck_id, lock)
     if deck.kind != DeckKind.custom:
         raise AppError(ErrorCode.DECK_LOCKED)
     return deck
@@ -152,15 +178,22 @@ async def decks(db: AsyncSession, user_id: uuid.UUID, language: str) -> list[Dec
     return [_deck_out(deck, n) for deck, n in rows]
 
 
+async def _check_deck_limit(db: AsyncSession, user_id: uuid.UUID, plan: str) -> None:
+    """Locks the learner's decks until commit, then counts them in a new statement: two creates (or copies)
+    at once can't both pass the count, and the second sees the deck the first committed. With no deck there is
+    nothing to lock, but then both fit, as no plan allows fewer than 2."""
+    mine = (Deck.owner_id == user_id, Deck.kind == DeckKind.custom)
+    await db.execute(select(Deck.id).where(*mine).order_by(Deck.id).with_for_update())
+    owned = await db.scalar(select(func.count()).where(*mine))
+    if (owned or 0) >= DECKS_PER_PLAN.get(plan, DECKS_PER_PLAN["free"]):
+        raise AppError(ErrorCode.DECK_LIMIT_REACHED)
+
+
 async def create_deck(
     db: AsyncSession, user_id: uuid.UUID, plan: str, language: str, data: DeckIn
 ) -> DeckOut:
     await curriculum.require_target(db, language)
-    owned = await db.scalar(
-        select(func.count()).where(Deck.owner_id == user_id, Deck.kind == DeckKind.custom)
-    )
-    if (owned or 0) >= DECKS_PER_PLAN.get(plan, DECKS_PER_PLAN["free"]):
-        raise AppError(ErrorCode.DECK_LIMIT_REACHED)
+    await _check_deck_limit(db, user_id, plan)
     deck = Deck(
         id=uuid.uuid4(),
         owner_id=user_id,
@@ -178,19 +211,23 @@ async def create_deck(
 async def update_deck(
     db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID, data: DeckPatchIn
 ) -> DeckOut:
-    deck = await _owned_deck(db, author.id, deck_id)
+    deck = await _owned_deck(db, author.id, deck_id, lock=True)
     fields = data.model_dump(exclude_unset=True)
     if deck.kind != DeckKind.custom and fields.keys() - {"active"}:
         raise AppError(ErrorCode.DECK_LOCKED)
+    texts: dict[str, str | None] = {}
     if "title" in fields:
-        deck.title = _plain(fields["title"], 80) or deck.title
+        texts["title"] = _plain(fields["title"], 80) or deck.title
     if "description" in fields:
-        deck.description = _plain(fields["description"], 300)
+        texts["description"] = _plain(fields["description"], 300)
+    changed = {field: text for field, text in texts.items() if getattr(deck, field) != text}
+    for field, text in changed.items():
+        setattr(deck, field, text)
     if "active" in fields:
         deck.active = fields["active"]
-    recheck = deck.visibility == Visibility.public and bool(fields.keys() & {"title", "description"})
-    if recheck:
-        _reset(deck)
+    recheck = deck.visibility == Visibility.public and bool(changed)
+    if changed:
+        _reset(deck, deck.visibility)
     await db.commit()
     if recheck:
         await _check_public(db, checks, author, deck.id)
@@ -201,10 +238,12 @@ async def update_deck(
 
 async def delete_deck(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID, forget: Forget) -> None:
     """Deletes a custom deck, its cards and their study state in one transaction."""
-    deck = await _custom_deck(db, user_id, deck_id)
+    deck = await _custom_deck(db, user_id, deck_id, lock=True)  # deck before cards, as every other write
     card_ids = list(await db.scalars(select(DeckCard.id).where(DeckCard.deck_id == deck.id)))
-    await forget(db, user_id, card_ids)
+    # Cards first: on PostgreSQL this waits for a daily release that holds them (`lock_cards`), so the study
+    # state it adds is already committed when `forget` runs.
     await db.execute(delete(DeckCard).where(DeckCard.deck_id == deck.id))
+    await forget(db, user_id, card_ids)
     await db.delete(deck)
     await db.commit()
 
@@ -235,10 +274,11 @@ async def add_card(
     db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID, data: CardIn
 ) -> DeckCardOut:
     user_id = author.id
-    deck = await _custom_deck(db, user_id, deck_id)
+    deck = await _custom_deck(db, user_id, deck_id, lock=True)
     fields = _card_texts(data.model_dump())
     front, example = str(fields["front"]), str(fields["example"])
     _check_card(front, example)
+    word_key = _word_key(front)
     count, last = (
         await db.execute(
             select(func.count(), func.coalesce(func.max(DeckCard.position), 0)).where(
@@ -254,7 +294,7 @@ async def add_card(
         owner_id=user_id,
         language=deck.language,
         position=last + 1,
-        word_key=front.casefold(),
+        word_key=word_key,
         public_state=PublicState.pending if deck.visibility == Visibility.public else None,
         **fields,
     )
@@ -279,17 +319,19 @@ async def update_card(
     db: AsyncSession, checks: Checks, author: Author, card_id: uuid.UUID, data: CardPatchIn
 ) -> DeckCardOut:
     card = await _owned_card(db, author.id, card_id)
-    deck = await _custom_deck(db, author.id, card.deck_id)
+    deck = await _custom_deck(db, author.id, card.deck_id, lock=True)
     fields = _card_texts(data.model_dump(exclude_unset=True))
+    fields = {field: value for field, value in fields.items() if getattr(card, field) != value}
+    if not fields:
+        return card_out(card)  # same text: the verdicts and an admin's decision stay
     _check_card(str(fields.get("front", card.front)), str(fields.get("example", card.example)))
     for field, value in fields.items():
         setattr(card, field, value)
     if "front" in fields:
-        card.word_key = card.front.casefold()
+        card.word_key = _word_key(card.front)
     for field, value in _review_fields(None).items():
         setattr(card, field, value)
-    if deck.visibility == Visibility.public:
-        _reset(card)
+    _reset(card, deck.visibility)
     try:
         await db.commit()
     except IntegrityError as exc:
@@ -302,8 +344,9 @@ async def update_card(
 async def delete_card(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID, forget: Forget) -> None:
     card = await _owned_card(db, user_id, card_id)
     await _custom_deck(db, user_id, card.deck_id)
-    await forget(db, user_id, [card.id])
     await db.delete(card)
+    await db.flush()  # the card first, for the same reason as in `delete_deck`
+    await forget(db, user_id, [card.id])
     await db.commit()
 
 
@@ -336,6 +379,21 @@ async def next_cards(
     if released:
         query = query.where(DeckCard.id.not_in(released))
     return list(await db.scalars(query.limit(limit)))
+
+
+async def lock_cards(db: AsyncSession, user_id: uuid.UUID, card_ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    """The ones of `card_ids` that still exist, held until commit (FOR SHARE): srs releases only these, and a
+    delete of one of them waits for that commit, so no study state outlives its card."""
+    if not card_ids:
+        return []
+    kept = set(
+        await db.scalars(
+            select(DeckCard.id)
+            .where(DeckCard.owner_id == user_id, DeckCard.id.in_(card_ids))
+            .with_for_update(read=True)
+        )
+    )
+    return [card_id for card_id in card_ids if card_id in kept]
 
 
 def _word_prompt(language: str, native: str) -> ChatMessage:
@@ -429,7 +487,7 @@ async def add_word_card(
         language=language,
         position=last + 1,
         front=word,
-        word_key=word.casefold(),
+        word_key=_word_key(word),
         back=draft.translation,
         example=draft.example,
         example_back=draft.example_translation,
@@ -466,9 +524,11 @@ async def delete_word_card(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.U
     return True
 
 
-def _reset(target: Deck | DeckCard) -> None:
-    """Changed public text is checked again from scratch, with a fresh appeal (BR-016)."""
-    target.public_state, target.block_category, target.appealed_at = PublicState.pending, None, None
+def _reset(target: Deck | DeckCard, visibility: Visibility) -> None:
+    """Changed text is checked again from scratch, with a fresh appeal (BR-016); an admin's decision was on
+    the old text, so it goes too. A private text gets its check when the deck is published."""
+    state = PublicState.pending if visibility == Visibility.public else None
+    target.public_state, target.block_category, target.appealed_at = state, None, None
     target.decided_at = None
     if isinstance(target, DeckCard):
         target.flag_reason = None
@@ -510,7 +570,7 @@ async def _check(db: AsyncSession, checks: Checks, author: Author, deck: Deck, c
     """After a card is saved: a public card goes through moderation and the review before it shows; a private
     one only gets the review as advice, and is saved whatever it says (BR-017)."""
     if deck.visibility == Visibility.public:
-        await _check_public(db, checks, author, deck.id)
+        await _check_public(db, checks, author, deck.id, first=card.id)
     else:
         seen = card.updated_at
         [review] = await _reviews(db, checks, author, deck.language, [_text_of(card)])
@@ -554,11 +614,13 @@ def _card_state(
     return PublicState.listed, None, None
 
 
-async def _check_public(db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID) -> None:
+async def _check_public(
+    db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID, first: uuid.UUID | None = None
+) -> None:
     """Moderates the pending texts of a public deck, CHECK_BATCH at a time (BR-018), and reviews the cards
-    that pass (BR-017). No transaction stays open during the calls, and a result is written only if the text
-    didn't change meanwhile (`updated_at`), so an edit made during the check is never listed on the old
-    verdict."""
+    that pass (BR-017); `first`, the card just saved, goes in the batch ahead of older pending ones. No
+    transaction stays open during the calls, and a result is written only if the text didn't change meanwhile
+    (`updated_at`), so an edit made during the check is never listed on the old verdict."""
     deck = (
         await db.execute(
             select(Deck.title, Deck.description, Deck.updated_at).where(
@@ -581,7 +643,7 @@ async def _check_public(db: AsyncSession, checks: Checks, author: Author, deck_i
                 DeckCard.language,
             )
             .where(DeckCard.deck_id == deck_id, DeckCard.public_state == PublicState.pending)
-            .order_by(DeckCard.position)
+            .order_by(case((DeckCard.id == first, 0), else_=1), DeckCard.position)
             .limit(CHECK_BATCH)
         )
     ).all()
@@ -591,14 +653,7 @@ async def _check_public(db: AsyncSession, checks: Checks, author: Author, deck_i
     if not texts:
         return
     outcomes = await checks.moderator.check_all(texts)
-    if deck:
-        state, category = _verdict(outcomes.pop(0))
-        await db.execute(
-            update(Deck)
-            .where(Deck.id == deck_id, Deck.updated_at == deck.updated_at)
-            .values(public_state=state, block_category=category)
-            .execution_options(synchronize_session=False)
-        )
+    deck_outcome = outcomes.pop(0) if deck else None
     passed = [i for i, outcome in enumerate(outcomes) if outcome is not None and outcome.allowed]
     found = await _reviews(
         db,
@@ -607,6 +662,14 @@ async def _check_public(db: AsyncSession, checks: Checks, author: Author, deck_i
         cards[0].language if cards else "",
         [ai_review.CardText(*cards[i][2:9]) for i in passed],
     )
+    if deck:  # written after the review calls, so the deck row isn't locked while they run
+        state, category = _verdict(deck_outcome)
+        await db.execute(
+            update(Deck)
+            .where(Deck.id == deck_id, Deck.updated_at == deck.updated_at)
+            .values(public_state=state, block_category=category)
+            .execution_options(synchronize_session=False)
+        )
     reviewed: dict[int, ai_review.Review | None] = dict(zip(passed, found, strict=True))
     rows = []
     for i, card in enumerate(cards):
@@ -650,16 +713,18 @@ async def _counts(db: AsyncSession, deck_id: uuid.UUID) -> dict[PublicState, int
 async def publish(db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID) -> PublishOut:
     """Makes a custom deck public and checks its pending texts; calling it again checks the next batch and
     retries what a provider failure left pending. Nothing shows to others before its check passes."""
-    deck = await _custom_deck(db, author.id, deck_id)
+    deck = await _custom_deck(db, author.id, deck_id, lock=True)
     total = await db.scalar(select(func.count()).where(DeckCard.deck_id == deck.id)) or 0
     if total == 0:
         raise AppError(ErrorCode.DECK_EMPTY)
     if deck.visibility == Visibility.private:
+        # A text an admin ruled on keeps that decision while it stays the same (BR-018); the rest is checked.
         deck.visibility = Visibility.public
-        _reset(deck)
+        if deck.decided_at is None:
+            _reset(deck, deck.visibility)
         await db.execute(
             update(DeckCard)
-            .where(DeckCard.deck_id == deck.id)
+            .where(DeckCard.deck_id == deck.id, DeckCard.decided_at.is_(None))
             .values(public_state=PublicState.pending, block_category=None, appealed_at=None, flag_reason=None)
             .execution_options(synchronize_session=False)
         )
@@ -677,12 +742,13 @@ async def publish(db: AsyncSession, checks: Checks, author: Author, deck_id: uui
 
 
 async def unpublish(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID) -> DeckOut:
-    deck = await _custom_deck(db, user_id, deck_id)
+    deck = await _custom_deck(db, user_id, deck_id, lock=True)
     deck.visibility = Visibility.private
-    deck.public_state, deck.block_category, deck.appealed_at = None, None, None
+    if deck.decided_at is None:  # an admin's decision stays with its text, for when it is public again
+        deck.public_state, deck.block_category, deck.appealed_at = None, None, None
     await db.execute(
         update(DeckCard)
-        .where(DeckCard.deck_id == deck.id)
+        .where(DeckCard.deck_id == deck.id, DeckCard.decided_at.is_(None))
         .values(public_state=None, block_category=None, appealed_at=None, flag_reason=None)
         .execution_options(synchronize_session=False)
     )
@@ -804,11 +870,7 @@ async def copy_deck(db: AsyncSession, user_id: uuid.UUID, plan: str, deck_id: uu
     cards = await _listed_cards(db, source.id)
     if not cards:
         raise AppError(ErrorCode.NOT_FOUND)
-    owned = await db.scalar(
-        select(func.count()).where(Deck.owner_id == user_id, Deck.kind == DeckKind.custom)
-    )
-    if (owned or 0) >= DECKS_PER_PLAN.get(plan, DECKS_PER_PLAN["free"]):
-        raise AppError(ErrorCode.DECK_LIMIT_REACHED)
+    await _check_deck_limit(db, user_id, plan)
     deck = Deck(
         id=uuid.uuid4(),
         owner_id=user_id,
@@ -960,15 +1022,24 @@ async def _rule(
 async def decide_card(db: AsyncSession, card_id: uuid.UUID, data: CardDecisionIn) -> uuid.UUID:
     """An admin lists, fixes and lists, or blocks a queued card (BR-017, BR-018), without committing: the
     admin log joins the transaction. The author can't appeal it afterwards."""
-    card = await db.scalar(select(DeckCard).where(DeckCard.id == card_id))
-    if card is None:
+    found = (
+        await db.execute(
+            select(DeckCard, and_(DeckCard.updated_at == data.version, _in_queue(DeckCard))).where(
+                DeckCard.id == card_id
+            )
+        )
+    ).first()
+    if found is None:
         raise AppError(ErrorCode.NOT_FOUND)
+    card, current = found
+    if not current:  # before checking the fix, which may have been written for the old text
+        raise AppError(ErrorCode.CONFLICT)
     values: dict[str, object] = {"flag_reason": None}
     if data.edit is not None:
         fields = _card_texts(data.edit.model_dump(exclude_unset=True))
         _check_card(str(fields.get("front", card.front)), str(fields.get("example", card.example)))
         if "front" in fields:
-            fields["word_key"] = str(fields["front"]).casefold()
+            fields["word_key"] = _word_key(str(fields["front"]))
         values |= fields | _review_fields(None)  # the review was of the old text
     await _rule(db, DeckCard, card_id, data, values)
     return card.owner_id

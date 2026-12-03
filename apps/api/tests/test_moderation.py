@@ -156,6 +156,18 @@ def test_a_provider_failure_keeps_text_pending_until_a_later_publish(api: TestCl
     assert (again["deck"]["public_state"], again["listed"], again["pending"]) == ("listed", 2, 0)
 
 
+def test_a_new_card_is_checked_ahead_of_older_pending_ones(api: TestClient, db_url: str) -> None:
+    add_published(db_url, Level.A1, 6)
+    ana = learner(api, db_url)
+    deck = new_deck(api, ana)
+    fill(api, ana, deck["deck_id"], 25)
+    use_moderator(api, FakeModerator(lambda _: None))
+    assert api.post(f"/decks/{deck['deck_id']}/publish", headers=ana).json()["pending"] == 25
+    use_moderator(api, FakeModerator())
+    added = api.post(f"/decks/{deck['deck_id']}/cards", json=card("gonna"), headers=ana).json()
+    assert added["public_state"] == "listed"
+
+
 def test_editing_a_public_card_checks_the_new_text(api: TestClient, db_url: str) -> None:
     add_published(db_url, Level.A1, 6)
     use_moderator(

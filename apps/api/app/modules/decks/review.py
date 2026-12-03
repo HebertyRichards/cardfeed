@@ -15,7 +15,6 @@ from typing import Literal, NamedTuple
 from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel, Field, ValidationError
-from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import utcnow
@@ -23,6 +22,7 @@ from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.core.ratelimit import consume, refund
 from app.core.redis import utils as kv
+from app.core.redis.session import Redis
 from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chats_for_user
 from app.modules.decks.models import Register
 
