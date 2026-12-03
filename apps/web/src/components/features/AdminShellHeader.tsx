@@ -11,7 +11,7 @@ export function AdminShellHeader({
   adminEmail,
   className,
 }: {
-  activeSection: "console" | "content";
+  activeSection: "console" | "content" | "queue";
   adminEmail?: string;
   className?: string;
 }) {
@@ -71,6 +71,18 @@ export function AdminShellHeader({
             )}
           >
             {tAdmin("content")}
+          </Link>
+          <Link
+            href="/admin/queue"
+            aria-current={activeSection === "queue" ? "page" : undefined}
+            className={cn(
+              "inline-flex min-h-12 items-center rounded-full px-3.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              activeSection === "queue"
+                ? "bg-secondary font-semibold text-foreground"
+                : "text-muted-foreground hover:bg-secondary hover:text-foreground",
+            )}
+          >
+            {tAdmin("queue")}
           </Link>
           <Link
             href="/feed"

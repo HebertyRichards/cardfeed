@@ -516,7 +516,7 @@ A requirement says what the product does and how to check it, never how it is bu
   - an admin's decision on a text, from an appeal or from the queue, is final: the author's appeal answers
     `409 APPEAL_NOT_ALLOWED`.
 - **Status:** built (steps 4.3, 4.6, 4.7); todo: the profanity criterion by register (the provider has no profanity
-  category, so a profane word in a `neutral` card that targets nobody passes today), admin queue screen (step 4.7).
+  category, so a profane word in a `neutral` card that targets nobody passes today).
 
 ### BR-019: Daily limits on AI text
 
@@ -654,7 +654,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | done |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
 | 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | done |
-| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | API done; screen todo |
+| 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | done |
 
 ### 4.1 Official deck rename
 

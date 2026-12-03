@@ -3,6 +3,10 @@ import {
   AdminActionSchema,
   AdminActionsInSchema,
   AdminAiUsageOutSchema,
+  AdminCardDecisionInSchema,
+  AdminDeckDecisionInSchema,
+  AdminDeckQueueInSchema,
+  AdminQueueOutSchema,
   AdminUserIdInSchema,
   AdminUserSchema,
   AdminUsersSearchInSchema,
@@ -250,5 +254,93 @@ describe("admin schemas", () => {
         until: null,
       }).success,
     ).toBe(false);
+
+    for (const kind of [
+      "deck_card_listed",
+      "deck_card_blocked",
+      "deck_listed",
+      "deck_blocked",
+    ] as const) {
+      const parsedAction = AdminActionSchema.parse({
+        id: USER_ID,
+        created_at: "2026-12-01T12:00:00Z",
+        admin_email: "admin@example.com",
+        action: kind,
+        target_email: "learner@example.com",
+        target_content_id: USER_ID,
+        reason: "Reviewed by admin",
+        until: null,
+      });
+      expect(parsedAction.target_content_id).toBe(USER_ID);
+    }
+  });
+
+  it("validates admin deck queue and decision schemas", () => {
+    expect(
+      AdminDeckQueueInSchema.safeParse({ language: "en-US", limit: 25 }).success,
+    ).toBe(true);
+    expect(AdminDeckQueueInSchema.safeParse({ limit: 0 }).success).toBe(false);
+
+    const parsedQueue = AdminQueueOutSchema.parse({
+      items: [
+        {
+          kind: "card",
+          id: USER_ID,
+          deck_id: USER_ID,
+          deck_title: "Street English",
+          language: "en-US",
+          author_id: USER_ID,
+          reason: "review",
+          version: "2026-12-01T12:00:00Z",
+          block_category: null,
+          front: "gonna",
+          back: "vou",
+          example: "I'm gonna go.",
+          example_back: "Eu vou.",
+          usage_note: null,
+          register: "informal",
+          variety: "en-US",
+          review_verdict: "unsure",
+          review_register: "slang",
+          review_suggestion: "Add context",
+          review_reason: "Borderline",
+          review_disputed: true,
+          internal_flag: "strip-me",
+        },
+      ],
+    });
+    expect(parsedQueue.items).toHaveLength(1);
+    expect("internal_flag" in parsedQueue.items[0]!).toBe(false);
+
+    expect(
+      AdminCardDecisionInSchema.safeParse({
+        card_id: USER_ID,
+        approve: true,
+        version: "2026-12-01T12:00:00Z",
+        reason: "Valid informal usage",
+        edit: { front: "gonna", example: "I'm gonna grab coffee." },
+      }).success,
+    ).toBe(true);
+
+    expect(
+      AdminCardDecisionInSchema.safeParse({
+        card_id: USER_ID,
+        approve: false,
+        version: "2026-12-01T12:00:00Z",
+        category: "harassment",
+        reason: "Contains insult",
+        edit: { front: "not-allowed-with-block" },
+      }).success,
+    ).toBe(false);
+
+    expect(
+      AdminDeckDecisionInSchema.safeParse({
+        deck_id: USER_ID,
+        approve: false,
+        version: "2026-12-01T12:00:00Z",
+        category: "spam",
+        reason: "Promotional links",
+      }).success,
+    ).toBe(true);
   });
 });

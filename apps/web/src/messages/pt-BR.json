@@ -720,6 +720,7 @@
       "ariaLabel": "Navegação do painel administrativo",
       "console": "Console",
       "content": "Conteúdo",
+      "queue": "Fila de decks",
       "backToApp": "Voltar ao app"
     },
     "content": {
@@ -1009,6 +1010,7 @@
         "loadingMore": "Carregando...",
         "byAdmin": "por {email}",
         "targetLabel": "Alvo",
+        "contentLabel": "Conteúdo",
         "reasonLabel": "Motivo",
         "untilLabel": "VIP até",
         "creditsUntilLabel": "Créditos válidos até",
@@ -1019,7 +1021,11 @@
           "changelog_created": "Novidade criada",
           "changelog_edited": "Novidade editada",
           "changelog_published": "Novidade publicada",
-          "changelog_deleted": "Novidade excluída"
+          "changelog_deleted": "Novidade excluída",
+          "deck_card_listed": "Card de deck aprovado",
+          "deck_card_blocked": "Card de deck bloqueado",
+          "deck_listed": "Deck aprovado",
+          "deck_blocked": "Deck bloqueado"
         }
       },
       "changelog": {
@@ -1061,6 +1067,76 @@
           "save": "Salvar",
           "saving": "Salvando..."
         }
+      }
+    },
+    "queue": {
+      "pageTitle": "Fila de decks públicos",
+      "eyebrow": "Admin · Moderação e revisão",
+      "heading": "Fila de conteúdo de alunos",
+      "subheading": "Cards sinalizados pela revisão da IA ou amostra aleatória e recursos de textos bloqueados, do mais antigo ao mais recente.",
+      "languageFilterLabel": "Idioma",
+      "allLanguages": "Todos os idiomas",
+      "refresh": "Atualizar fila",
+      "loading": "Carregando fila de decks...",
+      "errorTitle": "Não foi possível carregar a fila",
+      "retry": "Tentar novamente",
+      "emptyTitle": "Fila vazia",
+      "emptyDescription": "Não há cards sinalizados nem recursos aguardando decisão.",
+      "conflictBanner": "Este texto foi alterado ou saiu da fila desde que você o leu. A fila foi atualizada.",
+      "kinds": {
+        "card": "Card",
+        "deck": "Deck"
+      },
+      "reasons": {
+        "review": "Revisão da IA",
+        "sample": "Amostra aleatória",
+        "appeal": "Recurso do autor"
+      },
+      "deckTitleLabel": "Deck",
+      "authorLabel": "Autor",
+      "blockCategoryLabel": "Categoria do bloqueio",
+      "disagreedBadge": "Autor discordou da IA",
+      "aiReviewTitle": "Revisão da IA",
+      "detectedRegister": "Registro detectado: {register}",
+      "reviewReasonLabel": "Motivo da IA",
+      "reviewSuggestionLabel": "Sugestão da IA",
+      "usageNoteLabel": "Nota de uso",
+      "noDescription": "Sem descrição",
+      "actions": {
+        "approve": "Aprovar",
+        "editApprove": "Editar e aprovar",
+        "block": "Bloquear"
+      },
+      "toasts": {
+        "approved": "Item aprovado e publicado.",
+        "blocked": "Item bloqueado e registrado no log."
+      },
+      "dialog": {
+        "approveCardTitle": "Aprovar card",
+        "approveCardDescription": "O card ficará visível para outros alunos. O motivo vai apenas para o registro de ações.",
+        "editApproveTitle": "Editar e aprovar card",
+        "editApproveDescription": "Corrija o texto do card e publique. O motivo vai apenas para o registro de ações.",
+        "blockCardTitle": "Bloquear card",
+        "blockCardDescription": "O card fica oculto e o autor não poderá recorrer novamente. A categoria é exibida ao autor.",
+        "approveDeckTitle": "Aprovar deck",
+        "approveDeckDescription": "Aceita o recurso e libera o título e a descrição do deck.",
+        "blockDeckTitle": "Manter deck bloqueado",
+        "blockDeckDescription": "Rejeita o recurso e mantém o deck bloqueado sem possibilidade de novo recurso.",
+        "categoryLabel": "Categoria do bloqueio",
+        "reasonLabel": "Motivo para o registro (1 a 500 caracteres)",
+        "reasonPlaceholder": "Ex.: uso informal correto no registro declarado / contém insulto",
+        "frontLabel": "Palavra (até {max} caracteres)",
+        "backLabel": "Tradução (até {max} caracteres)",
+        "exampleLabel": "Frase de exemplo (até {max} caracteres)",
+        "exampleBackLabel": "Tradução do exemplo (até {max} caracteres)",
+        "usageNoteLabel": "Nota de uso (opcional, até {max} caracteres)",
+        "reasonRequired": "Informe o motivo da decisão (1 a 500 caracteres).",
+        "cardFieldsRequired": "Preencha palavra, tradução, frase de exemplo e tradução do exemplo.",
+        "cancel": "Cancelar",
+        "confirmApprove": "Confirmar aprovação",
+        "confirmEditApprove": "Salvar e aprovar",
+        "confirmBlock": "Confirmar bloqueio",
+        "submitting": "Registrando..."
       }
     }
   },

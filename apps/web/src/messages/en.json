@@ -720,6 +720,7 @@
       "ariaLabel": "Admin navigation",
       "console": "Console",
       "content": "Content",
+      "queue": "Deck queue",
       "backToApp": "Back to app"
     },
     "content": {
@@ -1009,6 +1010,7 @@
         "loadingMore": "Loading...",
         "byAdmin": "by {email}",
         "targetLabel": "Target",
+        "contentLabel": "Content",
         "reasonLabel": "Reason",
         "untilLabel": "VIP until",
         "creditsUntilLabel": "Credits valid until",
@@ -1019,7 +1021,11 @@
           "changelog_created": "Changelog created",
           "changelog_edited": "Changelog edited",
           "changelog_published": "Changelog published",
-          "changelog_deleted": "Changelog deleted"
+          "changelog_deleted": "Changelog deleted",
+          "deck_card_listed": "Deck card approved",
+          "deck_card_blocked": "Deck card blocked",
+          "deck_listed": "Deck approved",
+          "deck_blocked": "Deck blocked"
         }
       },
       "changelog": {
@@ -1061,6 +1067,76 @@
           "save": "Save",
           "saving": "Saving..."
         }
+      }
+    },
+    "queue": {
+      "pageTitle": "Public deck queue",
+      "eyebrow": "Admin · Moderation & review",
+      "heading": "Learner content queue",
+      "subheading": "Cards flagged by AI review or random sampling and appeals of blocked text, oldest first.",
+      "languageFilterLabel": "Language",
+      "allLanguages": "All languages",
+      "refresh": "Refresh queue",
+      "loading": "Loading deck queue...",
+      "errorTitle": "Could not load the queue",
+      "retry": "Try again",
+      "emptyTitle": "Queue is empty",
+      "emptyDescription": "No flagged cards or appeals are waiting for a decision.",
+      "conflictBanner": "This text changed or left the queue since you read it. The queue has been refreshed.",
+      "kinds": {
+        "card": "Card",
+        "deck": "Deck"
+      },
+      "reasons": {
+        "review": "AI review",
+        "sample": "Random sample",
+        "appeal": "Author appeal"
+      },
+      "deckTitleLabel": "Deck",
+      "authorLabel": "Author",
+      "blockCategoryLabel": "Block category",
+      "disagreedBadge": "Author disagreed with AI",
+      "aiReviewTitle": "AI review",
+      "detectedRegister": "Detected register: {register}",
+      "reviewReasonLabel": "AI reason",
+      "reviewSuggestionLabel": "AI suggestion",
+      "usageNoteLabel": "Usage note",
+      "noDescription": "No description",
+      "actions": {
+        "approve": "Approve",
+        "editApprove": "Edit & approve",
+        "block": "Block"
+      },
+      "toasts": {
+        "approved": "Item approved and listed.",
+        "blocked": "Item blocked and logged."
+      },
+      "dialog": {
+        "approveCardTitle": "Approve card",
+        "approveCardDescription": "The card will become visible to other learners. The reason is written to the admin action log only.",
+        "editApproveTitle": "Edit & approve card",
+        "editApproveDescription": "Fix the card text and list it. The reason is written to the admin action log only.",
+        "blockCardTitle": "Block card",
+        "blockCardDescription": "The card stays hidden and the author cannot appeal again. The author sees the selected category.",
+        "approveDeckTitle": "Approve deck",
+        "approveDeckDescription": "Accepts the appeal and lists the deck title and description.",
+        "blockDeckTitle": "Keep deck blocked",
+        "blockDeckDescription": "Rejects the appeal and keeps the deck blocked with no further appeal allowed.",
+        "categoryLabel": "Block category",
+        "reasonLabel": "Reason for the action log (1 to 500 chars)",
+        "reasonPlaceholder": "e.g. Valid informal usage for declared register / contains insult",
+        "frontLabel": "Word (up to {max} chars)",
+        "backLabel": "Translation (up to {max} chars)",
+        "exampleLabel": "Example sentence (up to {max} chars)",
+        "exampleBackLabel": "Example translation (up to {max} chars)",
+        "usageNoteLabel": "Usage note (optional, up to {max} chars)",
+        "reasonRequired": "Provide a reason for this decision (1 to 500 characters).",
+        "cardFieldsRequired": "Fill in the word, translation, example sentence, and example translation.",
+        "cancel": "Cancel",
+        "confirmApprove": "Confirm approval",
+        "confirmEditApprove": "Save & approve",
+        "confirmBlock": "Confirm block",
+        "submitting": "Submitting..."
       }
     }
   },

@@ -720,6 +720,7 @@
       "ariaLabel": "Navegación de administración",
       "console": "Consola",
       "content": "Contenido",
+      "queue": "Cola de decks",
       "backToApp": "Volver a la app"
     },
     "content": {
@@ -1009,6 +1010,7 @@
         "loadingMore": "Cargando...",
         "byAdmin": "por {email}",
         "targetLabel": "Destino",
+        "contentLabel": "Contenido",
         "reasonLabel": "Motivo",
         "untilLabel": "VIP hasta",
         "creditsUntilLabel": "Créditos válidos hasta",
@@ -1019,7 +1021,11 @@
           "changelog_created": "Novedad creada",
           "changelog_edited": "Novedad editada",
           "changelog_published": "Novedad publicada",
-          "changelog_deleted": "Novedad eliminada"
+          "changelog_deleted": "Novedad eliminada",
+          "deck_card_listed": "Card de deck aprobado",
+          "deck_card_blocked": "Card de deck bloqueado",
+          "deck_listed": "Deck aprobado",
+          "deck_blocked": "Deck bloqueado"
         }
       },
       "changelog": {
@@ -1061,6 +1067,76 @@
           "save": "Guardar",
           "saving": "Guardando..."
         }
+      }
+    },
+    "queue": {
+      "pageTitle": "Cola de decks públicos",
+      "eyebrow": "Admin · Moderación y revisión",
+      "heading": "Cola de contenido de alumnos",
+      "subheading": "Cards marcados por la revisión de IA o muestra aleatoria y apelaciones de textos bloqueados, del más antiguo al más reciente.",
+      "languageFilterLabel": "Idioma",
+      "allLanguages": "Todos los idiomas",
+      "refresh": "Actualizar cola",
+      "loading": "Cargando cola de decks...",
+      "errorTitle": "No pudimos cargar la cola",
+      "retry": "Intentar de nuevo",
+      "emptyTitle": "Cola vacía",
+      "emptyDescription": "No hay cards marcados ni apelaciones pendientes de decisión.",
+      "conflictBanner": "Este texto cambió o salió de la cola desde que lo leíste. La cola se actualizó.",
+      "kinds": {
+        "card": "Card",
+        "deck": "Deck"
+      },
+      "reasons": {
+        "review": "Revisión de IA",
+        "sample": "Muestra aleatoria",
+        "appeal": "Apelación del autor"
+      },
+      "deckTitleLabel": "Deck",
+      "authorLabel": "Autor",
+      "blockCategoryLabel": "Categoría del bloqueo",
+      "disagreedBadge": "El autor no estuvo de acuerdo con la IA",
+      "aiReviewTitle": "Revisión de IA",
+      "detectedRegister": "Registro detectado: {register}",
+      "reviewReasonLabel": "Motivo de la IA",
+      "reviewSuggestionLabel": "Sugerencia de la IA",
+      "usageNoteLabel": "Nota de uso",
+      "noDescription": "Sin descripción",
+      "actions": {
+        "approve": "Aprobar",
+        "editApprove": "Editar y aprobar",
+        "block": "Bloquear"
+      },
+      "toasts": {
+        "approved": "Elemento aprobado y publicado.",
+        "blocked": "Elemento bloqueado y registrado."
+      },
+      "dialog": {
+        "approveCardTitle": "Aprobar card",
+        "approveCardDescription": "El card será visible para otros alumnos. El motivo se guarda solo en el registro de acciones.",
+        "editApproveTitle": "Editar y aprobar card",
+        "editApproveDescription": "Corrige el texto del card y publícalo. El motivo se guarda solo en el registro de acciones.",
+        "blockCardTitle": "Bloquear card",
+        "blockCardDescription": "El card queda oculto y el autor no podrá apelar de nuevo. El autor verá la categoría elegida.",
+        "approveDeckTitle": "Aprobar deck",
+        "approveDeckDescription": "Acepta la apelación y publica el título y la descripción del deck.",
+        "blockDeckTitle": "Mantener deck bloqueado",
+        "blockDeckDescription": "Rechaza la apelación y mantiene el deck bloqueado sin posibilidad de nueva apelación.",
+        "categoryLabel": "Categoría del bloqueo",
+        "reasonLabel": "Motivo para el registro (1 a 500 caracteres)",
+        "reasonPlaceholder": "Ej.: uso informal correcto en el registro declarado / contiene insulto",
+        "frontLabel": "Palabra (hasta {max} caracteres)",
+        "backLabel": "Traducción (hasta {max} caracteres)",
+        "exampleLabel": "Frase de ejemplo (hasta {max} caracteres)",
+        "exampleBackLabel": "Traducción del ejemplo (hasta {max} caracteres)",
+        "usageNoteLabel": "Nota de uso (opcional, hasta {max} caracteres)",
+        "reasonRequired": "Ingresa el motivo de la decisión (1 a 500 caracteres).",
+        "cardFieldsRequired": "Completa palabra, traducción, frase de ejemplo y traducción del ejemplo.",
+        "cancel": "Cancelar",
+        "confirmApprove": "Confirmar aprobación",
+        "confirmEditApprove": "Guardar y aprobar",
+        "confirmBlock": "Confirmar bloqueo",
+        "submitting": "Registrando..."
       }
     }
   },

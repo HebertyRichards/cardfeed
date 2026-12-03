@@ -777,6 +777,16 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
                               </dd>
                             </div>
                           ) : null}
+                          {item.target_content_id ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              <dt className="font-semibold text-muted-foreground">
+                                {t("actions.contentLabel")}:
+                              </dt>
+                              <dd className="font-mono text-foreground break-all">
+                                {item.target_content_id}
+                              </dd>
+                            </div>
+                          ) : null}
                           {until ? (
                             <div className="flex flex-wrap gap-1.5">
                               <dt className="font-semibold text-muted-foreground">
