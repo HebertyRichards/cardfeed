@@ -457,7 +457,7 @@ A requirement says what the product does and how to check it, never how it is bu
   - `POST /decks/public/{deck_id}/copy` creates a private deck of the caller with the visible cards only, answers
     `409 DECK_LIMIT_REACHED` over the deck limit, and the copy is unchanged after the original is edited;
   - publishing a deck without cards answers `409 DECK_EMPTY`.
-- **Status:** built (steps 4.2, 4.3); todo: screens (step 4.6).
+- **Status:** built (steps 4.2, 4.3, 4.6).
 
 ### BR-017: AI review against the declared register
 
@@ -486,9 +486,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - text the prompt guard refuses answers `422 PROMPT_REJECTED` and adds no AI call to the usage;
   - learners see the card's declared register in study responses;
   - on the reference set of informal examples (ADR 0012), the share of valid cards flagged is reported per run.
-- **Status:** built (step 4.4), with these parts todo: the review is not grounded in approved examples yet and the
+- **Status:** built (steps 4.4, 4.6), with these parts todo: the review is not grounded in approved examples yet and the
   reference set run waits on D-11 (step 4.5); a `likely_error` or `unsure` answer without a suggestion is kept as
-  it came (the prompt asks for one, nothing enforces it); screens (step 4.6).
+  it came (the prompt asks for one, nothing enforces it).
 
 ### BR-018: Moderation before anything goes public
 
@@ -515,8 +515,8 @@ A requirement says what the product does and how to check it, never how it is bu
   - an email address or a phone number in a public text is blocked as personal data;
   - an admin's decision on a text, from an appeal or from the queue, is final: the author's appeal answers
     `409 APPEAL_NOT_ALLOWED`.
-- **Status:** built (steps 4.3, 4.7); todo: the profanity criterion by register (the provider has no profanity
-  category, so a profane word in a `neutral` card that targets nobody passes today), screens (steps 4.6, 4.7).
+- **Status:** built (steps 4.3, 4.6, 4.7); todo: the profanity criterion by register (the provider has no profanity
+  category, so a profane word in a `neutral` card that targets nobody passes today), admin queue screen (step 4.7).
 
 ### BR-019: Daily limits on AI text
 
@@ -653,7 +653,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | done |
 | 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | done |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
-| 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | todo |
+| 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | done |
 | 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | API done; screen todo |
 
 ### 4.1 Official deck rename

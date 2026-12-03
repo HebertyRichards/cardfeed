@@ -195,13 +195,38 @@ describe("srs schemas", () => {
           example: "Finding that book was pure serendipity.",
           example_back: "Encontrar aquele livro foi um puro acaso feliz.",
           usage_note: null,
+          register: "slang",
           owner_id: "strip-me",
         },
       ],
       total: 1,
     });
     expect(wordsOut.words).toHaveLength(1);
+    expect(wordsOut.words[0]?.register).toBe("slang");
     expect("owner_id" in wordsOut.words[0]!).toBe(false);
     expect("total" in wordsOut).toBe(false);
+
+    const officialWithNullRegister = TodayOutSchema.parse({
+      date: "2026-12-01",
+      level: "A1",
+      new_limit: 5,
+      released_today: 1,
+      new: [
+        {
+          card_id: CARD_ID,
+          source: "official",
+          level: "A1",
+          front: "hello",
+          back: "olá",
+          example: "Hello there.",
+          example_back: "Olá.",
+          usage_note: null,
+          register: null,
+        },
+      ],
+      reviews: [],
+      reviews_total: 0,
+    });
+    expect(officialWithNullRegister.new[0]?.register).toBeNull();
   });
 });

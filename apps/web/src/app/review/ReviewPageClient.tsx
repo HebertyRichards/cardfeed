@@ -35,6 +35,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const format = useFormatter();
   const localTimeZone = useLocalTimeZone();
   const tStudy = useTranslations("study");
+  const tRegisters = useTranslations("study.registers");
   const tTutor = useTranslations("study.tutor");
   const tReview = useTranslations("study.review");
   const tReport = useTranslations("study.report");
@@ -302,6 +303,13 @@ export function ReviewPageClient({ language }: { language: Language }) {
           closeLabel: tReview("closeLabel"),
           levelPrefix: tUi("levelPrefix"),
           personalTag: tStudy("personalTag"),
+          registers: {
+            formal: tRegisters("formal"),
+            neutral: tRegisters("neutral"),
+            informal: tRegisters("informal"),
+            slang: tRegisters("slang"),
+            vulgar: tRegisters("vulgar"),
+          },
           progressLabel: tReview("progressLabel"),
           tapToReveal: tReview("tapToReveal"),
           translationLabel: tReview("translationLabel"),
