@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
-from app.modules.decks.models import DeckKind, PublicState, Register, Visibility
+from app.modules.decks.models import DeckKind, PublicState, Register, Verdict, Visibility
 
 Variety = Annotated[str, StringConstraints(pattern=r"^[a-z]{2,3}-[A-Z]{2}$")]
 
@@ -58,8 +58,9 @@ class CardIn(BaseModel):
     example: str = Field(min_length=1, max_length=500)
     example_back: str = Field(min_length=1, max_length=500)
     usage_note: str | None = Field(default=None, max_length=300)
-    register: Register = Register.neutral
-    variety: Variety | None = None
+    # Field() keeps it required: a bare annotation would take BaseModel.register (the ABC method) as default.
+    register: Register = Field()
+    variety: Variety
 
 
 class CardPatchIn(BaseModel):
@@ -95,6 +96,11 @@ class DeckCardOut(BaseModel):
     public_state: PublicState | None = None
     block_category: str | None = None
     appealed: bool = False
+    review_verdict: Verdict | None = None  # AI advice (BR-017); plain, untrusted text below
+    review_register: Register | None = None
+    review_suggestion: str | None = None
+    review_reason: str | None = None
+    review_disputed: bool = False
 
 
 class DeckCardsOut(BaseModel):

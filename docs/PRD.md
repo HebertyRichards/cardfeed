@@ -486,7 +486,9 @@ A requirement says what the product does and how to check it, never how it is bu
   - text the prompt guard refuses answers `422 PROMPT_REJECTED` and adds no AI call to the usage;
   - learners see the card's declared register in study responses;
   - on the reference set of informal examples (ADR 0012), the share of valid cards flagged is reported per run.
-- **Status:** todo (steps 4.4, 4.5). Blocked by open decision D-07.
+- **Status:** built (step 4.4), with these parts todo: the review is not grounded in approved examples yet and the
+  reference set run waits on D-11 (step 4.5); a `likely_error` or `unsure` answer without a suggestion is kept as
+  it came (the prompt asks for one, nothing enforces it); screens (step 4.6).
 
 ### BR-018: Moderation before anything goes public
 
@@ -517,10 +519,11 @@ A requirement says what the product does and how to check it, never how it is bu
 
 ### BR-019: Daily limits on AI text
 
-- **Rule:** asking the tutor and saving a personal word have their own limits per local day, resetting at 00:00
-  in the profile time zone (BR-009):
+- **Rule:** asking the tutor, saving a personal word and the AI review of deck cards (BR-017) have their own
+  limits per local day, resetting at 00:00 in the profile time zone (BR-009):
   - tutor messages: Free 20, VIP 100;
   - personal words: Free 3, VIP 20;
+  - AI reviews of deck cards: Free 30, VIP 200;
   - an unknown plan gets 0; a paused account can't reach these routes at all (BR-010).
 
   A refused text (prompt guard), a duplicate word or a failed AI call never uses the limit. Studying is never
@@ -535,11 +538,13 @@ A requirement says what the product does and how to check it, never how it is bu
   - a plan outside `free` and `vip` gets `limit: 0`;
   - on a paused account these routes answer `403 ACCOUNT_PAUSED`;
   - a `422 PROMPT_REJECTED`, `409 WORD_EXISTS` or `503 AI_UNAVAILABLE` answer leaves `used` unchanged;
+  - past the deck review limit a card is still saved, without a review: a private card without advice, a public
+    card `pending`; a card already reviewed with the same text is answered again without using the limit;
   - a tutor message over 500 characters answers `422`;
   - with Redis down these routes answer `503`, never an unlimited allowance;
   - with the AI provider down, `GET /srs/{language}/today`, `POST /srs/cards/{card_id}/review` and the exam routes
     answer as usual.
-- **Status:** built (steps 2.4, 2.6).
+- **Status:** built (steps 2.4, 2.6, 4.4).
 
 ### BR-020: Account recovery and changes
 
@@ -644,7 +649,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 4.1 | Official deck routes under their own name instead of "curriculum"; no data lost | ADR 0008 | dropped |
 | 4.2 | User decks, private and public; their cards share the daily 5 and never enter the exam | BR-002, BR-016, ADR 0008 | done (private; public in 4.3) |
 | 4.3 | Moderation: public text checked by category before it shows, nothing published when it fails, one appeal | BR-018, ADR 0013 | done |
-| 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | todo |
+| 4.4 | Deck card AI review by declared register: verdict and suggestion, advice on private, flags on public | BR-017, ADR 0012 | done |
 | 4.5 | Public deck review grounded in approved examples; duplicate hint and public deck search | BR-017, ADR 0012 | todo |
 | 4.6 | Screens: deck editor with register, review warnings, publish flow with blocked and pending states, public deck search | BR-016 to BR-018 | todo |
 | 4.7 | Admin queue for flagged public deck cards and moderation appeals | BR-017, BR-018 | todo |
@@ -683,7 +688,7 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
   and it does not go up.
 - Creating a card that matches an existing approved card returns a duplicate hint.
 - Public deck search returns only public, approved decks; never a private deck or a hidden card.
-- A random 10% of clean public cards goes to the admin queue.
+- A random 10% of clean public cards goes to the admin queue (built early, in step 4.4).
 - Blocked by: D-08 (embedding provider per deployment), D-10 (`pgvector` on the managed database), D-11
   (reference set source and license).
 

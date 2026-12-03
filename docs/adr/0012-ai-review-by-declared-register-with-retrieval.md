@@ -51,3 +51,15 @@ real mistakes. A wrong verdict on a public card either hides good content or tea
 - Deck text can carry prompt injection; it goes only as `role: "user"` after the prompt guard, and retrieved
   context is data, not instructions.
 - A wrong card can still pass every check; the sample, the "I disagree" signal and learner reports are the net.
+
+## Amendment (as built, step 4.4)
+
+- The review runs without retrieval until step 4.5, which waits on open decisions D-08, D-10 and D-11. Until
+  then the 10% sample of clean public cards, the author's "I disagree" mark and learner reports are the net.
+- It uses the cheaper draft model of the chat client (`apps/api/app/modules/decks/review.py`); the card goes as
+  JSON in a `role: "user"` message and the answer is parsed into a closed set of values, anything else being no
+  review.
+- Verdicts are cached in Redis for 30 days by a hash of the card's text, register and variety, so the same card is
+  reviewed once; a Redis failure only means calling the model again, never a missing check.
+- Each review uses one unit of a daily limit per plan (BR-019); an answer that gives no usable review gives it
+  back.

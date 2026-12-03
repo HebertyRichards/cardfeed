@@ -32,6 +32,7 @@ class AIFeature(enum.StrEnum):
     tutor = "tutor"
     word = "word"
     speech = "speech"  # the short spoken version of a tutor answer (ADR 0003)
+    deck_review = "deck_review"  # AI review of a user deck card (BR-017)
 
 
 class AIUsage(Base):

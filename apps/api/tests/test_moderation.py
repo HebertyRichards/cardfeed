@@ -14,7 +14,7 @@ from app.modules.curriculum.models import Level
 from app.modules.decks.models import DeckCard
 from app.modules.moderation.service import Category, Moderator, Outcome, get_moderator, has_contact, parse
 from tests.test_curriculum import add_published
-from tests.test_decks import card, fill, new_deck
+from tests.test_decks import card, clock, fill, new_deck, reviewer  # noqa: F401 (autouse fixtures)
 from tests.test_feed import learner
 
 PUBLIC = "/decks/public/en-US"

@@ -4,11 +4,13 @@ is 404."""
 
 import json
 import re
+import secrets
 import uuid
 from collections.abc import Awaitable, Callable, Sequence
-from typing import cast
+from typing import NamedTuple, cast
 
 from pydantic import ValidationError
+from redis.asyncio import Redis
 from sqlalchemy import Table, bindparam, delete, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -18,7 +20,8 @@ from app.core.error_codes import ErrorCode
 from app.core.errors import AppError
 from app.modules.ai_audio.service import AIFeature, ChatMessage, ChatModel, chat_for_user, clean_text
 from app.modules.curriculum import service as curriculum
-from app.modules.decks.models import Deck, DeckKind, PublicState, Register, Visibility
+from app.modules.decks import review as ai_review
+from app.modules.decks.models import Deck, DeckKind, PublicState, Register, Verdict, Visibility
 from app.modules.decks.models import DeckCard as DeckCard  # re-exported: srs reads what cards_by_ids returns
 from app.modules.decks.schemas import (
     CardIn,
@@ -41,11 +44,27 @@ CARDS_PER_DECK = 200
 WORDS_DECK_TITLE = "Saved words"  # screens show their own label for the words deck
 CHECK_BATCH = 25  # texts checked per publish call; the rest stay pending until the next call
 PUBLIC_PAGE = 50
+SAMPLE_RATE = 0.1  # share of clean public cards that still go to an admin (ADR 0012)
+_random = secrets.SystemRandom()
 _MARKUP = re.compile(r"https?://|www\.|[<>{}]")
 
 # Removes the study state of cards that are about to be deleted, in the caller's transaction. The router
 # passes `srs.forget`; this module never imports `srs`, which imports it for the card content.
 Forget = Callable[[AsyncSession, uuid.UUID, list[uuid.UUID]], Awaitable[None]]
+
+
+class Author(NamedTuple):
+    id: uuid.UUID
+    plan: str
+    time_zone: str
+
+
+class Checks(NamedTuple):
+    """What checking a text needs: moderation (BR-018) and the AI review (BR-017)."""
+
+    moderator: Moderator
+    chat: ChatModel
+    redis: Redis
 
 
 def _deck_out(deck: Deck, card_count: int) -> DeckOut:
@@ -80,6 +99,11 @@ def card_out(card: DeckCard) -> DeckCardOut:
         public_state=card.public_state,
         block_category=card.block_category,
         appealed=card.appealed_at is not None,
+        review_verdict=card.review_verdict,
+        review_register=card.review_register,
+        review_suggestion=card.review_suggestion,
+        review_reason=card.review_reason,
+        review_disputed=card.review_disputed,
     )
 
 
@@ -148,9 +172,9 @@ async def create_deck(
 
 
 async def update_deck(
-    db: AsyncSession, moderator: Moderator, user_id: uuid.UUID, deck_id: uuid.UUID, data: DeckPatchIn
+    db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID, data: DeckPatchIn
 ) -> DeckOut:
-    deck = await _owned_deck(db, user_id, deck_id)
+    deck = await _owned_deck(db, author.id, deck_id)
     fields = data.model_dump(exclude_unset=True)
     if deck.kind != DeckKind.custom and fields.keys() - {"active"}:
         raise AppError(ErrorCode.DECK_LOCKED)
@@ -165,7 +189,7 @@ async def update_deck(
         _reset(deck)
     await db.commit()
     if recheck:
-        await _check_public(db, moderator, deck.id)
+        await _check_public(db, checks, author, deck.id)
         await db.refresh(deck)
     count = await db.scalar(select(func.count()).where(DeckCard.deck_id == deck.id)) or 0
     return _deck_out(deck, count)
@@ -204,8 +228,9 @@ def _card_texts(data: dict[str, object]) -> dict[str, object]:
 
 
 async def add_card(
-    db: AsyncSession, moderator: Moderator, user_id: uuid.UUID, deck_id: uuid.UUID, data: CardIn
+    db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID, data: CardIn
 ) -> DeckCardOut:
+    user_id = author.id
     deck = await _custom_deck(db, user_id, deck_id)
     fields = _card_texts(data.model_dump())
     front, example = str(fields["front"]), str(fields["example"])
@@ -235,9 +260,7 @@ async def add_card(
     except IntegrityError as exc:
         await db.rollback()
         raise AppError(ErrorCode.CARD_EXISTS) from exc
-    if card.public_state is not None:
-        await _check_public(db, moderator, deck.id)
-        await db.refresh(card)
+    await _check(db, checks, author, deck, card)
     return card_out(card)
 
 
@@ -249,27 +272,26 @@ async def _owned_card(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID) 
 
 
 async def update_card(
-    db: AsyncSession, moderator: Moderator, user_id: uuid.UUID, card_id: uuid.UUID, data: CardPatchIn
+    db: AsyncSession, checks: Checks, author: Author, card_id: uuid.UUID, data: CardPatchIn
 ) -> DeckCardOut:
-    card = await _owned_card(db, user_id, card_id)
-    deck = await _custom_deck(db, user_id, card.deck_id)
+    card = await _owned_card(db, author.id, card_id)
+    deck = await _custom_deck(db, author.id, card.deck_id)
     fields = _card_texts(data.model_dump(exclude_unset=True))
     _check_card(str(fields.get("front", card.front)), str(fields.get("example", card.example)))
     for field, value in fields.items():
         setattr(card, field, value)
     if "front" in fields:
         card.word_key = card.front.casefold()
-    public = deck.visibility == Visibility.public
-    if public:
+    for field, value in _review_fields(None).items():
+        setattr(card, field, value)
+    if deck.visibility == Visibility.public:
         _reset(card)
     try:
         await db.commit()
     except IntegrityError as exc:
         await db.rollback()
         raise AppError(ErrorCode.CARD_EXISTS) from exc
-    if public:
-        await _check_public(db, moderator, deck.id)
-        await db.refresh(card)
+    await _check(db, checks, author, deck, card)
     return card_out(card)
 
 
@@ -443,6 +465,59 @@ async def delete_word_card(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.U
 def _reset(target: Deck | DeckCard) -> None:
     """Changed public text is checked again from scratch, with a fresh appeal (BR-016)."""
     target.public_state, target.block_category, target.appealed_at = PublicState.pending, None, None
+    if isinstance(target, DeckCard):
+        target.flag_reason = None
+
+
+def _review_fields(review: ai_review.Review | None) -> dict[str, object]:
+    return {
+        "review_verdict": Verdict(review.verdict) if review else None,
+        "review_register": review.register if review else None,
+        "review_suggestion": review.suggestion if review else None,
+        "review_reason": review.reason if review else None,
+        "review_disputed": False,
+    }
+
+
+def _text_of(card: DeckCard) -> ai_review.CardText:
+    return ai_review.CardText(
+        card.front, card.back, card.example, card.example_back, card.usage_note, card.register, card.variety
+    )
+
+
+async def _reviews(
+    db: AsyncSession, checks: Checks, author: Author, language: str, cards: list[ai_review.CardText]
+) -> list[ai_review.Review | None]:
+    return await ai_review.reviews(
+        db,
+        checks.chat,
+        checks.redis,
+        author.id,
+        author.plan,
+        author.time_zone,
+        language,
+        curriculum.DEFAULT_NATIVE,
+        cards,
+    )
+
+
+async def _check(db: AsyncSession, checks: Checks, author: Author, deck: Deck, card: DeckCard) -> None:
+    """After a card is saved: a public card goes through moderation and the review before it shows; a private
+    one only gets the review as advice, and is saved whatever it says (BR-017)."""
+    if deck.visibility == Visibility.public:
+        await _check_public(db, checks, author, deck.id)
+    else:
+        seen = card.updated_at
+        [review] = await _reviews(db, checks, author, deck.language, [_text_of(card)])
+        if review is not None:
+            await db.execute(
+                update(DeckCard)
+                .where(DeckCard.id == card.id, DeckCard.updated_at == seen)
+                .values(**_review_fields(review))
+                .execution_options(synchronize_session=False)
+            )
+            await db.commit()
+    await db.refresh(card)
 
 
 def _card_text(front: str, back: str, example: str, example_back: str, usage_note: str | None) -> str:
@@ -457,10 +532,28 @@ def _verdict(outcome: Outcome | None) -> tuple[PublicState, str | None]:
     return PublicState.listed, None
 
 
-async def _check_public(db: AsyncSession, moderator: Moderator, deck_id: uuid.UUID) -> None:
-    """Moderates the pending texts of a public deck, CHECK_BATCH at a time (BR-018). No transaction stays open
-    during the calls, and a result is written only if the text didn't change meanwhile (`updated_at`), so an
-    edit made during the check is never listed on the old text's verdict."""
+def _card_state(
+    outcome: Outcome | None, review: ai_review.Review | None, declared: Register
+) -> tuple[PublicState, str | None, str | None]:
+    """State, block category and flag reason of a public card: moderation first, then the review. A review
+    with doubt or another register sends it to an admin; no review keeps it pending (BR-017)."""
+    state, category = _verdict(outcome)
+    if state != PublicState.listed:
+        return state, category, None
+    if review is None:
+        return PublicState.pending, None, None
+    if review.verdict != Verdict.ok or review.mismatch(declared):
+        return PublicState.flagged, None, "review"
+    if _random.random() < SAMPLE_RATE:
+        return PublicState.flagged, None, "sample"
+    return PublicState.listed, None, None
+
+
+async def _check_public(db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID) -> None:
+    """Moderates the pending texts of a public deck, CHECK_BATCH at a time (BR-018), and reviews the cards
+    that pass (BR-017). No transaction stays open during the calls, and a result is written only if the text
+    didn't change meanwhile (`updated_at`), so an edit made during the check is never listed on the old
+    verdict."""
     deck = (
         await db.execute(
             select(Deck.title, Deck.description, Deck.updated_at).where(
@@ -478,6 +571,9 @@ async def _check_public(db: AsyncSession, moderator: Moderator, deck_id: uuid.UU
                 DeckCard.example,
                 DeckCard.example_back,
                 DeckCard.usage_note,
+                DeckCard.register,
+                DeckCard.variety,
+                DeckCard.language,
             )
             .where(DeckCard.deck_id == deck_id, DeckCard.public_state == PublicState.pending)
             .order_by(DeckCard.position)
@@ -486,10 +582,10 @@ async def _check_public(db: AsyncSession, moderator: Moderator, deck_id: uuid.UU
     ).all()
     await db.commit()
     texts = [f"{deck.title}\n{deck.description or ''}".strip()] if deck else []
-    texts += [_card_text(*card[2:]) for card in cards]
+    texts += [_card_text(*card[2:7]) for card in cards]
     if not texts:
         return
-    outcomes = await moderator.check_all(texts)
+    outcomes = await checks.moderator.check_all(texts)
     if deck:
         state, category = _verdict(outcomes.pop(0))
         await db.execute(
@@ -498,16 +594,40 @@ async def _check_public(db: AsyncSession, moderator: Moderator, deck_id: uuid.UU
             .values(public_state=state, block_category=category)
             .execution_options(synchronize_session=False)
         )
-    rows = [
-        {"b_id": card.id, "b_seen": card.updated_at, "b_state": state, "b_category": category}
-        for card, (state, category) in zip(cards, map(_verdict, outcomes), strict=True)
-    ]
+    passed = [i for i, outcome in enumerate(outcomes) if outcome is not None and outcome.allowed]
+    found = await _reviews(
+        db,
+        checks,
+        author,
+        cards[0].language if cards else "",
+        [ai_review.CardText(*cards[i][2:9]) for i in passed],
+    )
+    reviewed: dict[int, ai_review.Review | None] = dict(zip(passed, found, strict=True))
+    rows = []
+    for i, card in enumerate(cards):
+        review = reviewed.get(i)
+        state, category, flag = _card_state(outcomes[i], review, card.register)
+        rows.append(
+            {
+                "b_id": card.id,
+                "b_seen": card.updated_at,
+                "b_state": state,
+                "b_category": category,
+                "b_flag": flag,
+                **{f"b_{field}": value for field, value in _review_fields(review).items()},
+            }
+        )
     if rows:
         table = cast(Table, DeckCard.__table__)
         await db.execute(
             update(table)
             .where(table.c.id == bindparam("b_id"), table.c.updated_at == bindparam("b_seen"))
-            .values(public_state=bindparam("b_state"), block_category=bindparam("b_category")),
+            .values(
+                public_state=bindparam("b_state"),
+                block_category=bindparam("b_category"),
+                flag_reason=bindparam("b_flag"),
+                **{field: bindparam(f"b_{field}") for field in _review_fields(None)},
+            ),
             rows,
         )
     await db.commit()
@@ -522,12 +642,10 @@ async def _counts(db: AsyncSession, deck_id: uuid.UUID) -> dict[PublicState, int
     return {state: n for state, n in rows if state is not None}
 
 
-async def publish(
-    db: AsyncSession, moderator: Moderator, user_id: uuid.UUID, deck_id: uuid.UUID
-) -> PublishOut:
+async def publish(db: AsyncSession, checks: Checks, author: Author, deck_id: uuid.UUID) -> PublishOut:
     """Makes a custom deck public and checks its pending texts; calling it again checks the next batch and
     retries what a provider failure left pending. Nothing shows to others before its check passes."""
-    deck = await _custom_deck(db, user_id, deck_id)
+    deck = await _custom_deck(db, author.id, deck_id)
     total = await db.scalar(select(func.count()).where(DeckCard.deck_id == deck.id)) or 0
     if total == 0:
         raise AppError(ErrorCode.DECK_EMPTY)
@@ -537,11 +655,11 @@ async def publish(
         await db.execute(
             update(DeckCard)
             .where(DeckCard.deck_id == deck.id)
-            .values(public_state=PublicState.pending, block_category=None, appealed_at=None)
+            .values(public_state=PublicState.pending, block_category=None, appealed_at=None, flag_reason=None)
             .execution_options(synchronize_session=False)
         )
         await db.commit()
-    await _check_public(db, moderator, deck.id)
+    await _check_public(db, checks, author, deck.id)
     await db.refresh(deck)
     counts = await _counts(db, deck.id)
     return PublishOut(
@@ -560,7 +678,7 @@ async def unpublish(db: AsyncSession, user_id: uuid.UUID, deck_id: uuid.UUID) ->
     await db.execute(
         update(DeckCard)
         .where(DeckCard.deck_id == deck.id)
-        .values(public_state=None, block_category=None, appealed_at=None)
+        .values(public_state=None, block_category=None, appealed_at=None, flag_reason=None)
         .execution_options(synchronize_session=False)
     )
     await db.commit()
@@ -717,3 +835,14 @@ async def copy_deck(db: AsyncSession, user_id: uuid.UUID, plan: str, deck_id: uu
     )
     await db.commit()
     return _deck_out(deck, len(cards))
+
+
+async def dispute(db: AsyncSession, user_id: uuid.UUID, card_id: uuid.UUID) -> DeckCardOut:
+    """The author's "I disagree" with an AI review; it measures false positives and is shown in the admin
+    queue next to a flagged public card (ADR 0012)."""
+    card = await _owned_card(db, user_id, card_id)
+    if card.review_verdict is None:
+        raise AppError(ErrorCode.CONFLICT)
+    card.review_disputed = True
+    await db.commit()
+    return card_out(card)

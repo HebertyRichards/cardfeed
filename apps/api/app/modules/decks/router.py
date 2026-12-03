@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.db import get_session
 from app.core.redis.session import RedisDep
+from app.modules.ai_audio.service import ChatDep
 from app.modules.billing.service import ActiveUser, ActiveVerifiedUser, entitlement
 from app.modules.curriculum.service import LanguageCode
 from app.modules.decks import service
@@ -28,6 +29,19 @@ from app.modules.srs.service import forget
 router = APIRouter(prefix="/decks", tags=["decks"])
 
 Db = Annotated[AsyncSession, Depends(get_session)]
+
+
+async def _author(user: ActiveVerifiedUser, db: Db, redis: RedisDep) -> service.Author:
+    plan = (await entitlement(db, redis, user.id)).plan.value
+    return service.Author(user.id, plan, user.time_zone)
+
+
+def _checks(moderator: ModeratorDep, chat: ChatDep, redis: RedisDep) -> service.Checks:
+    return service.Checks(moderator, chat, redis)
+
+
+Author = Annotated[service.Author, Depends(_author)]
+Checks = Annotated[service.Checks, Depends(_checks)]
 
 
 @router.get(
@@ -101,9 +115,9 @@ async def create_deck(
     "saved-words deck only takes `active` (409 DECK_LOCKED). Another learner's deck answers 404.",
 )
 async def update_deck(
-    deck_id: uuid.UUID, body: DeckPatchIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+    deck_id: uuid.UUID, body: DeckPatchIn, author: Author, db: Db, checks: Checks
 ) -> DeckOut:
-    return await service.update_deck(db, moderator, user.id, deck_id, body)
+    return await service.update_deck(db, checks, author, deck_id, body)
 
 
 @router.delete(
@@ -136,10 +150,8 @@ async def deck_cards(deck_id: uuid.UUID, user: ActiveUser, db: Db) -> DeckCardsO
     "409 CARD_EXISTS for a word already in the deck, 409 DECK_FULL past 200 cards, 409 DECK_LOCKED on the "
     "saved-words deck.",
 )
-async def add_card(
-    deck_id: uuid.UUID, body: CardIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
-) -> DeckCardOut:
-    return await service.add_card(db, moderator, user.id, deck_id, body)
+async def add_card(deck_id: uuid.UUID, body: CardIn, author: Author, db: Db, checks: Checks) -> DeckCardOut:
+    return await service.add_card(db, checks, author, deck_id, body)
 
 
 @router.patch(
@@ -149,9 +161,9 @@ async def add_card(
     "another learner's card; 409 DECK_LOCKED for a saved word.",
 )
 async def update_card(
-    card_id: uuid.UUID, body: CardPatchIn, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
+    card_id: uuid.UUID, body: CardPatchIn, author: Author, db: Db, checks: Checks
 ) -> DeckCardOut:
-    return await service.update_card(db, moderator, user.id, card_id, body)
+    return await service.update_card(db, checks, author, card_id, body)
 
 
 @router.delete(
@@ -173,10 +185,8 @@ async def delete_card(card_id: uuid.UUID, user: ActiveUser, db: Db) -> Response:
     "failure leaves it `pending`, and calling this again checks the next batch and retries those. Editing a "
     "public deck or card checks the changed text again.",
 )
-async def publish(
-    deck_id: uuid.UUID, user: ActiveVerifiedUser, db: Db, moderator: ModeratorDep
-) -> PublishOut:
-    return await service.publish(db, moderator, user.id, deck_id)
+async def publish(deck_id: uuid.UUID, author: Author, db: Db, checks: Checks) -> PublishOut:
+    return await service.publish(db, checks, author, deck_id)
 
 
 @router.post(
@@ -210,3 +220,13 @@ async def appeal_deck(deck_id: uuid.UUID, user: ActiveVerifiedUser, db: Db) -> R
 async def appeal_card(card_id: uuid.UUID, user: ActiveVerifiedUser, db: Db) -> Response:
     await service.appeal_card(db, user.id, card_id)
     return Response(status_code=204)
+
+
+@router.post(
+    "/cards/{card_id}/dispute",
+    summary="Disagree with the AI review",
+    description="Marks the learner's disagreement with the AI review of their card (ADR 0012); 409 when the "
+    "card has no review. It changes nothing by itself: a flagged public card still waits for an admin.",
+)
+async def dispute(card_id: uuid.UUID, user: ActiveVerifiedUser, db: Db) -> DeckCardOut:
+    return await service.dispute(db, user.id, card_id)

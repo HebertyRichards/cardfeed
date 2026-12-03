@@ -1,12 +1,17 @@
 """User decks (BR-016), the saved-words deck (ADR 0008) and deck cards among the daily new cards (BR-002)."""
 
+import json
+from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 
+import app.modules.decks.service
 import app.modules.srs.service
+from app.modules.ai_audio.chat import ChatMessage, Completion
+from app.modules.ai_audio.service import get_chat
 from app.modules.curriculum.models import Level
 from tests.test_curriculum import add_published, use_chat
 from tests.test_feed import add_word, learner, word_reply
@@ -19,6 +24,38 @@ NOON = datetime(2026, 12, 1, 15, 0, tzinfo=UTC)  # 12:00 in America/Sao_Paulo
 @pytest.fixture(autouse=True)
 def clock(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(app.modules.srs.service, "utcnow", lambda: NOON)
+
+
+def agree(card: dict[str, Any]) -> str | None:
+    return json.dumps({"verdict": "ok", "register": card["register"], "suggestion": None, "reason": None})
+
+
+class ReviewChat:
+    """The reviewing model: answers each card with `answer(card)`; None is a provider failure."""
+
+    def __init__(self, answer: Callable[[dict[str, Any]], str | None] = agree) -> None:
+        self.answer = answer
+        self.cards: list[dict[str, Any]] = []
+
+    async def reply(
+        self, messages: list[ChatMessage], max_tokens: int = 512, tier: str = "main"
+    ) -> Completion | None:
+        card = json.loads(messages[-1]["content"])
+        self.cards.append(card)
+        text = self.answer(card)
+        return None if text is None else Completion(text, f"fake-{tier}", 100, 50, 150)
+
+
+def use_reviewer(api: TestClient, answer: Callable[[dict[str, Any]], str | None] = agree) -> ReviewChat:
+    chat = ReviewChat(answer)
+    api.app.dependency_overrides[get_chat] = lambda: chat  # type: ignore[attr-defined]  # TestClient.app is typed as a bare ASGI app
+    return chat
+
+
+@pytest.fixture(autouse=True)
+def reviewer(api: TestClient, monkeypatch: pytest.MonkeyPatch) -> ReviewChat:
+    monkeypatch.setattr(app.modules.decks.service, "SAMPLE_RATE", 0.0)
+    return use_reviewer(api)
 
 
 def card(word: str = "gonna", **changes: Any) -> dict[str, Any]:
@@ -90,6 +127,17 @@ def test_another_learners_deck_is_404(api: TestClient, db_url: str) -> None:
     assert api.patch(card_url, json={"back": "x"}, headers=bia).status_code == 404
     assert api.delete(card_url, headers=bia).status_code == 404
     assert api.get(DECKS, headers=bia).json()["decks"] == []
+
+
+@pytest.mark.parametrize("missing", ["register", "variety"])
+def test_a_card_declares_its_register_and_variety(api: TestClient, db_url: str, missing: str) -> None:
+    add_published(db_url, Level.A1, 6)
+    headers = learner(api, db_url)
+    deck = new_deck(api, headers)
+    body = card()
+    del body[missing]
+    resp = api.post(f"/decks/{deck['deck_id']}/cards", json=body, headers=headers)
+    assert resp.json()["error"]["code"] == "VALIDATION_ERROR"
 
 
 @pytest.mark.parametrize(

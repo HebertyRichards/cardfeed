@@ -187,21 +187,22 @@ text also only ever goes as `role: "user"`.
 _Avoid_: filter, moderation (moderation checks safety of text shown to others).
 
 **AI text limit**:
-How many tutor messages and personal words a learner can send per local day, per plan (BR-019; `CHAT_PER_DAY`
-and `WORDS_PER_DAY`, error `AI_LIMIT_REACHED`). It counts text calls only and is separate from the audio quota.
+How many tutor messages, personal words and deck card reviews a learner can use per local day, per plan
+(BR-019; `CHAT_PER_DAY`, `WORDS_PER_DAY` and `REVIEWS_PER_DAY`, error `AI_LIMIT_REACHED`). It counts text calls
+only and is separate from the audio quota.
 _Avoid_: quota (the quota is audio only), credits.
 
 **AI usage**:
-The record of one billed model call for a learner: feature (`tutor`, `word` or `speech`), plan, model, tokens and
-cost, never the text (`AIUsage`, `ai_usage_logs`, `AIFeature` in `apps/api/app/modules/ai_audio/models.py`).
-Admins read it (BR-021).
+The record of one billed model call for a learner: feature (`tutor`, `word`, `speech` or `deck_review`), plan,
+model, tokens and cost, never the text (`AIUsage`, `ai_usage_logs`, `AIFeature` in
+`apps/api/app/modules/ai_audio/models.py`). Admins read it (BR-021).
 _Avoid_: AI log (sounds like it holds the conversation), spend.
 
 **AI review**:
 A model's language check of card content, always untrusted output that can flag or hide a card but never publish
 one. Two different checks share the name: the self-review of official deck drafts, which sets the flag
 `ai_review` (ADR 0008), and the review of user deck cards against their declared register and variety (BR-017,
-ADR 0012, step 4.4, not built). Name which one when it matters.
+ADR 0012, `apps/api/app/modules/decks/review.py`). Name which one when it matters.
 _Avoid_: review (that is the SRS step), moderation (moderation checks safety, not language), proofreading.
 
 **Verdict**:
@@ -232,6 +233,11 @@ _Avoid_: review (review is the SRS step, and the AI review checks language, not 
 **Appeal**:
 The author's single request to reconsider a text that moderation blocked; it goes to the admin queue (BR-018).
 _Avoid_: report (a report is a learner flagging someone else's official card), dispute.
+
+**I disagree**:
+The author's mark on an AI review verdict of their own deck card; an admin sees it next to a flagged card
+(BR-017). In code it is a dispute (`review_disputed`). It is not an appeal: an appeal contests a moderation block.
+_Avoid_: appeal, complaint.
 
 **Admin queue**:
 The list of items waiting for an admin: flagged official deck cards today, and later flagged public deck cards

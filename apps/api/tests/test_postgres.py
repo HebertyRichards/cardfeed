@@ -17,6 +17,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 import app.main  # noqa: F401  (loads every module's models into the metadata)
 from app.core.db import Base
+from app.modules.ai_audio.chat import Completion
+from app.modules.ai_audio.models import AIUsage
 from app.modules.curriculum.models import Card, CardStatus, CardTranslation, Language, Level
 from app.modules.decks import service as decks
 from app.modules.decks.models import Deck, DeckCard, DeckKind
@@ -140,7 +142,12 @@ class _AllowAll:
         return [Outcome(True) for _ in texts]
 
 
-async def _publish_on_postgres() -> tuple[str, int]:
+class _Agree:
+    async def reply(self, messages: Any, max_tokens: int = 512, tier: str = "main") -> Completion:
+        return Completion('{"verdict": "ok", "register": "neutral"}', "fake", 1, 1, None)
+
+
+async def _publish_on_postgres() -> tuple[str, int]:  # also writes the AI review fields
     engine = create_async_engine(PG_URL)
     maker = async_sessionmaker(engine, expire_on_commit=False)
     owner = uuid.uuid4()
@@ -165,10 +172,12 @@ async def _publish_on_postgres() -> tuple[str, int]:
                 )
             )
             await db.commit()
-            out = await decks.publish(db, _AllowAll(), owner, deck.id)  # type: ignore[arg-type]
+            checks = decks.Checks(_AllowAll(), _Agree(), fakeredis.FakeAsyncRedis())  # type: ignore[arg-type]  # fakes stand in for the moderator and chat
+            out = await decks.publish(db, checks, decks.Author(owner, "free", "UTC"), deck.id)
             return str(out.deck.public_state), out.listed
     finally:
         async with maker() as db:
+            await db.execute(delete(AIUsage).where(AIUsage.user_id == owner))
             await db.execute(delete(DeckCard).where(DeckCard.owner_id == owner))
             await db.execute(delete(Deck).where(Deck.owner_id == owner))
             await db.execute(delete(Language).where(Language.code == code))
@@ -176,7 +185,8 @@ async def _publish_on_postgres() -> tuple[str, int]:
         await engine.dispose()
 
 
-def test_publish_writes_enum_states_by_executemany_on_postgres() -> None:
+def test_publish_writes_enum_states_by_executemany_on_postgres(monkeypatch: pytest.MonkeyPatch) -> None:
     """The conditional executemany of moderation results binds enums and compares timestamptz values, which
     SQLite stores as text."""
+    monkeypatch.setattr(decks, "SAMPLE_RATE", 0.0)
     assert asyncio.run(_publish_on_postgres()) == ("listed", 1)

@@ -2,7 +2,7 @@ import enum
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, text
+from sqlalchemy import Boolean, Enum, ForeignKey, Index, Integer, String, UniqueConstraint, Uuid, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.db import Base, UTCDateTime, utcnow
@@ -21,6 +21,14 @@ class Register(enum.StrEnum):
     informal = "informal"
     slang = "slang"
     vulgar = "vulgar"
+
+
+class Verdict(enum.StrEnum):
+    """The AI review of a card against its declared register (BR-017)."""
+
+    ok = "ok"
+    likely_error = "likely_error"
+    unsure = "unsure"
 
 
 class Visibility(enum.StrEnum):
@@ -108,5 +116,16 @@ class DeckCard(Base):
     public_state: Mapped[PublicState | None] = _public_state()  # None while the deck is private
     block_category: Mapped[str | None] = mapped_column(String(32))
     appealed_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Last AI review (BR-017): advice on a private deck, the gate of a public card; untrusted text.
+    review_verdict: Mapped[Verdict | None] = mapped_column(
+        Enum(Verdict, name="deck_verdict", values_callable=lambda e: [m.value for m in e])
+    )
+    review_register: Mapped[Register | None] = mapped_column(
+        Enum(Register, name="deck_register", values_callable=lambda e: [m.value for m in e])
+    )
+    review_suggestion: Mapped[str | None] = mapped_column(String(300))
+    review_reason: Mapped[str | None] = mapped_column(String(300))
+    review_disputed: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    flag_reason: Mapped[str | None] = mapped_column(String(16))  # `review` or `sample`, for the admin queue
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow, onupdate=utcnow)
