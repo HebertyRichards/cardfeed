@@ -236,6 +236,7 @@ test.describe("user decks, editor, publish states, public search, and register b
                     ],
                     reviews: [],
                     reviews_total: 0,
+                    next_review_at: null,
                   },
                 },
               };

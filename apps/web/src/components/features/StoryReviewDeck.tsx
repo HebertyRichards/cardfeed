@@ -45,14 +45,14 @@ const DEFAULT_LABELS = {
   translationLabel: "Tradução",
   usageNoteLabel: "Nota de uso",
   gradeAgain: "De novo",
-  gradeGood: "Bom",
+  gradeGood: "Entendi",
   againHint: "←",
   goodHint: "→",
-  swipeHint: "Deslize para a esquerda (De novo) ou direita (Bom), ou use as setas.",
+  swipeHint: "Deslize para a esquerda (De novo) ou direita (Entendi), ou use as setas.",
   submitting: "Registrando resposta...",
   loadingTitle: "Carregando revisões...",
-  emptyTitle: "Tudo em dia por hoje",
-  emptyDescription: "Nenhuma revisão pendente agora. Volte amanhã.",
+  emptyTitle: "Tudo em dia por agora",
+  emptyDescription: "Nenhuma revisão pendente agora.",
   backToFeed: "Voltar ao feed",
   errorTitle: "Não foi possível carregar suas revisões",
   retry: "Tentar novamente",
@@ -81,7 +81,7 @@ const DEFAULT_LABELS = {
 };
 
 export type StoryGradeResult =
-  | { status: "ok" }
+  | { status: "ok"; message?: string }
   | { status: "quiet"; message: string }
   | { status: "error"; message: string };
 
@@ -96,6 +96,7 @@ export function StoryReviewDeck({
   disabled = false,
   shortcutsDisabled = false,
   quietNotice = null,
+  statusNotice = null,
   reportedCardIds,
   reportingCardId = null,
   closeHref = "/feed",
@@ -120,6 +121,7 @@ export function StoryReviewDeck({
   disabled?: boolean;
   shortcutsDisabled?: boolean;
   quietNotice?: string | null;
+  statusNotice?: string | null;
   reportedCardIds?: ReadonlySet<string>;
   reportingCardId?: string | null;
   closeHref?: string;
@@ -146,7 +148,7 @@ export function StoryReviewDeck({
   const [revealed, setRevealed] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{
-    kind: "quiet" | "error";
+    kind: "ok" | "quiet" | "error";
     text: string;
   } | null>(null);
   const [dragX, setDragX] = useState(0);
@@ -212,6 +214,8 @@ export function StoryReviewDeck({
 
         if (result.status === "quiet") {
           setFeedback({ kind: "quiet", text: result.message });
+        } else if (result.message) {
+          setFeedback({ kind: "ok", text: result.message });
         } else {
           setFeedback(null);
         }
@@ -390,7 +394,12 @@ export function StoryReviewDeck({
   }
 
   const activeFeedback =
-    feedback ?? (quietNotice ? { kind: "quiet" as const, text: quietNotice } : null);
+    feedback ??
+    (quietNotice
+      ? { kind: "quiet" as const, text: quietNotice }
+      : statusNotice
+        ? { kind: "ok" as const, text: statusNotice }
+        : null);
 
   if (!currentCard) {
     return (

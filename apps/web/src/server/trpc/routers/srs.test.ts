@@ -40,6 +40,7 @@ const SAMPLE_TODAY = {
     },
   ],
   reviews_total: 1,
+  next_review_at: "2026-12-01T10:10:00Z",
   debug_extra: "strip-me",
 };
 
@@ -194,6 +195,7 @@ describe("tRPC srs router", () => {
         },
       ],
       reviews_total: 1,
+      next_review_at: "2026-12-01T10:10:00Z",
     });
     expect("debug_extra" in result).toBe(false);
     expect("internal_note" in result.new[0]!).toBe(false);

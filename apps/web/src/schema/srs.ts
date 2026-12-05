@@ -36,6 +36,7 @@ export const TodayOutSchema = z.object({
   new: z.array(StudyCardOutSchema),
   reviews: z.array(StudyCardOutSchema),
   reviews_total: z.number().int().nonnegative(),
+  next_review_at: z.iso.datetime({ offset: true }).nullable(),
 });
 export type TodayOut = z.infer<typeof TodayOutSchema>;
 

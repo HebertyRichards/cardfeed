@@ -106,3 +106,23 @@ export function formatApiTime(
     timeZone: resolveSafeTimeZone(timeZone),
   });
 }
+
+const MIN_FUTURE_RELATIVE_MS = 500;
+
+export function formatApiRelativeTime(
+  formatter: Pick<IntlFormatter, "relativeTime">,
+  isoDateTime: string,
+  now: Date | number = Date.now(),
+): string | null {
+  const parsed = parseApiDateTime(isoDateTime);
+  if (!parsed) {
+    return null;
+  }
+
+  const nowMs = typeof now === "number" ? now : now.getTime();
+  if (parsed.getTime() - nowMs < MIN_FUTURE_RELATIVE_MS) {
+    return null;
+  }
+
+  return formatter.relativeTime(parsed, { now: nowMs });
+}

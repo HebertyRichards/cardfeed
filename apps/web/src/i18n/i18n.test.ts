@@ -15,6 +15,7 @@ import {
 import {
   formatApiDate,
   formatApiDateTime,
+  formatApiRelativeTime,
   formatApiTime,
   parseApiDate,
   parseApiDateTime,
@@ -264,5 +265,44 @@ describe("API date and time zone formatters", () => {
     expect(formatApiDate({ dateTime: mockDateTime }, "invalid")).toBeNull();
     expect(formatApiDateTime({ dateTime: mockDateTime }, "invalid")).toBeNull();
     expect(formatApiTime({ dateTime: mockDateTime }, "invalid")).toBeNull();
+  });
+
+  it("delegates future API datetimes to next-intl relativeTime and returns null for past/invalid values", () => {
+    const mockRelativeTime = vi.fn(() => "em 10 minutos");
+    const nowMs = Date.parse("2026-12-05T14:00:00.000Z");
+
+    expect(
+      formatApiRelativeTime(
+        { relativeTime: mockRelativeTime },
+        "2026-12-05T14:10:00.000Z",
+        nowMs,
+      ),
+    ).toBe("em 10 minutos");
+    expect(mockRelativeTime).toHaveBeenLastCalledWith(
+      new Date("2026-12-05T14:10:00.000Z"),
+      { now: nowMs },
+    );
+
+    expect(
+      formatApiRelativeTime(
+        { relativeTime: mockRelativeTime },
+        "2026-12-05T14:00:00.200Z",
+        nowMs,
+      ),
+    ).toBeNull();
+    expect(
+      formatApiRelativeTime(
+        { relativeTime: mockRelativeTime },
+        "2026-12-05T13:59:00.000Z",
+        nowMs,
+      ),
+    ).toBeNull();
+    expect(
+      formatApiRelativeTime(
+        { relativeTime: mockRelativeTime },
+        "invalid",
+        nowMs,
+      ),
+    ).toBeNull();
   });
 });

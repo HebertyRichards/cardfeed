@@ -12,7 +12,7 @@ import {
 } from "@/components/features/StoryReviewDeck";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
 import { Toast } from "@/components/ui/Toast";
-import { formatApiTime } from "@/i18n/format";
+import { formatApiRelativeTime, formatApiTime } from "@/i18n/format";
 import {
   extractSafeFeedErrorCode,
   type FeedErrorCode,
@@ -23,6 +23,7 @@ import {
 } from "@/lib/srs-errors";
 import { useCatalogAudio } from "@/lib/use-catalog-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
+import { useNextReviewRefresh } from "@/lib/use-next-review-refresh";
 import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
@@ -48,6 +49,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const [refreshingAfterDeck, setRefreshingAfterDeck] = useState(false);
   const [lastQuietNoticeCode, setLastQuietNoticeCode] =
     useState<SrsErrorCode | null>(null);
+  const [lastGradeNotice, setLastGradeNotice] = useState<string | null>(null);
   const [pendingReportCardId, setPendingReportCardId] = useState<string | null>(
     null,
   );
@@ -73,6 +75,11 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const todayQuery = useQuery({
     ...trpc.srs.today.queryOptions({ language }),
     retry: false,
+    refetchOnWindowFocus: "always",
+  });
+
+  useNextReviewRefresh(todayQuery.data?.next_review_at, () => {
+    void todayQuery.refetch();
   });
 
   const cards = todayQuery.data?.reviews ?? [];
@@ -133,9 +140,17 @@ export function ReviewPageClient({ language }: { language: Language }) {
     grade: ReviewGrade,
   ): Promise<StoryGradeResult> {
     try {
-      await reviewMutation.mutateAsync({ card_id: cardId, grade });
+      const result = await reviewMutation.mutateAsync({
+        card_id: cardId,
+        grade,
+      });
+      const relativeDue = formatApiRelativeTime(format, result.due_at);
+      const message = relativeDue
+        ? tReview("cardReturnsIn", { when: relativeDue })
+        : tReview("cardReturnsSoon");
       setLastQuietNoticeCode(null);
-      return { status: "ok" };
+      setLastGradeNotice(message);
+      return { status: "ok", message };
     } catch (error: unknown) {
       const code = extractSafeSrsErrorCode(error);
       if (code === "UNAUTHORIZED") {
@@ -149,6 +164,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
       }
 
       if (code === "CARD_NOT_DUE" || code === "NOT_FOUND") {
+        setLastGradeNotice(null);
         setLastQuietNoticeCode(code);
         return { status: "quiet", message: tErrors(code) };
       }
@@ -275,6 +291,17 @@ export function ReviewPageClient({ language }: { language: Language }) {
   }
 
   const deckKey = cards.map((card) => card.card_id).join(",");
+  const nextReviewRelative =
+    todayQuery.data?.next_review_at && todayQuery.dataUpdatedAt > 0
+      ? formatApiRelativeTime(
+          format,
+          todayQuery.data.next_review_at,
+          todayQuery.dataUpdatedAt,
+        )
+      : null;
+  const emptyDescription = nextReviewRelative
+    ? tReview("emptyWithNextReviewDescription", { when: nextReviewRelative })
+    : tReview("emptyDescription");
   const todayErrorCode = todayQuery.isError
     ? extractSafeSrsErrorCode(todayQuery.error)
     : null;
@@ -301,6 +328,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
           pendingReportCardId !== null || activeTutorCard !== null
         }
         quietNotice={lastQuietNoticeCode ? tErrors(lastQuietNoticeCode) : null}
+        statusNotice={lastGradeNotice}
         reportedCardIds={reportedCardIds}
         reportingCardId={reportingCardId}
         closeHref="/feed"
@@ -334,7 +362,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
           submitting: tReview("submitting"),
           loadingTitle: tReview("loadingTitle"),
           emptyTitle: tReview("emptyTitle"),
-          emptyDescription: tReview("emptyDescription"),
+          emptyDescription,
           backToFeed: tReview("backToFeed"),
           errorTitle: tReview("errorTitle"),
           retry: tReview("retry"),

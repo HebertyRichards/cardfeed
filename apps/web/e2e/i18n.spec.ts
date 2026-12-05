@@ -30,6 +30,7 @@ const SAMPLE_TODAY_QUEUE = {
     },
   ],
   reviews_total: 1,
+  next_review_at: null,
 };
 
 const SAMPLE_USAGE = {

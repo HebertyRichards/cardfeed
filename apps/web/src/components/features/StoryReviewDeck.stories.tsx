@@ -39,7 +39,10 @@ const meta = {
   args: {
     cards: SAMPLE_CARDS,
     language: "en-US",
-    onGrade: async () => ({ status: "ok" }),
+    onGrade: async (_cardId, grade) => ({
+      status: "ok",
+      message: grade === "again" ? "Volta em 10 minutos" : "Volta em 1 dia",
+    }),
     onOpenTutor: () => {},
     onReport: () => {},
   },
@@ -105,6 +108,17 @@ export const ReportedCard: Story = {
 export const Empty: Story = {
   args: {
     cards: [],
+  },
+};
+
+export const EmptyWithNextReview: Story = {
+  args: {
+    cards: [],
+    statusNotice: "Volta em 10 minutos",
+    labels: {
+      emptyDescription:
+        "Nenhuma revisão pendente agora. Próxima revisão em 8 minutos.",
+    },
   },
 };
 

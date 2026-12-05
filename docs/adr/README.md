@@ -55,6 +55,7 @@ why it changed.
 | [0012](0012-ai-review-by-declared-register-with-retrieval.md) | Deck cards are reviewed by AI against the register the author declares, grounded by retrieval. |
 | [0013](0013-moderation-before-content-goes-public.md) | Text shown to other users passes an external moderation model first, and fails closed. |
 | [0014](0014-audio-in-a-private-railway-bucket.md) | Audio lives in a private bucket and plays through presigned URLs; SeaweedFS in dev. |
+| [0016](0016-placement-test-in-level-blocks-from-the-official-deck.md) | A one-time placement test in blocks of 10 per level, from the official deck and graded on the server, sets the starting level. |
 
 Folded: these numbers became amendments of another ADR and are never reused. A reference to one means the ADR it
 was folded into.

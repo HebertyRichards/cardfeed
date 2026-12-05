@@ -100,7 +100,7 @@ _Avoid_: suggestion (the AI review's proposed fix on a user deck card).
 
 **Level**:
 A CEFR level (A1 to C2) of a language (`Level` enum, DB enum `cefr_level`). Each learner has one current level
-per language (`Progress`, table `srs_progress`), changed only by a passing attempt.
+per language (`Progress`, table `srs_progress`), set by the placement test or changed by a passing attempt.
 _Avoid_: stage, grade (taken by the review answer), tier (taken by the plan tier).
 
 **Card state**:
@@ -152,6 +152,15 @@ Every published official deck card of the current level has been released and re
 (`level_progress` in the srs service). User deck cards and personal words never count (BR-004). Until then the
 exam answers `EXAM_LOCKED`.
 _Avoid_: completing the level, level done.
+
+**Placement test**:
+The one-time test that sets a learner's starting level in a language, taken while still at A1 and before any
+level exam attempt (BR-022, ADR 0016). It runs in **blocks** of 10 questions, one per level from A1 up, each
+with its own deadline and one submission; it ends at the first block below the pass mark, and that block's
+level is where the learner starts (C2 after passing the C2 block). It never moves a level down. Lives in
+`apps/api/app/modules/exams/` with the level exam.
+_Avoid_: level test, diagnostic, onboarding quiz ("quiz" and "test" alone suggest something ungraded), level
+exam (that one promotes by one level after finishing it).
 
 **Attempt**:
 One run of the level exam: questions drawn by the server, stored as a snapshot with a deadline (`expires_at`),
@@ -378,6 +387,8 @@ _Avoid_: release notes (implies the repo's releases), news.
   whatever its source.
 - A **Level exam** has many **Attempts**; each attempt has at most one **submission**; a passing **Attempt**
   changes the learner's **Level**.
+- A learner has at most one **placement test** per language; its **blocks** run from A1 up, and when it finishes
+  it sets the learner's starting **Level** in the same step.
 - A **Card** of the official deck has up to two **catalog audio** assets (word and example). A **tutor thread**
   belongs to one learner and one card; each tutor reply can have one **dynamic audio** asset.
 - The **entitlement** (from the **Subscription**) sets the **Quota** for **Dynamic audio** and the **AI text

@@ -432,6 +432,7 @@ export function CardPost({
             type="button"
             variant="outline"
             size="sm"
+            data-testid="card-grade-again"
             className="min-h-11 flex-1"
             disabled={disabled || submitting}
             onClick={() => onGrade(card.card_id, "again")}
@@ -442,6 +443,7 @@ export function CardPost({
           <Button
             type="button"
             size="sm"
+            data-testid="card-grade-good"
             className="min-h-11 flex-1"
             disabled={disabled || submitting}
             onClick={() => onGrade(card.card_id, "good")}

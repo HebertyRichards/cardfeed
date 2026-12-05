@@ -61,6 +61,7 @@ const SAMPLE_TODAY_QUEUE = {
     },
   ],
   reviews_total: 2,
+  next_review_at: null,
 };
 
 const SAMPLE_USAGE = {
@@ -93,6 +94,7 @@ const EMPTY_TODAY_QUEUE = {
   new: [],
   reviews: [],
   reviews_total: 0,
+  next_review_at: null,
 };
 
 function assertSecurityHeaders(response: Response | null) {
@@ -185,7 +187,12 @@ test.describe("daily feed and story review flows", () => {
               todayCallCount += 1;
               const payload =
                 reviewPayloads.length >= 2
-                  ? EMPTY_TODAY_QUEUE
+                  ? {
+                      ...EMPTY_TODAY_QUEUE,
+                      next_review_at: new Date(
+                        Date.now() + 8 * 60 * 1000,
+                      ).toISOString(),
+                    }
                   : SAMPLE_TODAY_QUEUE;
               return { result: { data: payload } };
             }
@@ -210,12 +217,17 @@ test.describe("daily feed and story review flows", () => {
           const item = parsedBody["0"];
           reviewPayloads.push(item);
 
+          const dueOffsetMs =
+            item?.grade === "again"
+              ? 10 * 60 * 1000
+              : 3 * 24 * 60 * 60 * 1000;
+
           await route.fulfill({
             status: 200,
             contentType: "application/json",
             body: trpcBatchSuccess({
               card_id: item?.card_id ?? CARD_REV_1,
-              due_at: "2026-12-02T03:00:00Z",
+              due_at: new Date(Date.now() + dueOffsetMs).toISOString(),
             }),
           });
           return;
@@ -383,8 +395,15 @@ test.describe("daily feed and story review flows", () => {
       );
       expect(reviewHasOverflow).toBe(false);
 
+      await expect(page.getByTestId("story-grade-good")).toContainText(
+        "Entendi",
+      );
+
       // ArrowRight => good
       await page.keyboard.press("ArrowRight");
+      await expect(page.getByTestId("story-feedback")).toContainText(
+        "Volta em 3 dias",
+      );
       await expect(page.getByTestId("story-card-front")).toHaveText(
         "Thank you very much for your help.",
       );
@@ -392,10 +411,16 @@ test.describe("daily feed and story review flows", () => {
         "2 / 2",
       );
 
-      // ArrowLeft => again on last card triggers queue refetch and shows empty state
+      // ArrowLeft => again on last card triggers queue refetch and shows next review time
       await page.keyboard.press("ArrowLeft");
       await expect(page.getByTestId("story-review-empty")).toBeVisible();
+      await expect(page.getByTestId("story-feedback")).toContainText(
+        "Volta em 10 minutos",
+      );
       await expect(page.getByTestId("story-review-empty")).toContainText(
+        "Próxima revisão em 8 minutos",
+      );
+      await expect(page.getByTestId("story-review-empty")).not.toContainText(
         "Volte amanhã",
       );
 
@@ -747,4 +772,155 @@ test.describe("daily feed and story review flows", () => {
       expect(hasOverflow).toBe(false);
     });
   }
+
+  test("shows relative due_at message when grading in feed and auto-refreshes when next_review_at arrives (360px)", async ({
+    context,
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await setSessionCookie(context);
+
+    let remainingNew = [...SAMPLE_TODAY_QUEUE.new];
+    let feedNextReviewAt: string | null = null;
+    let reviewAutoRefetchCount = 0;
+
+    await page.route("**/api/trpc/**", async (route) => {
+      const url = route.request().url();
+      const procedures = getTrpcProcedures(url);
+
+      if (
+        route.request().method() === "GET" &&
+        procedures.length > 0 &&
+        procedures.every(
+          (p) =>
+            p === "srs.today" ||
+            p === "feed.usage" ||
+            p === "quota.audio" ||
+            p === "changelog.list",
+        )
+      ) {
+        const items = procedures.map((proc) => {
+          if (proc === "srs.today") {
+            if (page.url().includes("/review")) {
+              reviewAutoRefetchCount += 1;
+              if (reviewAutoRefetchCount === 1) {
+                return {
+                  result: {
+                    data: {
+                      ...EMPTY_TODAY_QUEUE,
+                      next_review_at: new Date(
+                        Date.now() + 1200,
+                      ).toISOString(),
+                    },
+                  },
+                };
+              }
+              return {
+                result: {
+                  data: {
+                    ...EMPTY_TODAY_QUEUE,
+                    reviews: [SAMPLE_TODAY_QUEUE.reviews[0]!],
+                    reviews_total: 1,
+                    next_review_at: null,
+                  },
+                },
+              };
+            }
+
+            return {
+              result: {
+                data: {
+                  ...SAMPLE_TODAY_QUEUE,
+                  new: remainingNew,
+                  reviews: [],
+                  reviews_total: 0,
+                  next_review_at: feedNextReviewAt,
+                },
+              },
+            };
+          }
+          if (proc === "quota.audio") {
+            return { result: { data: SAMPLE_AUDIO_QUOTA } };
+          }
+          if (proc === "changelog.list") {
+            return { result: { data: { entries: [] } } };
+          }
+          return { result: { data: SAMPLE_USAGE } };
+        });
+
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(items),
+        });
+        return;
+      }
+
+      if (url.includes("srs.review")) {
+        const parsedBody = route.request().postDataJSON() as Record<
+          string,
+          { card_id: string; grade: "again" | "good" }
+        >;
+        const item = parsedBody["0"]!;
+        remainingNew = remainingNew.filter((c) => c.card_id !== item.card_id);
+        const offsetMs =
+          item.grade === "again"
+            ? 10 * 60 * 1000
+            : 3 * 24 * 60 * 60 * 1000;
+        const dueAt = new Date(Date.now() + offsetMs).toISOString();
+        if (item.grade === "again") {
+          feedNextReviewAt = new Date(Date.now() + 8 * 60 * 1000).toISOString();
+        }
+        await route.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: trpcBatchSuccess({ card_id: item.card_id, due_at: dueAt }),
+        });
+        return;
+      }
+
+      await route.continue();
+    });
+
+    await page.goto("/feed");
+    const firstPost = page.getByTestId("card-post").first();
+    await expect(firstPost.getByTestId("card-grade-good")).toContainText(
+      "Entendi",
+    );
+
+    // Grade first card as "De novo" -> shows "Volta em 10 minutos"
+    await firstPost.getByTestId("card-grade-again").click();
+    await expect(page.getByTestId("toast")).toContainText(
+      "Volta em 10 minutos",
+    );
+
+    // Grade second card as "Entendi" -> shows "Volta em 3 dias" and feed empty state with next_review_at
+    await page.getByTestId("card-post").first().getByTestId("card-grade-good").click();
+    await expect(page.getByTestId("toast")).toContainText("Volta em 3 dias");
+    await expect(page.getByTestId("feed-empty")).toBeVisible();
+    await expect(page.getByTestId("feed-empty")).toContainText(
+      "Próxima revisão em 8 minutos",
+    );
+    await expect(page.getByTestId("feed-empty")).not.toContainText(
+      "Volte amanhã",
+    );
+
+    const feedHasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(feedHasOverflow).toBe(false);
+
+    // Navigate to /review where next_review_at is ~1.2s in the future -> auto-refreshes once and reveals the card
+    await page.goto("/review");
+    await expect(page.getByTestId("story-review-empty")).toBeVisible();
+    await expect(page.getByTestId("story-review-empty")).toContainText(
+      "Próxima revisão em",
+    );
+
+    await expect(page.getByTestId("story-card-front")).toHaveText(
+      "Good morning, everyone!",
+      { timeout: 6000 },
+    );
+    expect(reviewAutoRefetchCount).toBe(2);
+  });
 });

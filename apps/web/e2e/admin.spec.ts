@@ -450,6 +450,7 @@ test.describe("admin console and learner what's new", () => {
               new: [],
               reviews: [],
               reviews_total: 0,
+              next_review_at: null,
             };
           }
           if (proc === "feed.usage") {

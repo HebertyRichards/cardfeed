@@ -47,6 +47,7 @@ describe("srs schemas", () => {
         },
       ],
       reviews_total: 1,
+      next_review_at: "2026-12-01T10:10:00Z",
     });
 
     expect(parsed).toEqual({
@@ -79,6 +80,7 @@ describe("srs schemas", () => {
         },
       ],
       reviews_total: 1,
+      next_review_at: "2026-12-01T10:10:00Z",
     });
     expect("internal_flag" in parsed).toBe(false);
     expect("ease" in parsed.new[0]!).toBe(false);
@@ -226,7 +228,22 @@ describe("srs schemas", () => {
       ],
       reviews: [],
       reviews_total: 0,
+      next_review_at: null,
     });
     expect(officialWithNullRegister.new[0]?.register).toBeNull();
+    expect(officialWithNullRegister.next_review_at).toBeNull();
+
+    expect(
+      TodayOutSchema.safeParse({
+        date: "2026-12-01",
+        level: "A1",
+        new_limit: 5,
+        released_today: 0,
+        new: [],
+        reviews: [],
+        reviews_total: 0,
+        next_review_at: "2026-12-01T10:10:00",
+      }).success,
+    ).toBe(false);
   });
 });

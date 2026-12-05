@@ -32,7 +32,8 @@ much to offer without limits.
 
 1. Study every day in under 10 minutes: 5 new cards plus due reviews (BR-002, BR-003).
 2. Move up a CEFR level only by proving it: server-graded exam, 75% to pass, 12 h wait after a fail (BR-004 to
-   BR-006).
+   BR-006); a learner who already knows the language starts higher through a server-graded placement test
+   (BR-022).
 3. Keep AI cost per user predictable: catalog audio generated once (BR-007), dynamic audio and AI text behind
    per-plan limits that reset at local midnight (BR-008, BR-019).
 4. Be ready to charge later without rewriting the domain: plans, pause and plan changes already modeled (BR-010,
@@ -73,7 +74,7 @@ browser ──> Next.js server (apps/web, BFF) ──> FastAPI (apps/api, privat
 | `auth` | accounts, sign-in, sessions, email verification, recovery, time zone | BR-009, BR-013, BR-014, BR-020 |
 | `curriculum` (official deck) | official deck content and its admin pipeline, learner reports | BR-001 |
 | `srs` | daily new cards, review queue, personal words, level progress | BR-002, BR-003, BR-019 |
-| `exams` | level exam: unlock, attempts, grading, promotion | BR-004 to BR-006 |
+| `exams` | level exam: unlock, attempts, grading, promotion; placement test and starting level | BR-004 to BR-006, BR-022 |
 | `feed` | the private tutor thread on each card and its daily limit | BR-019 |
 | `ai_audio` | catalog audio and tutor voice | BR-007, BR-008 |
 | `quota` | dynamic audio quota and promo credits | BR-008, BR-012 |
@@ -618,6 +619,50 @@ A requirement says what the product does and how to check it, never how it is bu
     one row to `GET /admin/actions`; a refused one adds none.
 - **Status:** built (steps 3.4, 3.5).
 
+### BR-022: Placement test sets the starting level
+
+- **Rule:** a learner can take one placement test per language while still at A1 and before starting any level
+  exam attempt in that language. It is offered as the first screen of a language with no released card, with a
+  way to skip it and start at A1; a learner who skips can take it later under the same conditions. The test runs
+  in blocks of 10 multiple-choice questions, one per level from A1 upward, drawn only from that level's published
+  official deck cards and graded only on the server. A block passes at 75% or more (8 of 10); the test ends at
+  the first block that fails, and the learner starts at that block's level, or at C2 after passing the C2 block.
+  So the test has 10 to 60 questions. Each block has a 15-minute deadline and one submission; a block left to
+  expire fails. A level with fewer than 10 published cards ends the test at that level. The answer key never
+  reaches the client, unanswered questions count as wrong, and the test never moves a level down. Cards of the
+  levels below the starting level are not released; the result lists the ones answered wrong, for reference only.
+- **Why:** owner's decision. Starting everyone at A1 makes a learner who already knows the language go through
+  levels of cards and exams they don't need. The level must still come from a server-graded proof (goal 2), so
+  the test uses the same deck and the same 75% mark as the level exam, and one try per language keeps it from
+  becoming trial and error (BR-006).
+- **Acceptance criteria:**
+  - `GET /exams/{language}/placement` returns `available: true` for a learner at A1 with no placement and no
+    level exam attempt in that language, and `available: false` otherwise; with fewer than 10 published A1 cards
+    it returns `available: false`;
+  - `POST /exams/{language}/placement` answers `201` with the A1 block: 10 questions and `expires_at` 15 minutes
+    later; while a block is open it returns the same block; when not available it answers
+    `409 PLACEMENT_NOT_AVAILABLE`; no field in it or in `GET /exams/{language}/placement` carries the correct
+    option;
+  - submitting a block with 8 correct answers returns the next level's block; with 7 it returns the result with
+    `level` set to that block's level and the test finished; passing the C2 block returns `level: C2`;
+  - a learner who fails the A1 block stays at A1; one who passes A1 and A2 and fails B1 starts at B1, and
+    `GET /srs/{language}/today` releases B1 cards only;
+  - the result lists `missed_cards`, one entry per wrongly answered card of the blocks below the starting level;
+    none of those cards is released;
+  - a block submitted after its `expires_at` answers `409 EXAM_EXPIRED` and the test finishes at that block's
+    level; a second submission of the same block answers `409 EXAM_ALREADY_SUBMITTED`; of two concurrent
+    submissions, exactly one is graded;
+  - a submission body with any field other than `answers` answers `422`; submitting another user's placement
+    answers `404 NOT_FOUND`;
+  - the level change and the finished test are recorded together, or neither is;
+  - after the test finishes, at any level, `POST /exams/{language}/placement` answers
+    `409 PLACEMENT_NOT_AVAILABLE`; so does it after the learner starts a level exam attempt in that language;
+  - cards the learner already studied at A1 before the test stay in the review queue (BR-003);
+  - on a paused account the placement routes answer `403 ACCOUNT_PAUSED`; pausing while a block is open answers
+    `409 EXAM_ATTEMPT_OPEN`;
+  - no placement question is drawn from a user deck card or a personal word.
+- **Status:** todo (steps 1.14, 1.15).
+
 ## Release plan
 
 Steps in order. A step is `done` when its acceptance criteria and the definition of done below hold.
@@ -642,6 +687,8 @@ Steps in order. A step is `done` when its acceptance criteria and the definition
 | 1.11 | Admin content screen: languages, bands, import, fill, flagged queue, bulk publish | ADR 0008 | done |
 | 1.12 | Account recovery: password reset, password and email change by email link, sign out other sessions | BR-020 | done |
 | 1.13 | Screens: forgot and reset password, account page, confirm new email | BR-020 | done |
+| 1.14 | Placement test: blocks of 10 per level graded on the server at 75%, starting level set with the result, one per language | BR-022, ADR 0016 | todo |
+| 1.15 | Screens: placement test as the first screen of a new language, skip to A1, block progress, result with the missed words | BR-022 | todo |
 | 2.1 | Catalog audio played by learners only through links that expire | BR-007, ADR 0014 | done |
 | 2.2 | Dynamic audio quota per plan with local-midnight reset and promo credits | BR-008, ADR 0007 | done |
 | 2.3 | Voice: catalog audio generated once per card, tutor replies spoken, study keeps working when voice is down | BR-007, ADR 0003 | done |
@@ -750,6 +797,7 @@ Not now; each comes in only when its trigger happens, and then as a requirement 
 | Trusted-proxy client IP instead of the BFF header | The API gets a public entry point (gate) |
 | Speech to text | A feature needs it (ADR 0003) |
 | AI-graded open exam questions | D-03 is decided |
+| Releasing the lower-level cards missed in the placement test | The owner wants them studied; needs a rule for how they share the daily 5 (BR-002, BR-022) |
 | Grammar lessons (a rule with right and wrong examples, beyond the one-line usage note) | The owner adds a new content type (ADR 0008) |
 | Native languages beyond `pt-BR`, and a native-language field on the profile | A second native language is added (D-02) |
 | Target languages beyond `en-US` | A frequency list with source and license is picked for the language (D-02) |
@@ -767,6 +815,13 @@ Not now; each comes in only when its trigger happens, and then as a requirement 
 Decided no. Check this list before proposing an improvement; if the reason no longer holds, move the item to
 Deferred and say why.
 
+- **Learners choosing their starting level:** no proof, and the level must come from a server-graded test
+  (BR-022, ADR 0016).
+- **Retaking the placement test:** it turns into trial and error until the blocks are memorized; after it, the
+  level exam moves the level (BR-022, ADR 0016).
+- **AI conversation to measure the level:** AI cost for every new learner, a result nobody can reproduce, and AI
+  output never grants anything (ADR 0003, ADR 0016).
+- **Fixed-length placement test:** a beginner answers dozens of questions above their level (ADR 0016).
 - **Learners editing the official deck:** the exam stops being fair and catalog audio loses its one-time cost
   (BR-001, ADR 0008).
 - **Renaming `curriculum` in code:** 47 API and 30 web files for a change of words, while the tables keep the
@@ -861,8 +916,8 @@ Decided only on the server; when a dependency fails, the answer is a refusal, ne
 - The owner studies on at least 25 of the first 30 days: days with at least one answered card, counted in the
   profile time zone.
 - Average daily session under 10 minutes: time from the first to the last answered card of each study day.
-- Levels change only through the exam: the count of level changes without a passing submission is 0; A1 → A2
-  comes first.
+- Levels change only through a server-graded test: the count of level changes without a passing exam submission
+  or a finished placement test is 0; the first change is the placement test or A1 → A2.
 - AI cost stays inside the quota: the count of dynamic audio units from the base quota beyond the plan limit in
   any day (VIP) or week (Free) is 0.
 
@@ -912,4 +967,4 @@ No requirement may depend on an item here without saying what happens until it i
 - No vague words ("fast", "secure", "user-friendly", "etc.") without a number or a check.
 - Every scope item is a requirement, a deferred item, a rejected item or an open decision; nothing is left
   implied.
-- New rule IDs continue from BR-022; new open decisions from D-15. IDs are never reused or renumbered.
+- New rule IDs continue from BR-023; new open decisions from D-15. IDs are never reused or renumbered.

@@ -15,7 +15,7 @@ import { StudyNav } from "@/components/features/StudyNav";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
-import { formatApiTime } from "@/i18n/format";
+import { formatApiRelativeTime, formatApiTime } from "@/i18n/format";
 import { getCardCatalogAudioAssetId } from "@/lib/catalog-audio";
 import {
   extractSafeFeedErrorCode,
@@ -27,6 +27,7 @@ import {
 } from "@/lib/srs-errors";
 import { useCatalogAudio } from "@/lib/use-catalog-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
+import { useNextReviewRefresh } from "@/lib/use-next-review-refresh";
 import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
 import type { ReviewGrade } from "@/schema/srs";
@@ -85,6 +86,11 @@ export function FeedPageClient({ language }: { language: Language }) {
   const todayQuery = useQuery({
     ...trpc.srs.today.queryOptions({ language }),
     retry: false,
+    refetchOnWindowFocus: "always",
+  });
+
+  useNextReviewRefresh(todayQuery.data?.next_review_at, () => {
+    void todayQuery.refetch();
   });
 
   const usageQuery = useQuery({
@@ -149,7 +155,18 @@ export function FeedPageClient({ language }: { language: Language }) {
     });
 
     try {
-      await reviewMutation.mutateAsync({ card_id: cardId, grade });
+      const result = await reviewMutation.mutateAsync({
+        card_id: cardId,
+        grade,
+      });
+      const relativeDue = formatApiRelativeTime(format, result.due_at);
+      setToast((prev) => ({
+        id: (prev?.id ?? 0) + 1,
+        tone: grade === "good" ? "success" : "info",
+        message: relativeDue
+          ? tFeed("cardReturnsIn", { when: relativeDue })
+          : tFeed("cardReturnsSoon"),
+      }));
       await todayQuery.refetch();
     } catch (error: unknown) {
       const code = extractSafeSrsErrorCode(error);
@@ -340,6 +357,14 @@ export function FeedPageClient({ language }: { language: Language }) {
   }
 
   const today = todayQuery.data;
+  const nextReviewRelative =
+    today?.next_review_at && todayQuery.dataUpdatedAt > 0
+      ? formatApiRelativeTime(
+          format,
+          today.next_review_at,
+          todayQuery.dataUpdatedAt,
+        )
+      : null;
   const todayErrorCode = todayQuery.isError
     ? extractSafeSrsErrorCode(todayQuery.error)
     : null;
@@ -498,7 +523,11 @@ export function FeedPageClient({ language }: { language: Language }) {
             <p className="mt-1.5 text-sm text-muted-foreground">
               {today.reviews_total > 0
                 ? tFeed("emptyWithReviewsDescription")
-                : tFeed("emptyDescription")}
+                : nextReviewRelative
+                  ? tFeed("emptyWithNextReviewDescription", {
+                      when: nextReviewRelative,
+                    })
+                  : tFeed("emptyDescription")}
             </p>
             {today.reviews_total > 0 ? (
               <div className="mt-5">
@@ -661,7 +690,7 @@ export function FeedPageClient({ language }: { language: Language }) {
       />
 
       {toast || accountPaused ? (
-        <div className="fixed bottom-4 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2">
+        <div className="fixed bottom-20 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 flex-col gap-2 md:bottom-4">
           {accountPaused ? <AccountPausedNotice /> : null}
           {toast ? (
             <Toast
