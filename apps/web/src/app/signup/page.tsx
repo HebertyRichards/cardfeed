@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getAllServerMessages } from "@/i18n/messages";
-import { hasSessionCookie } from "@/lib/session";
+import { hasActiveSession } from "@/lib/session";
 import { SignupPageClient } from "./SignupPageClient";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function SignupPage() {
-  if (await hasSessionCookie()) {
+  if (await hasActiveSession()) {
     redirect("/");
   }
 

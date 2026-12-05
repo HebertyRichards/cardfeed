@@ -22,8 +22,8 @@ Db = Annotated[AsyncSession, Depends(get_session)]
     summary="Today's study queue",
     description="Releases the day's new cards (at most 5 per calendar day in the profile time zone, in "
     "curriculum order, BR-002) and returns them with the due reviews, which never count toward the 5 "
-    "(BR-003). "
-    "Calling it again the same day releases nothing more.",
+    "(BR-003), plus `next_review_at`, when the next studied card that is not due yet comes back (null when "
+    "none). Calling it again the same day releases nothing more.",
 )
 async def today(language: LanguageCode, user: ActiveUser, db: Db, redis: RedisDep) -> TodayOut:
     return await service.today(db, redis, user.id, user.time_zone, language)

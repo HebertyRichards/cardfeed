@@ -33,6 +33,7 @@ async function ReviewSection() {
       personalTag: allMessages.study.personalTag,
       registers: allMessages.study.registers,
       tutor: allMessages.study.tutor,
+      feed: allMessages.study.feed,
       review: allMessages.study.review,
       report: allMessages.study.report,
       errors: allMessages.study.errors,

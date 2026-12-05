@@ -178,6 +178,8 @@ A requirement says what the product does and how to check it, never how it is bu
     levels below the current one;
   - a card due on a local day appears from 00:00 of that day, not at the hour it was last seen;
   - `POST /srs/cards/{card_id}/review` with `again` makes the card due 10 minutes later;
+  - `GET /srs/{language}/today` returns `next_review_at`, the earliest time a studied card that is not due yet
+    becomes due (`null` when there is none), so an empty review queue can say when the next review arrives;
   - consecutive `good` answers make the card due 1 day, then 3 days later (at 00:00 local), then after an interval
     longer than the previous one;
   - reviewing a card that is not due answers `409 CARD_NOT_DUE`;

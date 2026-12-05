@@ -134,6 +134,21 @@ def test_again_brings_the_card_back_in_ten_minutes(api: TestClient, db_url: str,
     assert fronts(api.get(TODAY, headers=headers).json()["reviews"]) == ["A1-1"]
 
 
+def test_today_says_when_the_next_review_is_due(api: TestClient, db_url: str, clock: Clock) -> None:
+    """BR-003: an empty review queue still tells when the next studied card comes back."""
+    seed(db_url, Level.A1, 1)
+    headers = login(api)
+    body = api.get(TODAY, headers=headers).json()
+    assert body["next_review_at"] is None  # a new card is not a review
+    answer(api, headers, body["new"][0])
+    assert api.get(TODAY, headers=headers).json()["next_review_at"] == "2026-12-02T03:00:00Z"
+    clock.advance(days=1)
+    body = api.get(TODAY, headers=headers).json()
+    assert (fronts(body["reviews"]), body["next_review_at"]) == (["A1-1"], None)
+    answer(api, headers, body["reviews"][0], "again")
+    assert api.get(TODAY, headers=headers).json()["next_review_at"] == "2026-12-02T15:10:00Z"
+
+
 def test_card_not_due_is_refused(api: TestClient, db_url: str, clock: Clock) -> None:
     seed(db_url, Level.A1, 1)
     headers = login(api)

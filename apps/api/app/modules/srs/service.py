@@ -220,6 +220,14 @@ async def today(
     reviews_total = (
         await db.scalar(select(func.count()).where(*due, CardState.last_reviewed_at.is_not(None))) or 0
     )
+    next_review_at = await db.scalar(
+        select(func.min(CardState.due_at)).where(
+            CardState.user_id == user_id,
+            CardState.language == language,
+            CardState.due_at > now,
+            CardState.last_reviewed_at.is_not(None),
+        )
+    )
     cards = await _study_cards(db, user_id, new_refs + review_refs)
 
     def study(refs: list[Ref]) -> list[StudyCardOut]:
@@ -233,6 +241,7 @@ async def today(
         new=study(new_refs),
         reviews=study(review_refs),
         reviews_total=reviews_total,
+        next_review_at=next_review_at,
     )
 
 

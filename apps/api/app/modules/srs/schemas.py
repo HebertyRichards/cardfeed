@@ -27,6 +27,7 @@ class TodayOut(BaseModel):
     new: list[StudyCardOut]
     reviews: list[StudyCardOut]
     reviews_total: int
+    next_review_at: datetime | None
 
 
 class ReviewIn(BaseModel):

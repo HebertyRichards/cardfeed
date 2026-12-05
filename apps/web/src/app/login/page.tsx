@@ -8,7 +8,7 @@ import {
   parseLoginNotice,
 } from "@/lib/auth-errors";
 import { resolveSafeNextPath } from "@/lib/safe-redirect";
-import { hasSessionCookie } from "@/lib/session";
+import { hasActiveSession } from "@/lib/session";
 import { LoginPageClient } from "./LoginPageClient";
 
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export default async function LoginPage({
   const rawNext = Array.isArray(params.next) ? params.next[0] : params.next;
   const nextPath = resolveSafeNextPath(rawNext);
 
-  if (await hasSessionCookie()) {
+  if (await hasActiveSession()) {
     redirect(nextPath);
   }
 

@@ -105,7 +105,7 @@ export function AddWordForm({
           aria-expanded={false}
           disabled={disabled}
           onClick={() => setExpanded(true)}
-          className="inline-flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1 text-left text-sm font-medium text-card-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+          className="inline-flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1 text-left text-sm font-medium text-card-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
         >
           <BookmarkPlus
             className="size-4 shrink-0 text-primary"

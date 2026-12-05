@@ -138,7 +138,8 @@ test.describe("auth screens and CSRF protection", () => {
     expect(missingOriginResponse.status()).toBe(403);
   });
 
-  test("redirects /login and /signup to / when session cookie exists and shows sign-out button", async ({
+  // The API is down in e2e, so the session cookie cannot be confirmed: it must be treated as stale.
+  test("shows /login and /signup when the session cookie is stale instead of bouncing to /", async ({
     context,
     page,
   }) => {
@@ -152,11 +153,16 @@ test.describe("auth screens and CSRF protection", () => {
       },
     ]);
 
-    await page.goto("/login");
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("button", { name: "Sair" })).toBeVisible();
+    await page.goto("/login?next=/feed");
+    await expect(page).toHaveURL(/\/login\?next=%2Ffeed$|\/login\?next=\/feed$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Entrar na sua conta",
+    );
 
     await page.goto("/signup");
-    await expect(page).toHaveURL(/\/$/);
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Crie sua conta",
+    );
   });
 });

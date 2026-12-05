@@ -4,9 +4,7 @@ import { redirect } from "next/navigation";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { getAllServerMessages } from "@/i18n/messages";
-import { hasSessionCookie } from "@/lib/session";
-import { createTRPCContext } from "@/server/trpc/context";
-import { createCaller } from "@/server/trpc/root";
+import { hasActiveSession } from "@/lib/session";
 import { HomePageClient } from "./HomePageClient";
 import HomeLoading from "./HomeLoading";
 
@@ -18,21 +16,6 @@ export async function generateMetadata(): Promise<Metadata> {
     title: t("pageTitle"),
     description: t("description"),
   };
-}
-
-async function hasActiveSession(): Promise<boolean> {
-  if (!(await hasSessionCookie())) {
-    return false;
-  }
-
-  try {
-    const ctx = await createTRPCContext();
-    const caller = createCaller(ctx);
-    await caller.auth.me();
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 async function HomeLandingSection() {
