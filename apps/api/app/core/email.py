@@ -42,7 +42,7 @@ class Mailer:
         """Like `send`, telling a refusal of this message ("refused") from a provider that is not working
         ("failed"), so a job stops only for the second."""
         key, sender = self._settings.resend_api_key, self._settings.email_from
-        if key is None or not sender:
+        if key is None or not key.get_secret_value() or not sender:
             if self._settings.environment == "dev":
                 logger.info("email not sent (no provider) subject=%r\n%s", subject, text)
             else:

@@ -88,6 +88,26 @@ def test_unexpected_body_returns_none(body: dict[str, object]) -> None:
     assert result is None
 
 
+def test_reveals_bug_answer_cut_by_the_token_limit_is_unusable() -> None:
+    # A thinking model can spend the whole budget before answering; the text it returns is a fragment.
+    cut = {"finish_reason": "length", "message": {"role": "assistant", "content": "Hello sig"}}
+    result, _ = run([httpx.Response(200, json={"choices": [cut]})])
+    assert result is None
+
+
+def test_reveals_bug_gemini_thinks_away_the_whole_answer_budget() -> None:
+    # Gemini 3 always thinks and its thinking counts against max_tokens; above minimal effort the
+    # tutor's 400-token budget ends before the answer does.
+    _, seen = run([httpx.Response(200, json=ok_body())], ai_provider="google")
+    assert json.loads(seen[0].content)["reasoning_effort"] == "minimal"
+
+
+@pytest.mark.parametrize("provider", ["groq", "ollama"])
+def test_other_providers_get_no_reasoning_effort(provider: str) -> None:
+    _, seen = run([httpx.Response(200, json=ok_body())], ai_provider=provider)
+    assert "reasoning_effort" not in json.loads(seen[0].content)
+
+
 def usage_body(prompt: int, completion: int) -> dict[str, object]:
     return ok_body() | {"usage": {"prompt_tokens": prompt, "completion_tokens": completion}}
 

@@ -276,6 +276,8 @@ def test_mailer_tells_a_refused_message_from_a_broken_key(no_sleep: None) -> Non
 
 def test_mailer_without_a_key_sends_nothing() -> None:
     assert run_mailer([]) == []
+    # .env.example ships `RESEND_API_KEY=`, which loads as an empty secret, not None.
+    assert run_mailer([], resend_api_key="", email_from=SENDER["email_from"]) == []
 
 
 def test_mailer_gives_up_when_the_provider_never_answers(monkeypatch: pytest.MonkeyPatch) -> None:

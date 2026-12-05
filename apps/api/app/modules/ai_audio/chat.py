@@ -54,6 +54,11 @@ class ChatModel:
             "draft": draft if settings.llm_draft_model else main,
             "moderation": (None, None),
         }
+        # Gemini 3 always thinks and the thinking counts against max_tokens: on the tutor prompt "low" still
+        # spends ~380 of its 400 tokens thinking, "minimal" almost none. Groq takes it only on some models and
+        # Ollama not at all.
+        google = settings.ai_provider == "google"
+        self._extra: dict[str, str] = {"reasoning_effort": "minimal"} if google else {}
         self._breaker = CircuitBreaker()
         headers = {}
         if settings.llm_api_key is not None:
@@ -80,7 +85,7 @@ class ChatModel:
         return done
 
     async def _call(self, messages: list[ChatMessage], max_tokens: int, tier: Tier) -> Completion | None:
-        payload = {"model": self._models[tier], "messages": messages, "max_tokens": max_tokens}
+        payload = {"model": self._models[tier], "messages": messages, "max_tokens": max_tokens, **self._extra}
         for attempt in range(MAX_RETRIES + 1):
             try:
                 resp = await self._client.post(self._url, json=payload, headers=self._headers)
@@ -113,9 +118,14 @@ class ChatModel:
 
 def _extract_text(resp: httpx.Response) -> str | None:
     try:
-        content = resp.json()["choices"][0]["message"]["content"]
+        choice = resp.json()["choices"][0]
+        content = choice["message"]["content"]
     except ValueError, KeyError, IndexError, TypeError:
         logger.warning("ai chat returned an unexpected body")
+        return None
+    if choice.get("finish_reason") == "length":
+        # Cut by max_tokens (thinking models spend it before answering): a fragment, never shown or saved.
+        logger.warning("ai chat answer cut by the token limit")
         return None
     return content if isinstance(content, str) else None
 
