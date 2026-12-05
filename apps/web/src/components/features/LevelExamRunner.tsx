@@ -73,7 +73,7 @@ function renderPrompt(prompt: string, kind: QuestionKind) {
     part === "____" ? (
       <span
         key={index}
-        className="mx-1 inline-block rounded-md border-b-2 border-primary bg-accent/70 px-2 py-0.5 font-mono text-lg font-semibold text-accent-foreground align-baseline"
+        className="mx-1 inline-block rounded-md bg-accent px-2.5 py-0.5 font-mono text-lg font-semibold text-accent-foreground align-baseline"
       >
         ____
       </span>

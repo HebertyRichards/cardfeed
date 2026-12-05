@@ -103,6 +103,47 @@ export const WithAudio: Story = {
   },
 };
 
+const AUDIO_ASSET_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+export const LazyAudioTrigger: Story = {
+  args: {
+    card: {
+      ...SAMPLE_CARD,
+      example_audio_asset_id: AUDIO_ASSET_ID,
+    },
+    onRequestAudio: () => {},
+    onGrade: () => {},
+    onOpenTutor: () => {},
+    onReport: () => {},
+  },
+};
+
+export const LazyAudioLoading: Story = {
+  args: {
+    card: {
+      ...SAMPLE_CARD,
+      example_audio_asset_id: AUDIO_ASSET_ID,
+    },
+    audioState: { status: "loading" },
+    onRequestAudio: () => {},
+  },
+};
+
+export const LazyAudioError: Story = {
+  args: {
+    card: {
+      ...SAMPLE_CARD,
+      example_audio_asset_id: AUDIO_ASSET_ID,
+    },
+    audioState: {
+      status: "error",
+      error: "Áudio indisponível no momento. Tente novamente mais tarde.",
+    },
+    onRequestAudio: () => {},
+    onGrade: () => {},
+  },
+};
+
 export const QuietNotice: Story = {
   args: {
     notice: {

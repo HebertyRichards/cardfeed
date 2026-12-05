@@ -9,9 +9,11 @@ import {
   Eye,
   Flag,
   Info,
+  Loader2,
   MessageCircle,
   RefreshCw,
   RotateCcw,
+  Volume2,
   X,
 } from "lucide-react";
 import { useFormatter } from "next-intl";
@@ -21,6 +23,10 @@ import { Button } from "@/components/ui/button";
 import { HighlightedSentence } from "@/components/ui/HighlightedSentence";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  getCardCatalogAudioAssetId,
+  type CatalogAudioState,
+} from "@/lib/catalog-audio";
 import { cn } from "@/lib/utils";
 import type { Language } from "@/schema/curriculum";
 import type { DeckRegister } from "@/schema/decks";
@@ -51,6 +57,8 @@ const DEFAULT_LABELS = {
   errorTitle: "Não foi possível carregar suas revisões",
   retry: "Tentar novamente",
   audioCaption: "Áudio de catálogo",
+  playAudio: "Ouvir áudio",
+  retryAudio: "Tentar novamente",
   tutorAction: "Perguntar ao tutor",
   reportAction: "Reportar problema",
   reportedAction: "Problema reportado",
@@ -81,6 +89,8 @@ export function StoryReviewDeck({
   cards,
   language = "en-US",
   audioUrls,
+  audioStates,
+  onRequestAudio,
   loading = false,
   error = null,
   disabled = false,
@@ -99,8 +109,12 @@ export function StoryReviewDeck({
 }: {
   cards: readonly StudyCardOut[];
   language?: Language;
-  /** Optional map of card_id -> resolved audio URL. Missing entries hide the play button. */
+  /** Optional map of card_id -> resolved audio URL. Missing entries fall back to lazy audioStates. */
   audioUrls?: Readonly<Record<string, string | null | undefined>>;
+  /** Lazy catalog audio state map keyed by audio_asset_id (BR-007). */
+  audioStates?: Readonly<Record<string, CatalogAudioState>>;
+  /** Triggered when the learner presses play on a card with a catalog audio asset id. */
+  onRequestAudio?: (assetId: string, playerId: string) => void;
   loading?: boolean;
   error?: string | null;
   disabled?: boolean;
@@ -146,7 +160,19 @@ export function StoryReviewDeck({
 
   const currentCard = cards[currentIndex] ?? null;
   const audioId = currentCard ? `story-review:${currentCard.card_id}` : null;
-  const audioUrl = currentCard ? (audioUrls?.[currentCard.card_id] ?? null) : null;
+  const catalogAudioAssetId = currentCard
+    ? getCardCatalogAudioAssetId(currentCard)
+    : null;
+  const currentAudioState = catalogAudioAssetId
+    ? audioStates?.[catalogAudioAssetId]
+    : undefined;
+  const audioUrl = currentCard
+    ? (audioUrls?.[currentCard.card_id] ??
+      (currentAudioState?.status === "ready" ? currentAudioState.url : null))
+    : null;
+  const isAudioLoading = currentAudioState?.status === "loading";
+  const audioError =
+    currentAudioState?.status === "error" ? currentAudioState.error : null;
   const isCurrentReported = currentCard
     ? (reportedCardIds?.has(currentCard.card_id) ?? false)
     : false;
@@ -563,6 +589,50 @@ export function StoryReviewDeck({
                 labels={text.audio}
                 className="w-full text-left"
               />
+            ) : catalogAudioAssetId && onRequestAudio && audioId ? (
+              <div className="flex w-full flex-col items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="story-audio-button"
+                  disabled={disabled || submitting || isAudioLoading}
+                  aria-busy={isAudioLoading || undefined}
+                  onClick={() => onRequestAudio(catalogAudioAssetId, audioId)}
+                  className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border border-border bg-secondary/50 px-4 text-xs font-medium text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+                >
+                  {isAudioLoading ? (
+                    <Loader2
+                      className="size-4 shrink-0 animate-spin text-primary"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <Volume2
+                      className="size-4 shrink-0 text-primary"
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {isAudioLoading
+                      ? text.audio.loading
+                      : audioError
+                        ? text.retryAudio
+                        : text.playAudio}
+                  </span>
+                </button>
+
+                {audioError ? (
+                  <p
+                    role="alert"
+                    data-testid="story-audio-error"
+                    className="flex items-start gap-1.5 rounded-lg bg-danger-soft px-3 py-1.5 text-left text-xs font-medium text-danger-text"
+                  >
+                    <AlertCircle
+                      className="mt-0.5 size-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                    <span>{audioError}</span>
+                  </p>
+                ) : null}
+              </div>
             ) : null}
           </div>
 
@@ -591,12 +661,14 @@ export function StoryReviewDeck({
                 {currentCard.usage_note ? (
                   <aside
                     data-testid="usage-note"
-                    className="flex items-start gap-2 rounded-lg border border-warning/35 border-l-2 border-l-warning bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning-text"
+                    className="flex items-start gap-2.5 rounded-lg bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning-text"
                   >
-                    <Info
-                      className="mt-0.5 size-3.5 shrink-0"
+                    <span
                       aria-hidden="true"
-                    />
+                      className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning-text"
+                    >
+                      <Info className="size-3.5" />
+                    </span>
                     <div className="min-w-0 space-y-0.5">
                       <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider">
                         {text.usageNoteLabel}

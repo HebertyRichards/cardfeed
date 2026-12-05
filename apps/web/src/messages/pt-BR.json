@@ -423,13 +423,14 @@
       "deleting": "Removendo..."
     },
     "progress": {
-      "eyebrow": "Progresso de hoje",
+      "eyebrow": "Hoje",
       "newCardsLabel": "Novos cards",
       "reviewsLabel": "Revisões pendentes",
       "reviewsEmpty": "Em dia",
       "startReviews": "Abrir stories",
       "loading": "Carregando progresso diário...",
-      "retry": "Tentar novamente"
+      "retry": "Tentar novamente",
+      "audioResetsAtDate": "áudios em {date}"
     },
     "feed": {
       "pageTitle": "Feed diário",
@@ -437,6 +438,10 @@
       "subheading": "Até 5 novos cards por dia no seu nível atual.",
       "newCardBadge": "Novo card",
       "audioCaption": "Áudio de catálogo",
+      "playAudio": "Ouvir áudio",
+      "retryAudio": "Tentar novamente",
+      "moreActions": "Mais",
+      "moreActionsAria": "Mais ações do card",
       "gradeAgain": "De novo",
       "gradeGood": "Entendi",
       "submitting": "Salvando...",

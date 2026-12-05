@@ -423,13 +423,14 @@
       "deleting": "Deleting..."
     },
     "progress": {
-      "eyebrow": "Today's progress",
+      "eyebrow": "Today",
       "newCardsLabel": "New cards",
       "reviewsLabel": "Pending reviews",
       "reviewsEmpty": "All caught up",
       "startReviews": "Open stories",
       "loading": "Loading daily progress...",
-      "retry": "Try again"
+      "retry": "Try again",
+      "audioResetsAtDate": "audio on {date}"
     },
     "feed": {
       "pageTitle": "Daily feed",
@@ -437,6 +438,10 @@
       "subheading": "Up to 5 new cards a day at your current level.",
       "newCardBadge": "New card",
       "audioCaption": "Catalog audio",
+      "playAudio": "Play audio",
+      "retryAudio": "Try again",
+      "moreActions": "More",
+      "moreActionsAria": "More card actions",
       "gradeAgain": "Again",
       "gradeGood": "Got it",
       "submitting": "Saving...",

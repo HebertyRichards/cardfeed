@@ -237,10 +237,87 @@ describe("tRPC audio router", () => {
     });
   });
 
+  it("calls GET /audio/{audio_asset_id}, returns only url, and maps errors", async () => {
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            url: "https://storage.cardfeed.example/catalog/word.mp3?sig=1",
+            expires_at: "2026-12-01T16:00:00Z",
+            bucket: "strip-me",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        makeErrorResponse(503, "STORAGE_UNAVAILABLE", "unavailable"),
+      )
+      .mockResolvedValueOnce(makeErrorResponse(404, "NOT_FOUND", "not_found"))
+      .mockResolvedValueOnce(
+        makeErrorResponse(403, "ACCOUNT_PAUSED", "permission"),
+      );
+
+    const anonCtx = await createTRPCContext({
+      headers: new Headers({ origin: SITE_URL }),
+    });
+    await expect(
+      createCaller(anonCtx).audio.url({ audio_asset_id: ASSET_ID }),
+    ).rejects.toMatchObject({
+      code: "UNAUTHORIZED",
+      message: "UNAUTHORIZED",
+    });
+
+    const ctx = await createTRPCContext({
+      headers: makeAuthedHeaders({ "x-forwarded-for": "198.51.100.9" }),
+    });
+    const caller = createCaller(ctx);
+
+    const out = await caller.audio.url({ audio_asset_id: ASSET_ID });
+    expect(out).toEqual({
+      url: "https://storage.cardfeed.example/catalog/word.mp3?sig=1",
+    });
+    expect("expires_at" in out).toBe(false);
+    expect("bucket" in out).toBe(false);
+
+    const [url, init] = fetchSpy.mock.calls[0]!;
+    expect(url).toBe(`http://127.0.0.1:8000/audio/${ASSET_ID}`);
+    expect(init?.method).toBe("GET");
+    expect(init?.headers).toMatchObject({
+      Authorization: "Bearer valid-session-token",
+      "X-Client-IP": "198.51.100.9",
+    });
+
+    await expect(
+      caller.audio.url({ audio_asset_id: ASSET_ID }),
+    ).rejects.toMatchObject({
+      code: "SERVICE_UNAVAILABLE",
+      message: "STORAGE_UNAVAILABLE",
+    });
+
+    await expect(
+      caller.audio.url({ audio_asset_id: ASSET_ID }),
+    ).rejects.toMatchObject({
+      code: "NOT_FOUND",
+      message: "NOT_FOUND",
+    });
+
+    await expect(
+      caller.audio.url({ audio_asset_id: ASSET_ID }),
+    ).rejects.toMatchObject({
+      code: "FORBIDDEN",
+      message: "ACCOUNT_PAUSED",
+    });
+  });
+
   it("rejects invalid path parameters before calling FastAPI", async () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
     const ctx = await createTRPCContext({ headers: makeAuthedHeaders() });
     const caller = createCaller(ctx);
+
+    await expect(
+      caller.audio.url({ audio_asset_id: "../admin" }),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
 
     await expect(
       caller.audio.tutorReply({ message_id: "../admin" }),

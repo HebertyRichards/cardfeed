@@ -4,20 +4,19 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, CheckCircle2, RefreshCw, UserRound } from "lucide-react";
+import { AlertCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { useFormatter, useTranslations } from "next-intl";
 import { AddWordForm } from "@/components/features/AddWordForm";
-import { AiUsageBadge } from "@/components/features/AiUsageBadge";
 import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
-import { AudioQuotaBadge } from "@/components/features/AudioQuotaBadge";
 import { CardPost } from "@/components/features/CardPost";
 import { DailyProgressHeader } from "@/components/features/DailyProgressHeader";
 import { ReportCardDialog } from "@/components/features/ReportCardDialog";
+import { StudyNav } from "@/components/features/StudyNav";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
-import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiTime } from "@/i18n/format";
+import { getCardCatalogAudioAssetId } from "@/lib/catalog-audio";
 import {
   extractSafeFeedErrorCode,
   type FeedErrorCode,
@@ -26,6 +25,7 @@ import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
 } from "@/lib/srs-errors";
+import { useCatalogAudio } from "@/lib/use-catalog-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
@@ -39,8 +39,6 @@ export function FeedPageClient({ language }: { language: Language }) {
 
   const format = useFormatter();
   const localTimeZone = useLocalTimeZone();
-  const tApp = useTranslations("app");
-  const tNav = useTranslations("study.nav");
   const tStudy = useTranslations("study");
   const tRegisters = useTranslations("study.registers");
   const tUsage = useTranslations("study.usage");
@@ -103,6 +101,12 @@ export function FeedPageClient({ language }: { language: Language }) {
     useTutorAudio({
       redirectNext: "/feed",
       quota: audioQuotaQuery.data ?? null,
+      onAccountPaused: () => setPausedByMutation(true),
+    });
+
+  const { audioByAssetId: catalogAudioByAssetId, requestAudio } =
+    useCatalogAudio({
+      redirectNext: "/feed",
       onAccountPaused: () => setPausedByMutation(true),
     });
 
@@ -357,130 +361,62 @@ export function FeedPageClient({ language }: { language: Language }) {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
-          <Link
-            href="/"
-            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
-          >
-            {tApp("name")}
-          </Link>
+      <StudyNav active="feed" />
 
-          <nav
-            aria-label={tApp("name")}
-            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
-          >
-            <Link
-              href="/feed"
-              aria-current="page"
-              className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
-            >
-              {tNav("feed")}
-            </Link>
-            <Link
-              href="/review"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("review")}
-            </Link>
-            <Link
-              href="/words"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("words")}
-            </Link>
-            <Link
-              href="/decks"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("decks")}
-            </Link>
-            <Link
-              href="/exam"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("exam")}
-            </Link>
-            <Link
-              href="/account"
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              <UserRound className="size-4 sm:hidden" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
-            </Link>
-            <WhatsNewHeaderButton />
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
-        <div className="space-y-2.5">
-          <DailyProgressHeader
-            date={today?.date}
-            level={today?.level}
-            language={language}
-            releasedToday={today?.released_today ?? 0}
-            newLimit={today?.new_limit ?? 5}
-            reviewsTotal={today?.reviews_total ?? 0}
-            loading={todayQuery.isPending}
-            error={errorMessage}
-            onRetry={() => {
-              void todayQuery.refetch();
-            }}
-            labels={{
-              eyebrow: tProgress("eyebrow"),
-              newCardsLabel: tProgress("newCardsLabel"),
-              reviewsLabel: tProgress("reviewsLabel"),
-              reviewsEmpty: tProgress("reviewsEmpty"),
-              startReviews: tProgress("startReviews"),
-              loading: tProgress("loading"),
-              retry: tProgress("retry"),
-              levelPrefix: tUi("levelPrefix"),
-            }}
-          />
-
-          <AiUsageBadge
-            usage={usageQuery.data ?? null}
-            loading={usageQuery.isPending}
-            unavailable={usageQuery.isError}
-            labels={{
-              label: tUsage("label"),
-              loading: tUsage("loading"),
-              unavailable: tUsage("unavailable"),
-              formatChatLeft: (remaining, limit) =>
-                tUsage("chatLeft", { remaining, limit }),
-              formatWordsLeft: (remaining, limit) =>
-                tUsage("wordsLeft", { remaining, limit }),
-              formatResetsAt: (time) => tUsage("resetsAt", { time }),
-            }}
-          />
-
-          <AudioQuotaBadge
-            quota={audioQuotaQuery.data ?? null}
-            loading={audioQuotaQuery.isPending}
-            unavailable={audioQuotaQuery.isError}
-            labels={{
-              label: tAudioQuota("label"),
-              loading: tAudioQuota("loading"),
-              unavailable: tAudioQuota("unavailable"),
-              paused: tAudioQuota("paused"),
-              formatLeftDay: (remaining, limit) =>
-                tAudioQuota("leftDay", { remaining, limit }),
-              formatLeftWeek: (remaining, limit) =>
-                tAudioQuota("leftWeek", { remaining, limit }),
-              formatResetsAtTime: (time) =>
-                tAudioQuota("resetsAtTime", { time }),
-              formatResetsAtDate: (date) =>
-                tAudioQuota("resetsAtDate", { date }),
-              formatPromoCredits: (credits) =>
-                tAudioQuota("promoCredits", { credits }),
-              formatPromoExpires: (date) =>
-                tAudioQuota("promoExpires", { date }),
-            }}
-          />
-        </div>
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 pt-5 pb-24 md:pb-8">
+        <DailyProgressHeader
+          date={today?.date}
+          level={today?.level}
+          language={language}
+          releasedToday={today?.released_today ?? 0}
+          newLimit={today?.new_limit ?? 5}
+          reviewsTotal={today?.reviews_total ?? 0}
+          quotas={{
+            usage: usageQuery.data ?? null,
+            usageLoading: usageQuery.isPending,
+            usageUnavailable: usageQuery.isError,
+            audioQuota: audioQuotaQuery.data ?? null,
+            audioLoading: audioQuotaQuery.isPending,
+            audioUnavailable: audioQuotaQuery.isError,
+          }}
+          loading={todayQuery.isPending}
+          error={errorMessage}
+          onRetry={() => {
+            void todayQuery.refetch();
+          }}
+          labels={{
+            eyebrow: tProgress("eyebrow"),
+            newCardsLabel: tProgress("newCardsLabel"),
+            reviewsLabel: tProgress("reviewsLabel"),
+            reviewsEmpty: tProgress("reviewsEmpty"),
+            startReviews: tProgress("startReviews"),
+            loading: tProgress("loading"),
+            retry: tProgress("retry"),
+            levelPrefix: tUi("levelPrefix"),
+            usageUnavailable: tUsage("unavailable"),
+            audioUnavailable: tAudioQuota("unavailable"),
+            audioPaused: tAudioQuota("paused"),
+            formatChatLeft: (remaining, limit) =>
+              tUsage("chatLeft", { remaining, limit }),
+            formatWordsLeft: (remaining, limit) =>
+              tUsage("wordsLeft", { remaining, limit }),
+            formatAudioLeftDay: (remaining, limit) =>
+              tAudioQuota("leftDay", { remaining, limit }),
+            formatAudioLeftWeek: (remaining, limit) =>
+              tAudioQuota("leftWeek", { remaining, limit }),
+            formatResetsAtTime: (time) => tAudioQuota("resetsAtTime", { time }),
+            formatResetsAtDate: (date) => tAudioQuota("resetsAtDate", { date }),
+            formatAudioResetsAtDate: (date) =>
+              tProgress("audioResetsAtDate", { date }),
+            formatPromoCredits: (credits) =>
+              tAudioQuota("promoCredits", { credits }),
+            formatPromoExpires: (date) =>
+              tAudioQuota("promoExpires", { date }),
+          }}
+        />
 
         <AddWordForm
+          collapsible
           submitting={addWordMutation.isPending}
           error={addWordErrorCode ? formatAddWordError(addWordErrorCode) : null}
           showVerifyEmailLink={addWordErrorCode === "EMAIL_NOT_VERIFIED"}
@@ -502,18 +438,20 @@ export function FeedPageClient({ language }: { language: Language }) {
           }}
         />
 
-        <div className="space-y-1">
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground">
+        <div className="space-y-0.5">
+          <h1 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {tFeed("heading")}
           </h1>
-          <p className="text-sm text-muted-foreground">{tFeed("subheading")}</p>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            {tFeed("subheading")}
+          </p>
         </div>
 
         {todayQuery.isPending ? (
           <div
             aria-label={tFeed("loadingLabel")}
             aria-busy="true"
-            className="space-y-4"
+            className="space-y-3.5"
           >
             <CardPost loading />
             <CardPost loading />
@@ -571,16 +509,23 @@ export function FeedPageClient({ language }: { language: Language }) {
             ) : null}
           </section>
         ) : today ? (
-          <div className="space-y-4">
+          <div className="space-y-3.5">
             {today.new.map((card, index) => {
               const cardNotice = cardNotices[card.card_id];
+              const audioAssetId = getCardCatalogAudioAssetId(card);
+              const cardAudioState = audioAssetId
+                ? catalogAudioByAssetId[audioAssetId]
+                : undefined;
               return (
                 <CardPost
                   key={card.card_id}
                   card={card}
                   language={language}
                   positionLabel={`${format.number(index + 1)}/${format.number(today.new.length)}`}
-                  audioUrl={null}
+                  audioState={cardAudioState}
+                  onRequestAudio={(assetId, playerId) => {
+                    void requestAudio(assetId, playerId);
+                  }}
                   submitting={submittingCardId === card.card_id}
                   reported={reportedCardIds.has(card.card_id)}
                   reporting={reportingCardId === card.card_id}
@@ -617,6 +562,10 @@ export function FeedPageClient({ language }: { language: Language }) {
                     usageNoteLabel: tReveal("usageNoteLabel"),
                     loadingContent: tReveal("loading"),
                     audioCaption: tFeed("audioCaption"),
+                    playAudio: tFeed("playAudio"),
+                    retryAudio: tFeed("retryAudio"),
+                    moreActions: tFeed("moreActions"),
+                    moreActionsAria: tFeed("moreActionsAria"),
                     gradeAgain: tFeed("gradeAgain"),
                     gradeGood: tFeed("gradeGood"),
                     submitting: tFeed("submitting"),

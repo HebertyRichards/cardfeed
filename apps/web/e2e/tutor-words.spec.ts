@@ -335,10 +335,14 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       await expect(page.getByTestId("ai-usage-words")).toContainText("3");
       await expect(page.getByTestId("ai-usage-reset")).toBeVisible();
 
-      // Open the card's tutor drawer.
+      // Open the card's tutor drawer via the compact card actions menu.
+      const actionsToggle = page.getByTestId("card-actions-toggle").first();
+      const toggleBox = await actionsToggle.boundingBox();
+      expect(toggleBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await actionsToggle.click();
       const tutorTrigger = page.getByTestId("card-tutor-button").first();
       const triggerBox = await tutorTrigger.boundingBox();
-      expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(48);
+      expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(44);
       await tutorTrigger.click();
 
       const drawer = page.getByTestId("tutor-drawer");
@@ -392,7 +396,9 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       await page.keyboard.press("Escape");
       await expect(drawer).toHaveCount(0);
 
-      // Add a personal word from the feed.
+      // Add a personal word from the feed (expands from compact entry row).
+      await expect(page.getByTestId("add-word-input")).toHaveCount(0);
+      await page.getByTestId("add-word-toggle").click();
       const wordInput = page.getByTestId("add-word-input");
       const wordFontSize = await wordInput.evaluate(
         (el) => getComputedStyle(el).fontSize,
@@ -420,9 +426,11 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       await expect(
         personalFeedCard.getByTestId("card-personal-tag"),
       ).toHaveText("Pessoal");
+      await personalFeedCard.getByTestId("card-actions-toggle").click();
       await expect(
         personalFeedCard.getByTestId("card-report-button"),
       ).toHaveCount(0);
+      await page.keyboard.press("Escape");
       await assertNoHorizontalOverflow(page);
 
       // Navigate to /words, verify the saved card, then delete behind confirm dialog.
@@ -602,6 +610,7 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
     await expect(page.getByTestId("card-post")).toHaveCount(1);
 
     // 429 AI_LIMIT_REACHED and 403 EMAIL_NOT_VERIFIED link inside tutor drawer.
+    await page.getByTestId("card-actions-toggle").first().click();
     await page.getByTestId("card-tutor-button").click();
     const drawer = page.getByTestId("tutor-drawer");
     await drawer.getByTestId("tutor-message-input").fill("First question");
@@ -816,6 +825,7 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       await expect(page.getByTestId("audio-quota-reset")).toBeVisible();
 
       // Open tutor drawer and click Listen on the tutor reply.
+      await page.getByTestId("card-actions-toggle").first().click();
       await page.getByTestId("card-tutor-button").first().click();
       const drawer = page.getByTestId("tutor-drawer");
       await expect(drawer).toBeVisible();
@@ -981,6 +991,7 @@ test.describe("AI tutor drawer, usage badge, AI-down states and personal words",
       "0 de 10",
     );
 
+    await page.getByTestId("card-actions-toggle").first().click();
     await page.getByTestId("card-tutor-button").first().click();
     const drawer = page.getByTestId("tutor-drawer");
     await expect(drawer).toBeVisible();

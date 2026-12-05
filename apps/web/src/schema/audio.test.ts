@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  AudioUrlClientOutSchema,
+  AudioUrlInSchema,
+  AudioUrlOutSchema,
   CatalogFillInSchema,
   CatalogFillOutSchema,
   DynamicAudioOutSchema,
@@ -10,6 +13,37 @@ const MESSAGE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const ASSET_ID = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 
 describe("audio schemas", () => {
+  it("validates audio URL requests and strips expires_at from client output", () => {
+    expect(AudioUrlInSchema.safeParse({ audio_asset_id: ASSET_ID }).success).toBe(
+      true,
+    );
+    expect(
+      AudioUrlInSchema.safeParse({ audio_asset_id: "../admin" }).success,
+    ).toBe(false);
+    expect(
+      AudioUrlInSchema.safeParse({
+        audio_asset_id: ASSET_ID,
+        extra: true,
+      }).success,
+    ).toBe(false);
+
+    const apiOut = AudioUrlOutSchema.parse({
+      url: "https://storage.cardfeed.example/catalog/word.mp3?sig=1",
+      expires_at: "2026-12-01T16:00:00Z",
+      storage_key: "strip-me",
+    });
+    expect(apiOut).toEqual({
+      url: "https://storage.cardfeed.example/catalog/word.mp3?sig=1",
+      expires_at: "2026-12-01T16:00:00Z",
+    });
+
+    const clientOut = AudioUrlClientOutSchema.parse(apiOut);
+    expect(clientOut).toEqual({
+      url: "https://storage.cardfeed.example/catalog/word.mp3?sig=1",
+    });
+    expect("expires_at" in clientOut).toBe(false);
+  });
+
   it("enforces strict uuid validation for tutor audio requests", () => {
     expect(TutorAudioInSchema.safeParse({ message_id: MESSAGE_ID }).success).toBe(
       true,

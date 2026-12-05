@@ -313,8 +313,8 @@ test.describe("daily feed and story review flows", () => {
       await expect(secondPost.getByTestId("usage-note")).toHaveCount(0);
 
       // Report card 1 behind confirm dialog (no free-text field) -> 204 toast + disabled button + card stays
-      const firstReportBtn = firstPost.getByTestId("card-report-button");
-      await firstReportBtn.click();
+      await firstPost.getByTestId("card-actions-toggle").click();
+      await firstPost.getByTestId("card-report-button").click();
       const reportDialog = page.getByTestId("report-card-dialog");
       await expect(reportDialog).toBeVisible();
       await expect(reportDialog.getByRole("textbox")).toHaveCount(0);
@@ -324,12 +324,14 @@ test.describe("daily feed and story review flows", () => {
       await expect(page.getByTestId("toast")).toContainText(
         "Obrigado! Este card foi sinalizado para revisão.",
       );
-      await expect(firstReportBtn).toBeDisabled();
+      await firstPost.getByTestId("card-actions-toggle").click();
+      await expect(firstPost.getByTestId("card-report-button")).toBeDisabled();
+      await page.keyboard.press("Escape");
       await expect(firstPost).toBeVisible();
 
       // Report card 2 -> 429 explains daily report limit was reached
-      const secondReportBtn = secondPost.getByTestId("card-report-button");
-      await secondReportBtn.click();
+      await secondPost.getByTestId("card-actions-toggle").click();
+      await secondPost.getByTestId("card-report-button").click();
       await expect(reportDialog).toBeVisible();
       await reportDialog.getByTestId("report-confirm-button").click();
       await expect(
@@ -337,7 +339,9 @@ test.describe("daily feed and story review flows", () => {
       ).toContainText("limite diário");
       await reportDialog.getByRole("button", { name: "Cancelar" }).click();
       await expect(reportDialog).toHaveCount(0);
-      await expect(secondReportBtn).toBeEnabled();
+      await secondPost.getByTestId("card-actions-toggle").click();
+      await expect(secondPost.getByTestId("card-report-button")).toBeEnabled();
+      await page.keyboard.press("Escape");
 
       const feedHasOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,
@@ -541,4 +545,206 @@ test.describe("daily feed and story review flows", () => {
       .click();
     await expect(page.getByTestId("feed-empty")).toBeVisible();
   });
+
+  for (const viewport of VIEWPORTS) {
+    test(`renders accessible study navigation and lazy catalog audio (${viewport.name})`, async ({
+      context,
+      page,
+    }) => {
+      await page.setViewportSize({
+        width: viewport.width,
+        height: viewport.height,
+      });
+      await setSessionCookie(context);
+
+      const CATALOG_AUDIO_ID = "55555555-5555-4555-8555-555555555555";
+      const mockCatalogAudioUrl =
+        "https://audio.cardfeed.example/catalog/actually-example.wav";
+      let audioUrlCalls = 0;
+      let wavFetches = 0;
+
+      // Small valid 16-bit mono PCM WAV (~0.15s of silence) for Chromium playback.
+      const sampleRate = 8000;
+      const numSamples = 1200;
+      const dataSize = numSamples * 2;
+      const silentWav = Buffer.alloc(44 + dataSize);
+      silentWav.write("RIFF", 0);
+      silentWav.writeUInt32LE(36 + dataSize, 4);
+      silentWav.write("WAVE", 8);
+      silentWav.write("fmt ", 12);
+      silentWav.writeUInt32LE(16, 16);
+      silentWav.writeUInt16LE(1, 20);
+      silentWav.writeUInt16LE(1, 22);
+      silentWav.writeUInt32LE(sampleRate, 24);
+      silentWav.writeUInt32LE(sampleRate * 2, 28);
+      silentWav.writeUInt16LE(2, 32);
+      silentWav.writeUInt16LE(16, 34);
+      silentWav.write("data", 36);
+      silentWav.writeUInt32LE(dataSize, 40);
+
+      await page.route(mockCatalogAudioUrl, async (route) => {
+        wavFetches += 1;
+        await route.fulfill({
+          status: 200,
+          contentType: "audio/wav",
+          headers: {
+            "Accept-Ranges": "bytes",
+            "Content-Length": String(silentWav.length),
+          },
+          body: silentWav,
+        });
+      });
+
+      const queueWithCatalogAudio = {
+        ...SAMPLE_TODAY_QUEUE,
+        new: [
+          {
+            ...SAMPLE_TODAY_QUEUE.new[0]!,
+            audio_asset_id: "66666666-6666-4666-8666-666666666666",
+            example_audio_asset_id: CATALOG_AUDIO_ID,
+          },
+          {
+            ...SAMPLE_TODAY_QUEUE.new[1]!,
+            audio_asset_id: null,
+            example_audio_asset_id: null,
+          },
+        ],
+      };
+
+      await page.route("**/api/trpc/**", async (route) => {
+        const url = route.request().url();
+        const procedures = getTrpcProcedures(url);
+
+        if (route.request().method() === "GET" && procedures.length > 0) {
+          let sawAudioError = false;
+          const items = procedures.map((proc) => {
+            if (proc === "srs.today") {
+              return { result: { data: queueWithCatalogAudio } };
+            }
+            if (proc === "feed.usage") {
+              return { result: { data: SAMPLE_USAGE } };
+            }
+            if (proc === "quota.audio") {
+              return { result: { data: SAMPLE_AUDIO_QUOTA } };
+            }
+            if (proc === "changelog.list") {
+              return { result: { data: { entries: [] } } };
+            }
+            if (proc === "audio.url") {
+              audioUrlCalls += 1;
+              if (audioUrlCalls === 1) {
+                sawAudioError = true;
+                return {
+                  error: {
+                    message: "STORAGE_UNAVAILABLE",
+                    code: -32000,
+                    data: {
+                      code: "SERVICE_UNAVAILABLE",
+                      httpStatus: 503,
+                      path: "audio.url",
+                    },
+                  },
+                };
+              }
+              return { result: { data: { url: mockCatalogAudioUrl } } };
+            }
+            return { result: { data: null } };
+          });
+
+          await route.fulfill({
+            status: sawAudioError && procedures.length === 1 ? 503 : 200,
+            contentType: "application/json",
+            body: JSON.stringify(items),
+          });
+          return;
+        }
+
+        await route.continue();
+      });
+
+      const response = await page.goto("/feed");
+      expect(response?.status()).toBe(200);
+      assertSecurityHeaders(response);
+
+      const mobileNav = page.getByTestId("mobile-bottom-nav");
+      const desktopNav = page.getByTestId("desktop-top-nav");
+
+      if (viewport.width < 768) {
+        await expect(mobileNav).toBeVisible();
+        await expect(desktopNav).toBeHidden();
+
+        const tabs = mobileNav.locator("a");
+        await expect(tabs).toHaveCount(5);
+        await expect(mobileNav.locator('a[aria-current="page"]')).toHaveText(
+          "Feed",
+        );
+
+        for (let i = 0; i < 5; i += 1) {
+          const box = await tabs.nth(i).boundingBox();
+          expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+        }
+
+        // Fixed bottom bar must not overlap the bottom-most card after scrolling down.
+        await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+        const navBox = await mobileNav.boundingBox();
+        const lastCardBox = await page
+          .getByTestId("card-post")
+          .last()
+          .boundingBox();
+        expect(navBox).not.toBeNull();
+        expect(lastCardBox).not.toBeNull();
+        expect(lastCardBox!.y + lastCardBox!.height).toBeLessThanOrEqual(
+          navBox!.y + 2,
+        );
+      } else {
+        await expect(desktopNav).toBeVisible();
+        await expect(mobileNav).toBeHidden();
+        await expect(desktopNav.locator('a[aria-current="page"]')).toHaveText(
+          "Feed",
+        );
+      }
+
+      // Catalog audio must be fetched lazily: zero audio.url calls on initial load.
+      expect(audioUrlCalls).toBe(0);
+
+      const firstPost = page.getByTestId("card-post").nth(0);
+      const secondPost = page.getByTestId("card-post").nth(1);
+      const playButton = firstPost.getByTestId("card-audio-button");
+
+      await expect(playButton).toBeVisible();
+      await expect(secondPost.getByTestId("card-audio-button")).toHaveCount(0);
+
+      const playBox = await playButton.boundingBox();
+      expect(playBox?.height ?? 0).toBeGreaterThanOrEqual(44);
+
+      // First click hits 503 STORAGE_UNAVAILABLE -> shows short message and card remains usable.
+      await playButton.click();
+      await expect(firstPost.getByTestId("card-audio-error")).toBeVisible();
+      await firstPost
+        .getByRole("button", { name: "Mostrar tradução" })
+        .click();
+      await expect(firstPost).toContainText("na verdade");
+
+      // Retry succeeds lazily and mounts playable <audio> for the mocked catalog asset.
+      await playButton.click();
+      const audioEl = firstPost.locator("audio");
+      await expect(audioEl).toHaveAttribute("src", mockCatalogAudioUrl);
+      await expect.poll(() => audioUrlCalls).toBe(2);
+      await expect.poll(() => wavFetches).toBeGreaterThanOrEqual(1);
+      await expect
+        .poll(async () =>
+          audioEl.evaluate((el: HTMLAudioElement) => ({
+            loaded: el.readyState >= 1,
+            hasDuration: Number.isFinite(el.duration) && el.duration > 0,
+            hasError: el.error !== null,
+          })),
+        )
+        .toEqual({ loaded: true, hasDuration: true, hasError: false });
+
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth,
+      );
+      expect(hasOverflow).toBe(false);
+    });
+  }
 });

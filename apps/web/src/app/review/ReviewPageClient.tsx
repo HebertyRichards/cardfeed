@@ -21,6 +21,7 @@ import {
   extractSafeSrsErrorCode,
   type SrsErrorCode,
 } from "@/lib/srs-errors";
+import { useCatalogAudio } from "@/lib/use-catalog-audio";
 import { useLocalTimeZone } from "@/lib/use-local-time-zone";
 import { useTutorAudio } from "@/lib/use-tutor-audio";
 import type { Language } from "@/schema/curriculum";
@@ -37,6 +38,7 @@ export function ReviewPageClient({ language }: { language: Language }) {
   const tStudy = useTranslations("study");
   const tRegisters = useTranslations("study.registers");
   const tTutor = useTranslations("study.tutor");
+  const tFeed = useTranslations("study.feed");
   const tReview = useTranslations("study.review");
   const tReport = useTranslations("study.report");
   const tErrors = useTranslations("study.errors");
@@ -95,6 +97,12 @@ export function ReviewPageClient({ language }: { language: Language }) {
     useTutorAudio({
       redirectNext: "/review",
       quota: audioQuotaQuery.data ?? null,
+      onAccountPaused: () => setPausedByMutation(true),
+    });
+
+  const { audioByAssetId: catalogAudioByAssetId, requestAudio } =
+    useCatalogAudio({
+      redirectNext: "/review",
       onAccountPaused: () => setPausedByMutation(true),
     });
 
@@ -283,6 +291,10 @@ export function ReviewPageClient({ language }: { language: Language }) {
         key={deckKey}
         cards={cards}
         language={language}
+        audioStates={catalogAudioByAssetId}
+        onRequestAudio={(assetId, playerId) => {
+          void requestAudio(assetId, playerId);
+        }}
         loading={todayQuery.isPending || refreshingAfterDeck}
         error={errorMessage}
         shortcutsDisabled={
@@ -327,6 +339,8 @@ export function ReviewPageClient({ language }: { language: Language }) {
           errorTitle: tReview("errorTitle"),
           retry: tReview("retry"),
           audioCaption: tReview("audioCaption"),
+          playAudio: tFeed("playAudio"),
+          retryAudio: tFeed("retryAudio"),
           tutorAction: tTutor("openAction"),
           reportAction: tReport("action"),
           reportedAction: tReport("reported"),

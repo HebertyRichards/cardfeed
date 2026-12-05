@@ -283,6 +283,9 @@ test.describe("admin console and learner what's new", () => {
           if (proc === "admin.actions") {
             return { actions: [] };
           }
+          if (proc === "health.ready") {
+            return { state: "ready", checks: { database: "ok", redis: "ok" } };
+          }
           return {};
         });
 
@@ -465,6 +468,9 @@ test.describe("admin console and learner what's new", () => {
               promo_expires_at: null,
             };
           }
+          if (proc === "health.ready") {
+            return { state: "ready", checks: { database: "ok", redis: "ok" } };
+          }
           return {};
         });
 
@@ -625,6 +631,9 @@ test.describe("admin console and learner what's new", () => {
           }
           if (proc === "admin.actions") {
             return { actions: actionLog };
+          }
+          if (proc === "health.ready") {
+            return { state: "ready", checks: { database: "ok", redis: "ok" } };
           }
           return {};
         });
@@ -843,6 +852,9 @@ test.describe("admin console and learner what's new", () => {
           }
           if (proc === "admin.actions") {
             return { actions: actionLog };
+          }
+          if (proc === "health.ready") {
+            return { state: "ready", checks: { database: "ok", redis: "ok" } };
           }
           return {};
         });

@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowRight, BookmarkPlus } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  BookmarkPlus,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -29,6 +35,8 @@ export function AddWordForm({
   showVerifyEmailLink = false,
   verifyEmailHref = "/account",
   viewAllHref = null,
+  collapsible = false,
+  defaultExpanded = false,
   disabled = false,
   initialWord = "",
   onAdd,
@@ -41,6 +49,8 @@ export function AddWordForm({
   showVerifyEmailLink?: boolean;
   verifyEmailHref?: string;
   viewAllHref?: string | null;
+  collapsible?: boolean;
+  defaultExpanded?: boolean;
   disabled?: boolean;
   initialWord?: string;
   /** Returns true when saved and input should clear; false keeps the word in the input. */
@@ -52,6 +62,7 @@ export function AddWordForm({
   const text = { ...DEFAULT_LABELS, ...labels };
   const [word, setWord] = useState(initialWord);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(defaultExpanded);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -75,6 +86,51 @@ export function AddWordForm({
   }
 
   const displayedError = localError ?? error;
+  const isOpen = !collapsible || expanded || Boolean(displayedError);
+
+  if (!isOpen) {
+    return (
+      <section
+        aria-label={text.title}
+        data-testid="add-word-form"
+        className={cn(
+          "flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-1.5 shadow-xs",
+          disabled && "opacity-60",
+          className,
+        )}
+      >
+        <button
+          type="button"
+          data-testid="add-word-toggle"
+          aria-expanded={false}
+          disabled={disabled}
+          onClick={() => setExpanded(true)}
+          className="inline-flex min-h-11 flex-1 cursor-pointer items-center gap-2 rounded-lg px-1 text-left text-sm font-medium text-card-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50"
+        >
+          <BookmarkPlus
+            className="size-4 shrink-0 text-primary"
+            aria-hidden="true"
+          />
+          <span className="truncate">{text.title}</span>
+          <ChevronDown
+            className="size-4 shrink-0 text-muted-foreground"
+            aria-hidden="true"
+          />
+        </button>
+
+        {viewAllHref ? (
+          <Link
+            href={viewAllHref}
+            data-testid="add-word-view-all"
+            className="inline-flex min-h-11 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <span>{text.viewAllLink}</span>
+            <ArrowRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        ) : null}
+      </section>
+    );
+  }
 
   return (
     <section
@@ -87,21 +143,46 @@ export function AddWordForm({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <BookmarkPlus
-            className="size-4 shrink-0 text-primary"
-            aria-hidden="true"
-          />
-          <h2 className="text-sm font-semibold text-card-foreground">
-            {text.title}
-          </h2>
-        </div>
+        {collapsible ? (
+          <button
+            type="button"
+            data-testid="add-word-toggle"
+            aria-expanded={true}
+            disabled={disabled}
+            onClick={() => {
+              setExpanded(false);
+              setLocalError(null);
+              if (error && onClearError) onClearError();
+            }}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-1 text-left text-sm font-semibold text-card-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <BookmarkPlus
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <span>{text.title}</span>
+            <ChevronUp
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
+          </button>
+        ) : (
+          <div className="flex items-center gap-2">
+            <BookmarkPlus
+              className="size-4 shrink-0 text-primary"
+              aria-hidden="true"
+            />
+            <h2 className="text-sm font-semibold text-card-foreground">
+              {text.title}
+            </h2>
+          </div>
+        )}
 
         {viewAllHref ? (
           <Link
             href={viewAllHref}
             data-testid="add-word-view-all"
-            className="inline-flex min-h-12 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="inline-flex min-h-11 items-center gap-1 rounded-md px-2 text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span>{text.viewAllLink}</span>
             <ArrowRight className="size-3.5" aria-hidden="true" />
@@ -171,7 +252,7 @@ export function AddWordForm({
             <Link
               href={verifyEmailHref}
               data-testid="add-word-verify-email-link"
-              className="inline-flex min-h-12 items-center self-start rounded-md border border-destructive/30 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="inline-flex min-h-11 items-center self-start rounded-md border border-destructive/30 bg-card px-3 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {text.verifyEmailLink}
             </Link>

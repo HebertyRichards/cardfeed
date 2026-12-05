@@ -22,6 +22,13 @@ type Story = StoryObj<typeof meta>;
 
 export const Default: Story = {};
 
+export const Collapsed: Story = {
+  args: {
+    collapsible: true,
+    defaultExpanded: false,
+  },
+};
+
 export const Submitting: Story = {
   args: {
     submitting: true,

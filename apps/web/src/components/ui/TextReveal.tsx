@@ -111,9 +111,14 @@ export function TextReveal({
           {usageNote ? (
             <aside
               data-testid="usage-note"
-              className="flex items-start gap-2 rounded-md border border-warning/35 border-l-2 border-l-warning bg-warning-soft px-3 py-2 text-xs leading-relaxed text-warning-text"
+              className="flex items-start gap-2.5 rounded-lg bg-warning-soft px-3 py-2.5 text-xs leading-relaxed text-warning-text"
             >
-              <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+              <span
+                aria-hidden="true"
+                className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-warning/15 text-warning-text"
+              >
+                <Info className="size-3.5" />
+              </span>
               <div className="min-w-0 space-y-0.5">
                 <p className="font-mono text-[0.65rem] font-semibold uppercase tracking-wider">
                   {usageNoteLabel}

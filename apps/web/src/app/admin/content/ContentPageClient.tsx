@@ -4,6 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
+  AudioWaveform,
   CheckCircle2,
   Flag,
   Globe,
@@ -173,6 +174,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const [audioStoppedByUser, setAudioStoppedByUser] = useState(false);
   const [audioStalled, setAudioStalled] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [showCatalogAudioInCards, setShowCatalogAudioInCards] = useState(false);
   const audioRunningRef = useRef(false);
 
   useEffect(() => {
@@ -648,6 +650,46 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
   const cards = cardsQuery.data?.cards ?? [];
   const isFlaggedQueueActive = flagFilter === "flagged";
 
+  const catalogAudioPanel = (
+    <AdminCatalogAudioPanel
+      languages={targetLanguages}
+      language={effectiveAudioLanguage ?? ""}
+      batchLanguage={audioBatchLanguage}
+      level={audioLevel}
+      disabled={effectiveAudioLanguage === null}
+      running={audioRunning}
+      stopping={audioStopping}
+      totalFilled={audioTotalFilled}
+      remaining={audioRemaining}
+      completed={audioCompleted}
+      stoppedByUser={audioStoppedByUser}
+      stalled={audioStalled}
+      error={audioError}
+      onLanguageChange={(next) => {
+        setAudioLanguage(next);
+        setAudioBatchLanguage(null);
+        setAudioError(null);
+        setAudioRemaining(null);
+        setAudioTotalFilled(0);
+        setAudioCompleted(false);
+        setAudioStoppedByUser(false);
+        setAudioStalled(false);
+      }}
+      onLevelChange={(next) => {
+        setAudioLevel(next);
+        setAudioBatchLanguage(null);
+        setAudioError(null);
+        setAudioRemaining(null);
+        setAudioTotalFilled(0);
+        setAudioCompleted(false);
+        setAudioStoppedByUser(false);
+        setAudioStalled(false);
+      }}
+      onStart={() => void handleStartCatalogAudio()}
+      onStop={handleStopCatalogAudio}
+    />
+  );
+
   return (
     <div className="min-h-dvh bg-background">
       <AdminShellHeader activeSection="content" adminEmail={adminEmail} />
@@ -801,6 +843,28 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 <div className="flex flex-wrap gap-2">
                   <Button
                     type="button"
+                    variant={showCatalogAudioInCards ? "default" : "outline"}
+                    disabled={effectiveAudioLanguage === null}
+                    aria-expanded={showCatalogAudioInCards}
+                    data-testid="toggle-catalog-audio-panel"
+                    onClick={() => {
+                      setShowCatalogAudioInCards((prev) => {
+                        const next = !prev;
+                        if (next && !audioRunning && effectiveLanguage) {
+                          setAudioLanguage(effectiveLanguage);
+                          setAudioLevel(selectedLevel);
+                        }
+                        return next;
+                      });
+                    }}
+                    className="min-h-12"
+                  >
+                    <AudioWaveform className="size-4" aria-hidden="true" />
+                    <span>{t("catalogAudio.title")}</span>
+                  </Button>
+
+                  <Button
+                    type="button"
                     variant="outline"
                     disabled={!hasCardsLanguages}
                     data-testid="add-card-button"
@@ -830,6 +894,8 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
                 </div>
               </div>
             </div>
+
+            {showCatalogAudioInCards ? catalogAudioPanel : null}
 
             {languagesQuery.isPending || (hasCardsLanguages && cardsQuery.isPending) ? (
               <div
@@ -1168,45 +1234,7 @@ export function ContentPageClient({ adminEmail }: { adminEmail: string }) {
               </div>
             </section>
 
-            <div className="lg:col-span-2">
-              <AdminCatalogAudioPanel
-                languages={targetLanguages}
-                language={effectiveAudioLanguage ?? ""}
-                batchLanguage={audioBatchLanguage}
-                level={audioLevel}
-                disabled={effectiveAudioLanguage === null}
-                running={audioRunning}
-                stopping={audioStopping}
-                totalFilled={audioTotalFilled}
-                remaining={audioRemaining}
-                completed={audioCompleted}
-                stoppedByUser={audioStoppedByUser}
-                stalled={audioStalled}
-                error={audioError}
-                onLanguageChange={(next) => {
-                  setAudioLanguage(next);
-                  setAudioBatchLanguage(null);
-                  setAudioError(null);
-                  setAudioRemaining(null);
-                  setAudioTotalFilled(0);
-                  setAudioCompleted(false);
-                  setAudioStoppedByUser(false);
-                  setAudioStalled(false);
-                }}
-                onLevelChange={(next) => {
-                  setAudioLevel(next);
-                  setAudioBatchLanguage(null);
-                  setAudioError(null);
-                  setAudioRemaining(null);
-                  setAudioTotalFilled(0);
-                  setAudioCompleted(false);
-                  setAudioStoppedByUser(false);
-                  setAudioStalled(false);
-                }}
-                onStart={() => void handleStartCatalogAudio()}
-                onStop={handleStopCatalogAudio}
-              />
-            </div>
+            <div className="lg:col-span-2">{catalogAudioPanel}</div>
           </TabsContent>
 
           <TabsContent value="languages" className="grid gap-5 lg:grid-cols-2">

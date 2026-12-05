@@ -64,6 +64,38 @@ export const WithAudio: Story = {
   },
 };
 
+const STORY_AUDIO_ASSET_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+export const LazyAudioTrigger: Story = {
+  args: {
+    cards: [
+      {
+        ...SAMPLE_CARDS[0]!,
+        example_audio_asset_id: STORY_AUDIO_ASSET_ID,
+      },
+    ],
+    onRequestAudio: () => {},
+  },
+};
+
+export const LazyAudioError: Story = {
+  args: {
+    cards: [
+      {
+        ...SAMPLE_CARDS[0]!,
+        example_audio_asset_id: STORY_AUDIO_ASSET_ID,
+      },
+    ],
+    audioStates: {
+      [STORY_AUDIO_ASSET_ID]: {
+        status: "error",
+        error: "Áudio indisponível no momento. Tente novamente mais tarde.",
+      },
+    },
+    onRequestAudio: () => {},
+  },
+};
+
 export const ReportedCard: Story = {
   args: {
     reportedCardIds: new Set(["11111111-1111-4111-8111-111111111111"]),
