@@ -32,6 +32,7 @@ async function AdminConsoleSection({
 
   const clientMessages = {
     app: { name: allMessages.app.name },
+    health: allMessages.health,
     admin: {
       nav: allMessages.admin.nav,
       console: allMessages.admin.console,

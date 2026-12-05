@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { JetBrains_Mono, Newsreader, Plus_Jakarta_Sans } from "next/font/google";
+import {
+  Bricolage_Grotesque,
+  DM_Sans,
+  JetBrains_Mono,
+} from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
 import { LanguageSwitcher } from "@/components/features/LanguageSwitcher";
@@ -8,13 +12,13 @@ import { getSiteUrl } from "@/lib/site-url";
 import { TRPCReactProvider } from "@/server/trpc/client";
 import "./globals.css";
 
-const sansFont = Plus_Jakarta_Sans({
+const sansFont = DM_Sans({
   subsets: ["latin"],
   variable: "--font-sans-loaded",
   display: "swap",
 });
 
-const displayFont = Newsreader({
+const displayFont = Bricolage_Grotesque({
   subsets: ["latin"],
   variable: "--font-display-loaded",
   display: "swap",

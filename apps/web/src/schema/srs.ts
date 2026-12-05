@@ -17,6 +17,8 @@ export const StudyCardOutSchema = z.object({
   example: z.string(),
   example_back: z.string(),
   usage_note: z.string().nullable(),
+  audio_asset_id: z.uuid().nullable().optional(),
+  example_audio_asset_id: z.uuid().nullable().optional(),
   register: DeckRegisterSchema.nullable().optional(),
 });
 export type StudyCardOut = z.infer<typeof StudyCardOutSchema>;

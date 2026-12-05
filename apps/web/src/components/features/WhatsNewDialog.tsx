@@ -49,19 +49,20 @@ export function WhatsNewDialog({
           type="button"
           disabled={disabled}
           data-testid="whats-new-button"
+          title={hasUnread ? t("unreadAria") : t("buttonLabel")}
           aria-label={hasUnread ? t("unreadAria") : t("buttonLabel")}
           className={cn(
-            "relative inline-flex min-h-12 min-w-12 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 sm:px-3",
+            "relative inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
             className,
           )}
         >
           <Megaphone className="size-4 shrink-0" aria-hidden="true" />
-          <span className="sr-only sm:not-sr-only">{t("buttonLabel")}</span>
+          <span>{t("buttonLabel")}</span>
           {hasUnread ? (
             <span
               data-testid="whats-new-dot"
               aria-hidden="true"
-              className="absolute top-2.5 right-2.5 size-2 rounded-full bg-primary ring-2 ring-background sm:static sm:ring-0"
+              className="size-2 shrink-0 rounded-full bg-primary"
             />
           ) : null}
         </button>

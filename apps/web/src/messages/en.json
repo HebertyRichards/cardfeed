@@ -5,6 +5,22 @@
     "titleTemplate": "%s | cardfeed",
     "description": "Spaced repetition with cards as feed posts, reviews as stories, and CEFR level exams."
   },
+  "home": {
+    "pageTitle": "Languages at the pace of your feed",
+    "description": "A feed of language cards with spaced review, an AI tutor, and audio.",
+    "heading": "Learn languages at the pace of your feed",
+    "subheading": "A feed of language cards with spaced review, an AI tutor, and audio.",
+    "signIn": "Sign in",
+    "signUp": "Create account",
+    "points": {
+      "feedTitle": "Cards as posts",
+      "feedDescription": "New words in real sentences matched to your level.",
+      "reviewTitle": "Spaced review",
+      "reviewDescription": "Short stories timed to lock vocabulary in.",
+      "tutorTitle": "AI tutor and audio",
+      "tutorDescription": "Hear pronunciation and ask questions right on the card."
+    }
+  },
   "health": {
     "pageTitle": "Service status",
     "heading": "Service status",
@@ -316,6 +332,7 @@
   },
   "study": {
     "nav": {
+      "primaryLabel": "Main navigation",
       "feed": "Feed",
       "review": "Reviews",
       "words": "Words",

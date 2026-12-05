@@ -39,7 +39,7 @@ const SAMPLE_USAGE = {
 
 const LOCALE_EXPECTATIONS = {
   "pt-BR": {
-    homeHeading: "Status do serviço",
+    homeHeading: "Aprenda idiomas no ritmo do seu feed",
     loginHeading: "Entrar na sua conta",
     signupHeading: "Crie sua conta",
     verifyHeading: "Confirmação de e-mail",
@@ -49,7 +49,7 @@ const LOCALE_EXPECTATIONS = {
     notFoundHeading: "Página não encontrada",
   },
   en: {
-    homeHeading: "Service status",
+    homeHeading: "Learn languages at the pace of your feed",
     loginHeading: "Sign in to your account",
     signupHeading: "Create your account",
     verifyHeading: "Email verification",
@@ -59,7 +59,7 @@ const LOCALE_EXPECTATIONS = {
     notFoundHeading: "Page not found",
   },
   es: {
-    homeHeading: "Estado del servicio",
+    homeHeading: "Aprende idiomas al ritmo de tu feed",
     loginHeading: "Inicia sesión en tu cuenta",
     signupHeading: "Crea tu cuenta",
     verifyHeading: "Confirmación de correo electrónico",

@@ -13,6 +13,20 @@ const HttpUrlSchema = z.url().refine(
   { message: "Audio URL must use http or https" },
 );
 
+export const AudioUrlInSchema = z.strictObject({
+  audio_asset_id: z.uuid(),
+});
+export type AudioUrlIn = z.infer<typeof AudioUrlInSchema>;
+
+export const AudioUrlOutSchema = z.object({
+  url: HttpUrlSchema,
+  expires_at: z.iso.datetime({ offset: true }),
+});
+export type AudioUrlOut = z.infer<typeof AudioUrlOutSchema>;
+
+export const AudioUrlClientOutSchema = AudioUrlOutSchema.pick({ url: true });
+export type AudioUrlClientOut = z.infer<typeof AudioUrlClientOutSchema>;
+
 export const TutorAudioInSchema = z.strictObject({
   message_id: z.uuid(),
 });

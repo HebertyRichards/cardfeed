@@ -5,6 +5,22 @@
     "titleTemplate": "%s | cardfeed",
     "description": "Repetición espaciada con cards en formato de feed, repasos en stories y examen de nivel MCER."
   },
+  "home": {
+    "pageTitle": "Idiomas al ritmo de tu feed",
+    "description": "Un feed de cards de idioma con repaso espaciado, tutor de IA y audio.",
+    "heading": "Aprende idiomas al ritmo de tu feed",
+    "subheading": "Un feed de cards de idioma con repaso espaciado, tutor de IA y audio.",
+    "signIn": "Iniciar sesión",
+    "signUp": "Crear cuenta",
+    "points": {
+      "feedTitle": "Cards como publicaciones",
+      "feedDescription": "Palabras nuevas en frases reales ajustadas a tu nivel.",
+      "reviewTitle": "Repaso espaciado",
+      "reviewDescription": "Stories cortos en el momento justo para fijar vocabulario.",
+      "tutorTitle": "Tutor de IA y audio",
+      "tutorDescription": "Escucha la pronunciación y resuelve dudas en el card."
+    }
+  },
   "health": {
     "pageTitle": "Estado del servicio",
     "heading": "Estado del servicio",
@@ -316,6 +332,7 @@
   },
   "study": {
     "nav": {
+      "primaryLabel": "Navegación principal",
       "feed": "Feed",
       "review": "Repasos",
       "words": "Palabras",

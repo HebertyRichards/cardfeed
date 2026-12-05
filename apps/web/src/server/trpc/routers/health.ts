@@ -4,10 +4,10 @@ import {
   HealthReadyInputSchema,
   HealthReadyOutputSchema,
 } from "@/schema/health";
-import { createTRPCRouter, publicProcedure } from "../init";
+import { adminProcedure, createTRPCRouter } from "../init";
 
 export const healthRouter = createTRPCRouter({
-  ready: publicProcedure
+  ready: adminProcedure
     .input(HealthReadyInputSchema)
     .output(HealthReadyOutputSchema)
     .query(async ({ ctx }) => {

@@ -4,7 +4,7 @@ import { TRPCError } from "@trpc/server";
 import { resolveSafeTimeZone } from "@/i18n/format";
 import { apiRequest } from "@/lib/api";
 import { hasSessionCookie } from "@/lib/session";
-import { UserOutSchema } from "@/schema/auth";
+import { AuthUserOutputSchema, UserOutSchema } from "@/schema/auth";
 import { createTRPCContext, type TRPCContext } from "@/server/trpc/context";
 import { createCaller } from "@/server/trpc/root";
 import { getQueryClient, trpc } from "@/server/trpc/server";
@@ -20,6 +20,11 @@ async function loadProfileTimeZone(ctx: TRPCContext): Promise<string> {
       headers: ctx.apiHeaders,
       acceptStatuses: [200],
     });
+    const queryClient = getQueryClient();
+    queryClient.setQueryData(
+      trpc.auth.me.queryKey(),
+      AuthUserOutputSchema.parse(data),
+    );
     return resolveSafeTimeZone(data.time_zone);
   } catch {
     return "UTC";

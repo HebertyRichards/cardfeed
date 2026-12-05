@@ -13,13 +13,12 @@ import {
   Lock,
   Play,
   RefreshCw,
-  UserRound,
 } from "lucide-react";
 import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { AccountPausedNotice } from "@/components/features/AccountPausedNotice";
 import { LevelExamResult } from "@/components/features/LevelExamResult";
 import { LevelExamRunner } from "@/components/features/LevelExamRunner";
-import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
+import { StudyNav } from "@/components/features/StudyNav";
 import { Button } from "@/components/ui/button";
 import { LevelBadge } from "@/components/ui/LevelBadge";
 import { Progress } from "@/components/ui/progress";
@@ -40,8 +39,6 @@ export function ExamPageClient({ language }: { language: Language }) {
 
   const format = useFormatter();
   const intlTimeZone = useTimeZone();
-  const tApp = useTranslations("app");
-  const tNav = useTranslations("study.nav");
   const tExam = useTranslations("exam");
   const tStatus = useTranslations("exam.status");
   const tRunner = useTranslations("exam.runner");
@@ -161,63 +158,9 @@ export function ExamPageClient({ language }: { language: Language }) {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
-          <Link
-            href="/"
-            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
-          >
-            {tApp("name")}
-          </Link>
+      <StudyNav active="exam" />
 
-          <nav
-            aria-label={tApp("name")}
-            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
-          >
-            <Link
-              href="/feed"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("feed")}
-            </Link>
-            <Link
-              href="/review"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("review")}
-            </Link>
-            <Link
-              href="/words"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("words")}
-            </Link>
-            <Link
-              href="/decks"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("decks")}
-            </Link>
-            <Link
-              href="/exam"
-              aria-current="page"
-              className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
-            >
-              {tNav("exam")}
-            </Link>
-            <Link
-              href="/account"
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              <UserRound className="size-4 sm:hidden" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
-            </Link>
-            <WhatsNewHeaderButton />
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-24 md:pb-8">
         <div className="space-y-1">
           <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-widest text-primary">
             {tExam("eyebrow")}

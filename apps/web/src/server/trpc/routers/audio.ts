@@ -1,6 +1,9 @@
 import "server-only";
 import { apiRequest } from "@/lib/api";
 import {
+  AudioUrlClientOutSchema,
+  AudioUrlInSchema,
+  AudioUrlOutSchema,
   CatalogFillInSchema,
   CatalogFillOutSchema,
   DynamicAudioOutSchema,
@@ -13,6 +16,26 @@ const TUTOR_AUDIO_TIMEOUT_MS = 30_000;
 const CATALOG_FILL_TIMEOUT_MS = 60_000;
 
 export const audioRouter = createTRPCRouter({
+  url: protectedProcedure
+    .input(AudioUrlInSchema)
+    .output(AudioUrlClientOutSchema)
+    .query(async ({ ctx, input }) => {
+      try {
+        const { data } = await apiRequest(
+          `/audio/${input.audio_asset_id}`,
+          AudioUrlOutSchema,
+          {
+            method: "GET",
+            headers: ctx.apiHeaders,
+            acceptStatuses: [200],
+          },
+        );
+        return { url: data.url };
+      } catch (error: unknown) {
+        throw mapApiErrorToTRPCError(error);
+      }
+    }),
+
   tutorReply: protectedProcedure
     .input(TutorAudioInSchema)
     .output(DynamicAudioOutSchema)

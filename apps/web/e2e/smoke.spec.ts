@@ -36,9 +36,8 @@ test.describe("smoke", () => {
       assertSecurityHeaders(response);
 
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      await expect(page.getByTestId("health-overall")).toBeVisible();
-      await expect(page.getByTestId("health-database")).toBeVisible();
-      await expect(page.getByTestId("health-redis")).toBeVisible();
+      await expect(page.getByTestId("home-signup-link")).toBeVisible();
+      await expect(page.getByTestId("home-login-link")).toBeVisible();
 
       const hasHorizontalOverflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth,

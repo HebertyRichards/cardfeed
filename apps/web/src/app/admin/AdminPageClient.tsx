@@ -61,6 +61,7 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   const format = useFormatter();
   const timeZone = useTimeZone();
   const t = useTranslations("admin.console");
+  const tHealth = useTranslations("health");
   const tErrors = useTranslations("errors");
   const tUi = useTranslations("ui");
 
@@ -121,6 +122,11 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
   const [pendingDeleteEntry, setPendingDeleteEntry] =
     useState<AdminChangelogEntry | null>(null);
   const [deleteEntryError, setDeleteEntryError] = useState<string | null>(null);
+
+  const healthQuery = useQuery({
+    ...trpc.health.ready.queryOptions(),
+    retry: false,
+  });
 
   const usersQuery = useQuery({
     ...trpc.admin.users.queryOptions({
@@ -448,6 +454,127 @@ export function AdminPageClient({ adminEmail }: { adminEmail: string }) {
           </h1>
           <p className="text-sm text-muted-foreground">{t("subheading")}</p>
         </div>
+
+        <section
+          aria-labelledby="admin-health-heading"
+          data-testid="admin-service-status"
+          className="rounded-xl border border-border bg-card p-4 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2
+                id="admin-health-heading"
+                className="text-sm font-semibold text-card-foreground"
+              >
+                {tHealth("heading")}
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                {tHealth("subheading")}
+              </p>
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              loading={healthQuery.isFetching}
+              onClick={() => {
+                void healthQuery.refetch();
+              }}
+            >
+              {!healthQuery.isFetching ? (
+                <RefreshCw className="size-3.5" aria-hidden="true" />
+              ) : null}
+              <span>
+                {healthQuery.isFetching
+                  ? tHealth("refreshing")
+                  : tHealth("refresh")}
+              </span>
+            </Button>
+          </div>
+
+          {healthQuery.isPending ? (
+            <div
+              aria-label={tHealth("loadingLabel")}
+              aria-busy="true"
+              className="mt-3 flex flex-wrap gap-2"
+            >
+              <Skeleton className="h-7 w-24 rounded-full" />
+              <Skeleton className="h-7 w-36 rounded-full" />
+              <Skeleton className="h-7 w-28 rounded-full" />
+            </div>
+          ) : healthQuery.isError ? (
+            <p
+              role="alert"
+              className="mt-3 rounded-lg border border-destructive/30 bg-danger-soft px-3 py-2 text-xs text-danger-text"
+            >
+              {formatError(healthQuery.error)}
+            </p>
+          ) : (
+            (() => {
+              const health = healthQuery.data;
+              const isReady = health.state === "ready";
+              const databaseStatus =
+                health.state === "unreachable"
+                  ? "unknown"
+                  : health.checks.database;
+              const redisStatus =
+                health.state === "unreachable"
+                  ? "unknown"
+                  : health.checks.redis;
+              return (
+                <>
+                  <ul className="mt-3 flex flex-wrap gap-2">
+                    <li className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs">
+                      <span className="font-medium text-foreground">
+                        {tHealth("statusLabel")}
+                      </span>
+                      <Badge
+                        variant={isReady ? "success" : "destructive"}
+                        data-testid="health-overall"
+                      >
+                        {tHealth(`states.${health.state}`)}
+                      </Badge>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs">
+                      <span className="font-medium text-foreground">
+                        {tHealth("databaseLabel")}
+                      </span>
+                      <Badge
+                        variant={
+                          databaseStatus === "ok" ? "success" : "destructive"
+                        }
+                        data-testid="health-database"
+                      >
+                        {tHealth(`checkStates.${databaseStatus}`)}
+                      </Badge>
+                    </li>
+                    <li className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5 text-xs">
+                      <span className="font-medium text-foreground">
+                        {tHealth("redisLabel")}
+                      </span>
+                      <Badge
+                        variant={
+                          redisStatus === "ok" ? "success" : "destructive"
+                        }
+                        data-testid="health-redis"
+                      >
+                        {tHealth(`checkStates.${redisStatus}`)}
+                      </Badge>
+                    </li>
+                  </ul>
+                  {health.state === "unreachable" ? (
+                    <p
+                      role="status"
+                      className="mt-3 rounded-lg border border-destructive/30 bg-danger-soft px-3 py-2 text-xs text-danger-text"
+                    >
+                      {tHealth(`reasons.${health.reason}`)}
+                    </p>
+                  ) : null}
+                </>
+              );
+            })()
+          )}
+        </section>
 
         <Tabs
           value={activeTab}

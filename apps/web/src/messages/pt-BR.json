@@ -5,6 +5,22 @@
     "titleTemplate": "%s | cardfeed",
     "description": "Repetição espaçada com cards em formato de feed, revisões em stories e exame de nível CEFR."
   },
+  "home": {
+    "pageTitle": "Idiomas no ritmo do seu feed",
+    "description": "Feed de cards de idioma com revisão espaçada, tutor de IA e áudio.",
+    "heading": "Aprenda idiomas no ritmo do seu feed",
+    "subheading": "Um feed de cards de idioma com revisão espaçada, tutor de IA e áudio.",
+    "signIn": "Entrar",
+    "signUp": "Criar conta",
+    "points": {
+      "feedTitle": "Cards como posts",
+      "feedDescription": "Novas palavras em frases reais no seu nível.",
+      "reviewTitle": "Revisão espaçada",
+      "reviewDescription": "Stories curtos na hora certa para fixar o vocabulário.",
+      "tutorTitle": "Tutor de IA e áudio",
+      "tutorDescription": "Ouça a pronúncia e tire dúvidas direto no card."
+    }
+  },
   "health": {
     "pageTitle": "Status do serviço",
     "heading": "Status do serviço",
@@ -316,6 +332,7 @@
   },
   "study": {
     "nav": {
+      "primaryLabel": "Navegação principal",
       "feed": "Feed",
       "review": "Revisões",
       "words": "Palavras",

@@ -9,18 +9,23 @@ import {
   CirclePause,
   CirclePlay,
   Crown,
+  LogOut,
+  Mail,
   RefreshCw,
-  UserRound,
 } from "lucide-react";
 import { useFormatter, useTimeZone, useTranslations } from "next-intl";
 import { PauseDialog } from "@/components/features/PauseDialog";
 import { PausedBanner } from "@/components/features/PausedBanner";
-import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
+import { StudyNav } from "@/components/features/StudyNav";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiDateTime } from "@/i18n/format";
+import {
+  extractSafeAuthErrorCode,
+  type AuthErrorCode,
+} from "@/lib/auth-errors";
 import {
   extractSafeBillingErrorCode,
   type BillingErrorCode,
@@ -29,6 +34,10 @@ import { useTRPC } from "@/server/trpc/client";
 
 const ACCOUNT_LOGIN_PATH = "/login?next=/account";
 
+type ResendFeedback =
+  | { kind: "success" }
+  | { kind: "error"; code: AuthErrorCode };
+
 export function AccountPageClient() {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -36,9 +45,9 @@ export function AccountPageClient() {
 
   const format = useFormatter();
   const timeZone = useTimeZone();
-  const tApp = useTranslations("app");
-  const tNav = useTranslations("study.nav");
   const tAccount = useTranslations("account");
+  const tAuthAccount = useTranslations("auth.account");
+  const tAuthErrors = useTranslations("auth.errors");
   const tPause = useTranslations("account.pause");
   const tPaused = useTranslations("account.paused");
   const tSuccess = useTranslations("account.success");
@@ -51,14 +60,51 @@ export function AccountPageClient() {
   );
   const [resumeErrorCode, setResumeErrorCode] =
     useState<BillingErrorCode | null>(null);
+  const [resendFeedback, setResendFeedback] = useState<ResendFeedback | null>(
+    null,
+  );
   const [toast, setToast] = useState<{ id: number; message: string } | null>(
     null,
   );
+
+  const meQuery = useQuery({
+    ...trpc.auth.me.queryOptions(),
+    retry: false,
+  });
 
   const statusQuery = useQuery({
     ...trpc.billing.status.queryOptions(),
     retry: false,
   });
+
+  const logoutMutation = useMutation(
+    trpc.auth.logout.mutationOptions({
+      onSuccess: () => {
+        queryClient.clear();
+        router.replace("/");
+        router.refresh();
+      },
+      onError: () => {
+        queryClient.clear();
+        router.replace("/");
+        router.refresh();
+      },
+    }),
+  );
+
+  const resendVerificationMutation = useMutation(
+    trpc.auth.resendVerification.mutationOptions({
+      onSuccess: () => {
+        setResendFeedback({ kind: "success" });
+      },
+      onError: (error) => {
+        setResendFeedback({
+          kind: "error",
+          code: extractSafeAuthErrorCode(error),
+        });
+      },
+    }),
+  );
 
   const pauseMutation = useMutation(trpc.billing.pause.mutationOptions());
   const resumeMutation = useMutation(trpc.billing.resume.mutationOptions());
@@ -162,57 +208,9 @@ export function AccountPageClient() {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
-          <Link
-            href="/"
-            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
-          >
-            {tApp("name")}
-          </Link>
+      <StudyNav active="account" />
 
-          <nav
-            aria-label={tApp("name")}
-            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
-          >
-            <Link
-              href="/feed"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("feed")}
-            </Link>
-            <Link
-              href="/review"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("review")}
-            </Link>
-            <Link
-              href="/decks"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("decks")}
-            </Link>
-            <Link
-              href="/exam"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("exam")}
-            </Link>
-            <Link
-              href="/account"
-              aria-current="page"
-              className="inline-flex items-center gap-1.5 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
-            >
-              <UserRound className="size-4 sm:hidden" aria-hidden="true" />
-              <span className="sr-only sm:not-sr-only">{tNav("account")}</span>
-            </Link>
-            <WhatsNewHeaderButton />
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-24 md:pb-8">
         {status && isPaused ? (
           <PausedBanner maxResumeAt={status.max_resume_at} />
         ) : null}
@@ -235,6 +233,84 @@ export function AccountPageClient() {
             {tAccount("securityLink")}
           </Link>
         </div>
+
+        <section
+          aria-label={tAuthAccount("sessionActive")}
+          data-testid="account-session"
+          className="space-y-3 rounded-xl border border-border bg-card p-5 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-xs font-medium text-muted-foreground">
+                {meQuery.data
+                  ? tAuthAccount("signedInAs")
+                  : tAuthAccount("sessionActive")}
+              </p>
+              {meQuery.data ? (
+                <p className="truncate text-sm font-semibold text-card-foreground">
+                  {meQuery.data.email}
+                </p>
+              ) : null}
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              data-testid="account-logout-button"
+              loading={logoutMutation.isPending}
+              onClick={() => logoutMutation.mutate()}
+            >
+              {!logoutMutation.isPending ? (
+                <LogOut className="size-3.5" aria-hidden="true" />
+              ) : null}
+              <span>
+                {logoutMutation.isPending
+                  ? tAuthAccount("signingOut")
+                  : tAuthAccount("signOut")}
+              </span>
+            </Button>
+          </div>
+
+          {meQuery.data && !meQuery.data.email_verified ? (
+            <div
+              data-testid="account-email-unverified"
+              className="rounded-lg border border-warning/30 bg-warning-soft p-3 text-xs text-warning-text"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <Mail className="size-3.5 shrink-0" aria-hidden="true" />
+                  {tAuthAccount("emailUnverified")}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="account-resend-verification-button"
+                  loading={resendVerificationMutation.isPending}
+                  onClick={() => {
+                    setResendFeedback(null);
+                    resendVerificationMutation.mutate();
+                  }}
+                >
+                  {resendVerificationMutation.isPending
+                    ? tAuthAccount("resendingVerification")
+                    : tAuthAccount("resendVerification")}
+                </Button>
+              </div>
+              {resendFeedback ? (
+                <p
+                  role={resendFeedback.kind === "error" ? "alert" : "status"}
+                  className="mt-2 font-medium"
+                >
+                  {resendFeedback.kind === "success"
+                    ? tAuthAccount("verificationResent")
+                    : tAuthErrors(resendFeedback.code)}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
 
         {statusQuery.isPending ? (
           <section

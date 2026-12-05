@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertCircle, BookmarkPlus, RefreshCw } from "lucide-react";
@@ -11,8 +10,8 @@ import { AiUsageBadge } from "@/components/features/AiUsageBadge";
 import { AudioQuotaBadge } from "@/components/features/AudioQuotaBadge";
 import { DeleteWordDialog } from "@/components/features/DeleteWordDialog";
 import { PersonalWordCard } from "@/components/features/PersonalWordCard";
+import { StudyNav } from "@/components/features/StudyNav";
 import { TutorThreadDrawer } from "@/components/features/TutorThreadDrawer";
-import { WhatsNewHeaderButton } from "@/components/features/WhatsNewHeaderButton";
 import { Button } from "@/components/ui/button";
 import { Toast } from "@/components/ui/Toast";
 import { formatApiTime } from "@/i18n/format";
@@ -37,8 +36,6 @@ export function WordsPageClient({ language }: { language: Language }) {
 
   const format = useFormatter();
   const localTimeZone = useLocalTimeZone();
-  const tApp = useTranslations("app");
-  const tNav = useTranslations("study.nav");
   const tStudy = useTranslations("study");
   const tRegisters = useTranslations("study.registers");
   const tUsage = useTranslations("study.usage");
@@ -273,62 +270,9 @@ export function WordsPageClient({ language }: { language: Language }) {
 
   return (
     <div className="min-h-dvh bg-background">
-      <header className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur-xs">
-        <div className="mx-auto flex min-h-14 w-full max-w-xl flex-wrap items-center justify-between gap-x-2 gap-y-1 px-4 py-1.5 sm:flex-nowrap sm:py-0">
-          <Link
-            href="/"
-            className="shrink-0 font-mono text-xs font-semibold uppercase tracking-widest text-primary hover:underline"
-          >
-            {tApp("name")}
-          </Link>
+      <StudyNav active="words" />
 
-          <nav
-            aria-label={tApp("name")}
-            className="flex flex-wrap items-center gap-0.5 sm:flex-nowrap sm:gap-1"
-          >
-            <Link
-              href="/feed"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("feed")}
-            </Link>
-            <Link
-              href="/review"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("review")}
-            </Link>
-            <Link
-              href="/words"
-              aria-current="page"
-              className="shrink-0 rounded-full bg-secondary px-2.5 py-1.5 text-xs font-semibold text-foreground sm:px-3"
-            >
-              {tNav("words")}
-            </Link>
-            <Link
-              href="/decks"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("decks")}
-            </Link>
-            <Link
-              href="/exam"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("exam")}
-            </Link>
-            <Link
-              href="/account"
-              className="shrink-0 rounded-full px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground sm:px-3"
-            >
-              {tNav("account")}
-            </Link>
-            <WhatsNewHeaderButton />
-          </nav>
-        </div>
-      </header>
-
-      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 py-6">
+      <main className="mx-auto flex w-full max-w-xl flex-col gap-5 px-4 pt-6 pb-24 md:pb-8">
         <div className="space-y-1">
           <p className="font-mono text-[0.7rem] font-semibold uppercase tracking-widest text-primary">
             {tWords("eyebrow")}
